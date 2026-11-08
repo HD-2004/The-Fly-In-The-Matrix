@@ -1,0 +1,292 @@
+"""Detector comparison on labeled clips.
+
+    python tools/bench.py manifest.json [--out results.json] [--boot 1000]
+
+Manifest: a JSON list of clips. Each clip is one of
+  {"name", "scene", "cdnet": "<CDnet video folder>", "fps": 25}
+      frames from input/in*.jpg, ground truth from groundtruth/gt*.png
+      (255 = motion), evaluated inside temporalROI.txt;
+  {"name", "scene", "video": "<file>", "events": [[start_s, end_s], ...]}
+      a recorded clip with hand-labeled event intervals.
+Optional per clip: "augment": "light_switch" multiplies brightness by 0.4 in
+alternating 20 s blocks (real footage, synthetic lighting change, GT unchanged).
+
+All four detectors see the same decoded frame in one pass. Metrics per detector:
+* event precision / recall / F1: predicted events (state machine output) vs
+  ground-truth events; a pair matches when the intervals overlap within 1 s;
+* false alarms per camera-hour: unmatched predicted events / evaluated hours;
+* latency: first motion frame minus ground-truth event start, matched events;
+* frame precision / recall / F1 of the debounced motion flag;
+* CPU per stream: detector process time per frame x fps, % of one core.
+95 % confidence intervals: bootstrap over clips (resample clips with replacement).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from camwatch.config import DetectConfig, RecordConfig, StateConfig  # noqa: E402
+from camwatch.detector import DETECTORS, make_detector  # noqa: E402
+from camwatch.state import CameraStateMachine  # noqa: E402
+
+MATCH_TOL_S = 1.0
+GT_MERGE_GAP_S = 1.0
+GT_MIN_EVENT_S = 0.3
+
+
+@dataclass
+class ClipResult:
+    name: str
+    scene: str
+    seconds: float
+    gt_events: list[tuple[float, float]]
+    pred: dict[str, list[tuple[float, float]]] = field(default_factory=dict)
+    first_motion: dict[str, list[float]] = field(default_factory=dict)  # motion frame times
+    frame_tp: dict[str, int] = field(default_factory=dict)
+    frame_fp: dict[str, int] = field(default_factory=dict)
+    frame_fn: dict[str, int] = field(default_factory=dict)
+    cpu_s: dict[str, float] = field(default_factory=dict)
+    frames: int = 0
+    fps: float = 25.0
+
+
+def intervals(ts: list[float], flags: list[bool], gap: float, min_len: float) -> list[tuple[float, float]]:
+    out: list[list[float]] = []
+    for t, f in zip(ts, flags):
+        if not f:
+            continue
+        if out and t - out[-1][1] <= gap:
+            out[-1][1] = t
+        else:
+            out.append([t, t])
+    return [(a, b) for a, b in out if b - a >= min_len]
+
+
+def overlaps(a: tuple[float, float], b: tuple[float, float], tol: float = MATCH_TOL_S) -> bool:
+    return a[0] - tol <= b[1] and b[0] - tol <= a[1]
+
+
+def _cdnet_frames(folder: Path, fps: float, augment: str | None):
+    roi = (folder / "temporalROI.txt").read_text().split()
+    first, last = int(roi[0]), int(roi[1])
+    for i in range(1, last + 1):
+        img = cv2.imread(str(folder / "input" / f"in{i:06d}.jpg"), cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            break
+        gt = None
+        if i >= first:
+            g = cv2.imread(str(folder / "groundtruth" / f"gt{i:06d}.png"), cv2.IMREAD_GRAYSCALE)
+            gt = g
+        yield (i - 1) / fps, img, gt, i >= first
+
+
+def _video_frames(path: Path, events: list[list[float]]):
+    cap = cv2.VideoCapture(str(path))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+    i = 0
+    while True:
+        ok, img = cap.read()
+        if not ok:
+            break
+        ts = i / fps
+        flag = any(a <= ts <= b for a, b in events)
+        yield ts, cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), flag, True
+        i += 1
+    cap.release()
+
+
+def _augment(img: np.ndarray, ts: float, kind: str | None) -> np.ndarray:
+    if kind == "light_switch" and int(ts // 20) % 2 == 1:
+        return cv2.convertScaleAbs(img, alpha=0.4)
+    return img
+
+
+def run_clip(spec: dict, detect: DetectConfig, record: RecordConfig, state: StateConfig,
+             names: list[str]) -> ClipResult:
+    fps = float(spec.get("fps", 25.0))
+    augment = spec.get("augment")
+    dets = {n: make_detector(n, detect) for n in names}
+    sms = {n: CameraStateMachine(record, state) for n in names}
+    res = ClipResult(spec["name"], spec["scene"], 0.0, [], fps=fps)
+    for n in names:
+        res.pred[n], res.first_motion[n] = [], []
+        res.frame_tp[n] = res.frame_fp[n] = res.frame_fn[n] = 0
+        res.cpu_s[n] = 0.0
+    ts_list, gt_flags = [], []
+    if "cdnet" in spec:
+        it = _cdnet_frames(Path(spec["cdnet"]), fps, augment)
+    else:
+        it = _video_frames(Path(spec["video"]), spec.get("events", []))
+    min_gt_pct = detect.min_area_pct / 100.0
+    last_ts = 0.0
+    for ts, img, gt, evaluated in it:
+        img = _augment(img, ts, augment)
+        if gt is None:
+            gt_flag = None
+        elif isinstance(gt, (bool, np.bool_)):
+            gt_flag = bool(gt)
+        else:
+            gt_flag = float((gt == 255).mean()) >= min_gt_pct
+        if evaluated:
+            ts_list.append(ts)
+            gt_flags.append(bool(gt_flag))
+            res.frames += 1
+        for n in names:
+            t0 = time.perf_counter()
+            d = dets[n].process(img, ts)
+            res.cpu_s[n] += time.perf_counter() - t0
+            for u in sms[n].update(ts, d.motion, d.score):
+                if u.kind == "close":
+                    res.pred[n].append((u.event.start_ts, u.event.last_ts))
+            if evaluated:
+                if d.motion:
+                    res.first_motion[n].append(ts)
+                if d.motion and gt_flag:
+                    res.frame_tp[n] += 1
+                elif d.motion:
+                    res.frame_fp[n] += 1
+                elif gt_flag:
+                    res.frame_fn[n] += 1
+        last_ts = ts
+    for n in names:
+        for u in sms[n].flush(last_ts):
+            if u.kind == "close":
+                res.pred[n].append((u.event.start_ts, u.event.last_ts))
+        # keep only predictions overlapping the evaluated window
+        if ts_list:
+            res.pred[n] = [p for p in res.pred[n] if p[1] >= ts_list[0]]
+    res.seconds = (ts_list[-1] - ts_list[0] + 1 / fps) if ts_list else 0.0
+    res.gt_events = intervals(ts_list, gt_flags, GT_MERGE_GAP_S, GT_MIN_EVENT_S)
+    return res
+
+
+def clip_counts(r: ClipResult, n: str) -> dict[str, float]:
+    gt, pred = r.gt_events, r.pred[n]
+    matched_pred = sum(any(overlaps(p, g) for g in gt) for p in pred)
+    matched_gt = sum(any(overlaps(p, g) for p in pred) for g in gt)
+    lat = []
+    motion = np.array(r.first_motion[n])
+    for g in gt:
+        if any(overlaps(p, g) for p in pred) and motion.size:
+            hits = motion[(motion >= g[0] - MATCH_TOL_S) & (motion <= g[1])]
+            if hits.size:
+                lat.append(float(hits[0] - g[0]))
+    return {"pred": len(pred), "gt": len(gt), "tp_pred": matched_pred, "tp_gt": matched_gt,
+            "fa": len(pred) - matched_pred, "hours": r.seconds / 3600.0, "lat_sum": sum(lat),
+            "lat_n": len(lat), "ftp": r.frame_tp[n], "ffp": r.frame_fp[n], "ffn": r.frame_fn[n],
+            "cpu_s": r.cpu_s[n], "frames": r.frames, "fps": r.fps}
+
+
+def pooled(rows: list[dict[str, float]]) -> dict[str, float]:
+    s = {k: sum(r[k] for r in rows) for k in rows[0] if k != "fps"}
+    p = s["tp_pred"] / s["pred"] if s["pred"] else float("nan")
+    rc = s["tp_gt"] / s["gt"] if s["gt"] else float("nan")
+    fp = s["ftp"] / (s["ftp"] + s["ffp"]) if s["ftp"] + s["ffp"] else float("nan")
+    fr = s["ftp"] / (s["ftp"] + s["ffn"]) if s["ftp"] + s["ffn"] else float("nan")
+    fps = float(np.mean([r["fps"] for r in rows]))
+    return {
+        "event_precision": p, "event_recall": rc,
+        "event_f1": 2 * p * rc / (p + rc) if p + rc else 0.0,
+        "false_alarms_per_hour": s["fa"] / s["hours"] if s["hours"] else float("nan"),
+        "latency_s": s["lat_sum"] / s["lat_n"] if s["lat_n"] else float("nan"),
+        "frame_precision": fp, "frame_recall": fr,
+        "frame_f1": 2 * fp * fr / (fp + fr) if fp + fr else 0.0,
+        "cpu_pct_one_core": 100.0 * s["cpu_s"] / s["frames"] * fps if s["frames"] else float("nan"),
+        "ms_per_frame": 1000.0 * s["cpu_s"] / s["frames"] if s["frames"] else float("nan"),
+        "pred_events": s["pred"], "gt_events": s["gt"], "hours": s["hours"],
+    }
+
+
+def bootstrap(rows: list[dict[str, float]], boot: int, seed: int = 0) -> dict[str, tuple[float, float]]:
+    rng = np.random.default_rng(seed)
+    samples: dict[str, list[float]] = {}
+    for _ in range(boot):
+        pick = [rows[i] for i in rng.integers(0, len(rows), len(rows))]
+        for k, v in pooled(pick).items():
+            samples.setdefault(k, []).append(v)
+    return {k: (float(np.nanpercentile(v, 2.5)), float(np.nanpercentile(v, 97.5))) for k, v in samples.items()}
+
+
+def fmt(v: float, ci: tuple[float, float] | None = None, digits: int = 2) -> str:
+    if v != v:  # nan
+        return "n/a"
+    s = f"{v:.{digits}f}"
+    if ci is not None and ci[0] == ci[0]:
+        s += f" [{ci[0]:.{digits}f}, {ci[1]:.{digits}f}]"
+    return s
+
+
+def report(results: list[ClipResult], names: list[str], boot: int) -> tuple[str, dict]:
+    summary: dict = {}
+    lines = ["| Detector | Event P | Event R | Event F1 | False alarms / cam-hour | Latency s | Frame F1 | CPU % of 1 core | ms/frame |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for n in names:
+        rows = [clip_counts(r, n) for r in results]
+        m, ci = pooled(rows), bootstrap(rows, boot)
+        summary[n] = {"metrics": m, "ci95": ci}
+        lines.append(f"| {n} | {fmt(m['event_precision'], ci['event_precision'])} | {fmt(m['event_recall'], ci['event_recall'])}"
+                     f" | {fmt(m['event_f1'], ci['event_f1'])} | {fmt(m['false_alarms_per_hour'], ci['false_alarms_per_hour'], 1)}"
+                     f" | {fmt(m['latency_s'], ci['latency_s'])} | {fmt(m['frame_f1'], ci['frame_f1'])}"
+                     f" | {fmt(m['cpu_pct_one_core'], ci['cpu_pct_one_core'], 1)} | {fmt(m['ms_per_frame'])} |")
+    scenes = sorted({r.scene for r in results})
+    lines += ["", "Per scene (event F1 / false alarms per cam-hour / frame F1):", "",
+              "| Scene | clips | minutes | " + " | ".join(names) + " |", "|---|---|---|" + "---|" * len(names)]
+    for sc in scenes:
+        rs = [r for r in results if r.scene == sc]
+        cells = []
+        for n in names:
+            m = pooled([clip_counts(r, n) for r in rs])
+            cells.append(f"{fmt(m['event_f1'])} / {fmt(m['false_alarms_per_hour'], digits=0)} / {fmt(m['frame_f1'])}")
+            summary.setdefault("scenes", {}).setdefault(sc, {})[n] = m
+        lines.append(f"| {sc} | {len(rs)} | {sum(r.seconds for r in rs) / 60:.1f} | " + " | ".join(cells) + " |")
+    return "\n".join(lines), summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("manifest")
+    ap.add_argument("--out", help="write JSON results here")
+    ap.add_argument("--boot", type=int, default=1000)
+    ap.add_argument("--detectors", default=",".join(DETECTORS))
+    args = ap.parse_args(argv)
+    names = args.detectors.split(",")
+    specs = json.loads(Path(args.manifest).read_text())
+    base = Path(args.manifest).resolve().parent
+    detect, record, state = DetectConfig(), RecordConfig(), StateConfig()
+    results = []
+    for spec in specs:
+        for key in ("cdnet", "video"):
+            if key in spec and not Path(spec[key]).is_absolute():
+                spec[key] = str(base / spec[key])
+        t0 = time.time()
+        r = run_clip(spec, detect, record, state, names)
+        results.append(r)
+        print(f"{r.name:32s} {r.scene:10s} {r.frames:6d} fr  gt={len(r.gt_events):3d}  "
+              + "  ".join(f"{n}={len(r.pred[n])}" for n in names) + f"  ({time.time() - t0:.0f} s)",
+              file=sys.stderr, flush=True)
+    table, summary = report(results, names, args.boot)
+    print(table)
+    if args.out:
+        Path(args.out).write_text(json.dumps({
+            "settings": {"detect": detect.model_dump(), "merge_window_s": record.merge_window_seconds,
+                         "match_tol_s": MATCH_TOL_S, "gt_merge_gap_s": GT_MERGE_GAP_S,
+                         "gt_min_event_s": GT_MIN_EVENT_S, "bootstrap": args.boot},
+            "summary": summary,
+            "clips": [{"name": r.name, "scene": r.scene, "seconds": r.seconds, "frames": r.frames,
+                       "gt_events": r.gt_events, "pred": r.pred} for r in results],
+        }, indent=1, default=float))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

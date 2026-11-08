@@ -1,0 +1,216 @@
+[
+ {
+  "name": "baseline/highway",
+  "scene": "day",
+  "cdnet": "../data/dataset/baseline/highway",
+  "fps": 25
+ },
+ {
+  "name": "baseline/office",
+  "scene": "day",
+  "cdnet": "../data/dataset/baseline/office",
+  "fps": 25
+ },
+ {
+  "name": "baseline/pedestrians",
+  "scene": "day",
+  "cdnet": "../data/dataset/baseline/pedestrians",
+  "fps": 25
+ },
+ {
+  "name": "baseline/PETS2006",
+  "scene": "day",
+  "cdnet": "../data/dataset/baseline/PETS2006",
+  "fps": 25
+ },
+ {
+  "name": "badWeather/blizzard",
+  "scene": "snow",
+  "cdnet": "../data/dataset/badWeather/blizzard",
+  "fps": 25
+ },
+ {
+  "name": "badWeather/skating",
+  "scene": "snow",
+  "cdnet": "../data/dataset/badWeather/skating",
+  "fps": 25
+ },
+ {
+  "name": "badWeather/snowFall",
+  "scene": "snow",
+  "cdnet": "../data/dataset/badWeather/snowFall",
+  "fps": 25
+ },
+ {
+  "name": "badWeather/wetSnow",
+  "scene": "snow",
+  "cdnet": "../data/dataset/badWeather/wetSnow",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/bridgeEntry",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/bridgeEntry",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/busyBoulvard",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/busyBoulvard",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/fluidHighway",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/fluidHighway",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/streetCornerAtNight",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/streetCornerAtNight",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/tramStation",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/tramStation",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/winterStreet",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/winterStreet",
+  "fps": 25
+ },
+ {
+  "name": "shadow/backdoor",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/backdoor",
+  "fps": 25
+ },
+ {
+  "name": "shadow/bungalows",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/bungalows",
+  "fps": 25
+ },
+ {
+  "name": "shadow/busStation",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/busStation",
+  "fps": 25
+ },
+ {
+  "name": "shadow/copyMachine",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/copyMachine",
+  "fps": 25
+ },
+ {
+  "name": "shadow/cubicle",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/cubicle",
+  "fps": 25
+ },
+ {
+  "name": "shadow/peopleInShade",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/peopleInShade",
+  "fps": 25
+ },
+ {
+  "name": "thermal/corridor",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/corridor",
+  "fps": 25
+ },
+ {
+  "name": "thermal/diningRoom",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/diningRoom",
+  "fps": 25
+ },
+ {
+  "name": "thermal/lakeSide",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/lakeSide",
+  "fps": 25
+ },
+ {
+  "name": "thermal/library",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/library",
+  "fps": 25
+ },
+ {
+  "name": "thermal/park",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/park",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/boats",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/boats",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/canoe",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/canoe",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/fall",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/fall",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/fountain01",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/fountain01",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/fountain02",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/fountain02",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/overpass",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/overpass",
+  "fps": 25
+ },
+ {
+  "name": "baseline/office+light_switch",
+  "scene": "light_switch_aug",
+  "cdnet": "../data/dataset/baseline/office",
+  "fps": 25,
+  "augment": "light_switch"
+ },
+ {
+  "name": "baseline/PETS2006+light_switch",
+  "scene": "light_switch_aug",
+  "cdnet": "../data/dataset/baseline/PETS2006",
+  "fps": 25,
+  "augment": "light_switch"
+ },
+ {
+  "name": "shadow/backdoor+light_switch",
+  "scene": "light_switch_aug",
+  "cdnet": "../data/dataset/shadow/backdoor",
+  "fps": 25,
+  "augment": "light_switch"
+ },
+ {
+  "name": "shadow/busStation+light_switch",
+  "scene": "light_switch_aug",
+  "cdnet": "../data/dataset/shadow/busStation",
+  "fps": 25,
+  "augment": "light_switch"
+ }
+]

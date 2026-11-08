@@ -16,9 +16,15 @@ class _SubtractorDetector(Detector):
     def _make(self):  # pragma: no cover - abstract
         raise NotImplementedError
 
+    # A fresh KNN model marks every pixel as foreground until it holds enough
+    # samples, which would re-trigger the global gate forever. Feed the seed
+    # frame a few times so both subtractors start from a usable background.
+    WARMUP_FRAMES = 10
+
     def reset(self, small: np.ndarray) -> None:
         self.sub = self._make()
-        self.sub.apply(small, learningRate=1.0)
+        for _ in range(self.WARMUP_FRAMES):
+            self.sub.apply(small, learningRate=1.0 if _ == 0 else -1)
 
     def _foreground(self, small: np.ndarray) -> np.ndarray:
         fg = self.sub.apply(small)
