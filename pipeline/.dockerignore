@@ -1,0 +1,13 @@
+.venv
+bin
+data
+storage
+runtime
+bench
+tests
+tools
+.env
+.env.*
+config.yaml
+**/__pycache__
+.pytest_cache

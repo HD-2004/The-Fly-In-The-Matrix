@@ -1,0 +1,31 @@
+# Packaging test: a fake camera (mediamtx publishing an ffmpeg test pattern) plus
+# camwatch built from ../../Dockerfile. Throwaway credentials, test only.
+#   docker compose -f tests/compose/docker-compose.test.yml up -d --build
+name: camwatch-test
+services:
+  fakecam:
+    image: bluenviron/mediamtx:1.21.3-ffmpeg
+    environment:
+      MTX_RTSPTRANSPORTS: tcp
+      MTX_RTMP: "no"
+      MTX_HLS: "no"
+      MTX_WEBRTC: "no"
+      MTX_SRT: "no"
+      MTX_MOQ: "no"
+      MTX_PATHS_CAM_RUNONINIT: >-
+        ffmpeg -re -f lavfi -i testsrc2=size=640x360:rate=10 -c:v libx264 -preset ultrafast
+        -tune zerolatency -g 10 -f rtsp -rtsp_transport tcp rtsp://localhost:8554/cam
+      MTX_PATHS_CAM_RUNONINITRESTART: "yes"
+
+  camwatch:
+    build: ../..
+    image: camwatch:0.1.0
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      ADMIN_PASSWORD_HASH: ${TEST_ADMIN_HASH}
+      LINK_SIGNING_KEY: test-only-key-test-only-key-test-only-key
+    volumes:
+      - ./config.test.yaml:/config/config.yaml:ro
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on: [fakecam]

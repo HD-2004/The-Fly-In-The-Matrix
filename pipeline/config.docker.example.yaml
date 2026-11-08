@@ -1,0 +1,21 @@
+# Copy to config.docker.yaml for docker compose. Same keys as config.example.yaml;
+# only the paths and the bind address differ (the container publishes 8080 on the
+# host's 127.0.0.1 only, see docker-compose.yml).
+cameras:
+  - name: front
+    main_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.10:554/main
+    sub_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.10:554/sub
+    detector: running_avg
+live:
+  go2rtc: {binary: go2rtc, api_port: 1984}
+web:
+  bind: 0.0.0.0:8080
+  public_base_url: https://cam.example.com
+  admin_password_hash: ${ADMIN_PASSWORD_HASH}
+  link_signing_key: ${LINK_SIGNING_KEY}
+notify:
+  zalo:
+    bot_token: "${ZALO_BOT_TOKEN}"
+    chat_id: "${ZALO_CHAT_ID}"
+storage:
+  root: /data

@@ -1,0 +1,27 @@
+# Start:  docker compose up -d --build
+# Tunnel: docker compose --profile tunnel up -d   (needs TUNNEL_TOKEN in .env, see README)
+#
+# Secrets come from .env (untracked). The dashboard is published on the host's
+# loopback only; cameras and RTSP are never published.
+services:
+  camwatch:
+    build: .
+    image: camwatch:0.1.0
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}   # quiet hours and file names use local time
+    volumes:
+      - ./config.docker.yaml:/config/config.yaml:ro
+      - ${CAMWATCH_STORAGE:-./storage}:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.10.7
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:-}
+    depends_on: [camwatch]

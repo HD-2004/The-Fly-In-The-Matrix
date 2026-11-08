@@ -197,3 +197,91 @@ Docs read for this milestone (2026-11-09): [sendMessage](https://bot.zapps.me/do
 **Cloudflare.** Not set up: the owner has no domain, and creating accounts or buying a domain is the owner's step (hard rule). The current [Service-Specific Terms](https://www.cloudflare.com/service-specific-terms-application-services/) (updated 2026-09-28) say, under "Content Delivery Network (Free, Pro, or Business)", that non-Enterprise customers must use paid services (Stream, Images, Developer Platform) to serve video and other large files via the CDN, and Cloudflare may limit or disable such use. The page has no Tunnel-specific section. A tunnel hostname is proxied through the same network, so serving event clips through a free tunnel is at least a grey area, and the research claim "unverified" stays open. Range seeking and MSE through the tunnel: not tested.
 
 The compose file has an optional `cloudflared` service (`cloudflare/cloudflared:2026.10.7`, profile `tunnel`) that needs only `TUNNEL_TOKEN` in `.env`.
+
+## M6: supervisor, RTSP resilience, alerts, packaging
+
+Acceptance part 1: `.venv\Scripts\python -m pytest -s tests\test_m6_supervisor.py`
+
+```
+timeline: [('killed', 0), ('offline', 15.1), ('online', 12.5)]
+worker restarts after kill (s): [1.6, 3.6, 9.7, 16.3, 23.5, 32.1, 40.2] gaps: [2.0, 6.1, 6.6, 7.2, 8.6, 8.1]
+main recorder restarts: 8
+alerts: [('camera.cam.offline', 'Camera cam is offline (no frames for 15 s)')]
+clears: [('camera.cam.offline', 'Camera cam is back online')]
+2 passed in 63.38s
+```
+
+The test stream was stopped for about 45 s and started again (test timings: offline after 15 s, backoff 1 s doubling to an 8 s cap; production defaults are 60 s and 60 s). The worker process restarted with growing delays, both recorders restarted, the offline alert fired once, and frames returned 12.5 s after the stream came back.
+
+Two bugs found by this test:
+1. **Hang on shutdown.** `multiprocessing.Event.set()` blocked forever after a worker that was waiting on that Event had been terminated. The shared Event was removed; workers are terminated directly. Each worker also gets its own queue, replaced on restart, because terminating a process that holds a queue's writer lock can block other writers.
+2. **Offline alert never fired.** Each restart reset the camera's "last frame" time. Only real frames update it now.
+
+RTSP: TCP is forced in every ffmpeg/ffprobe command (`-rtsp_transport tcp`); `-timeout` is the socket I/O timeout in microseconds (`ffmpeg -h demuxer=rtsp` on ffmpeg 9.0.2 lists `-timeout` and `-rtsp_transport`; there is no `-stimeout`). In-process watchdog: `RtspSource` raises `SourceStalled` after 10 s without a frame. Supervisor watchdog: heartbeat every 5 s, restart after 30 s silence.
+
+Acceptance part 2, packaging: `docker compose -f tests/compose/docker-compose.test.yml up -d --build` (Docker 29.8.0, Compose v5.5.1). The image is `python:3.12.16-slim-trixie` plus Debian ffmpeg, tzdata and go2rtc v1.9.15 (linux_amd64), running as a non-root user. A fake camera container (`bluenviron/mediamtx:1.21.3-ffmpeg` publishing `testsrc2`) stood in for the camera. Checked over HTTP on 127.0.0.1:18080:
+
+```
+login 303
+health [{'name': 'fake', 'online': True, 'last_frame_age_s': 2.17, 'state': 'ACTIVE', 'restarts': 0}]
+event FtwjwGnAEeEp clip 206 bytes 0-1023/1956987
+```
+
+`docker compose restart camwatch` during an open event: the log shows `recovered open event FtwjwGnAEeEp on fake after restart` and `clip ready (16.2 s, h264)` 0.8 s later. Before that fix, open events were stuck "pending" forever after a restart. Also found: the container ran in UTC; quiet hours and segment names use local time, so the image now installs tzdata and compose sets `TZ` (default `Asia/Ho_Chi_Minh`). The documented Windows install (Task Scheduler) is in README.md; it was not registered on this machine.
+
+## Final test run
+
+Command: `.venv\Scripts\python -m pytest -q -rs -o faulthandler_timeout=400` (all milestones, including the RTSP tests against mediamtx and go2rtc):
+
+```
+78 passed, 1 warning in 234.58s (0:03:54)
+```
+
+The warning is Starlette 1.10 deprecating `httpx` in its TestClient (test-only). `pytest -m "not rtsp"` runs the 72 tests that need no RTSP server in about 20 s.
+
+## Must measure (03-risks-and-checks.md)
+
+| Item | Result | Command |
+|---|---|---|
+| Real bitrates and codec per stream | **not measured: no cameras.** Tool ready | `tools/measure.py probe <ENV_VAR_WITH_URL>` |
+| Camera GOP / keyframe interval | **not measured: no cameras.** Same tool prints min/mean/max keyframe interval | same |
+| CPU/RAM for N decoded sub streams | 4 synthetic H.264 streams, 640x360, 10 fps, 512 kbit/s, 10 min: ffmpeg decode 1.2-1.3 % of one core each, 30 MB each; Python process (4 readers + 4 running_avg) 15.1 % of one core, 56 MB; detector 0.71-0.79 ms/frame; 10.0 fps sustained per stream | `tools/measure.py streams --n 4 --minutes 10` |
+| Sub stream resolution and fps | **not measured: no cameras** | camera UI / probe |
+| H.265 → H.264 transcode of a 30 s clip | libx264 veryfast crf23: 1440p 20 fps 4 Mbit/s: 4.8 s wall, 50.1 CPU-s (6.3x realtime); 1080p: 3.0 s, 30.7 CPU-s (10.1x). **h264_nvenc fails**: "Driver does not support the required nvenc API version. Required: 13.1 Found: 13.0 ... minimum required Nvidia driver for nvenc is 610.00" (installed 573.22). Decision: CPU libx264 (`record.transcode: auto`) | `tools/measure.py transcode [--size 1920x1080]` |
+
+The first 4-stream run reported 0.0 % CPU for the Python process: the Win32 `GetProcessTimes` call lacked `argtypes`, so the 64-bit handle was truncated. Fixed, re-run; numbers above are from the second run. Synthetic streams are low-detail; real camera streams at higher bitrates will decode slower.
+
+Storage estimate (from the spec's formula, 1 Mbit/s = 10.8 GB/day) cannot be recomputed without real bitrates.
+
+## Docs claims: confirmed or refuted
+
+| Claim (source) | Verdict | Evidence |
+|---|---|---|
+| Frigate constants 10-frame gate, 0.05, 0.2 are unverified (03-risks) | **Confirmed** in source; also ≤ 4 boxes for calibration exit | improved_motion.py, read 2026-11-09 |
+| OpenCV version conflict 4.14 vs 5.0 | **5.0.0.93** is current | `pip index versions`, `cv2.__version__` = 5.0.0 |
+| Starlette needs the GHSA-7f5h-v6xp-fcq8 fix | Pinned 1.10.0 (fix in 0.49.1); Range tests pass | M4 |
+| FileResponse supports Range (0.39+) | **Confirmed** on 1.10.0: 206, suffix ranges, 416 | M4 |
+| MOG2 shadows = 127, threshold at 255 | Implemented; synthetic tests pass | M2 |
+| `-c copy` cuts only at keyframes; GOP ≤ 2 s needed | **Confirmed**, and segment content starts up to one GOP after its clock-aligned name; clips need a 2.5 s margin | M3 barcode test |
+| ffmpeg command lines "constructed, not run" | Now run on ffmpeg 9.0.2; segment muxer, concat, faststart work. Frame-threaded decoding adds ~1.75 s latency unless `-threads 1 -flags low_delay` | M3 |
+| go2rtc `#video=` syntax untested | Not used; `/api/stream.mp4` and `/api/frame.jpeg` work through the proxy | M4 |
+| go2rtc config can hold `${ENV}` | **Confirmed** (go2rtc 1.9.15) | M4 |
+| Spec config YAML | **Refuted**: `zalo: {bot_token: ${...}}` is not valid YAML | M1 |
+| `active_hold_seconds` in the state machine | Redundant with `merge_window_seconds`; removed | M3 |
+| "ring not trimmed in ACTIVE" | Unbounded if a camera stays ACTIVE; replaced | M3 |
+| Hardware encode available (RTX 4060) | **Refuted on this driver**: NVENC needs driver ≥ 610 for ffmpeg 9 | Must measure |
+| CPU for 4 sub streams "10-25 % of one core" (unsourced estimate) | Decode ~5 % + Python ~15 % ≈ 20 % of one core, on synthetic 640x360 10 fps streams | Must measure |
+| Fragmented MP4 / TS safer than faststart mp4 for in-progress files | Followed: TS segments, faststart only for finished clips | M3 |
+| Detector ranking "running avg first, then frame diff, then MOG2/KNN" (judgment) | Partly: running_avg ≈ mog2 ≈ knn at event level; frame_diff last, not second | M2 |
+| Zalo getUpdates result shape | Docs sample is an object; handled both ways | M5 |
+| Cloudflare video on free plan | Current terms restrict video via the free CDN; no Tunnel-specific text | M5 |
+| Zalo free tier, push days later, sendPhoto by URL, in-app playback | **Not tested** (no bot) | M5 |
+
+## Proposals (not built)
+
+1. **Re-run M2 on the owner's clips** as soon as cameras exist: 10-20 clips, labeled as `{"video": ..., "events": [[s, e], ...]}` in a manifest; `bench.py` already accepts that format. Add real IR switching and rain.
+2. **Reachability without a domain:** Tailscale Funnel (`*.ts.net`, free, beta, bandwidth limits) avoids buying a domain and the Cloudflare video question. It needs a Tailscale account created by the owner.
+3. **Color snapshot at event open:** take the snapshot from go2rtc `/api/frame.jpeg` instead of the gray sub-stream frame. Small change; adds a dependency on go2rtc being up.
+4. **NVENC:** update the NVIDIA driver to ≥ 610 if H.265 cameras are bought and CPU transcode becomes a problem (it costs about 5 s of all cores per 30 s 1440p clip now).
+5. **Detector tuning:** sweep `threshold` and `min_area_pct` with `bench.py` on the owner's clips; snow caused all running_avg false alarms here.
+6. **Frigate re-check** (M0) once cameras exist.

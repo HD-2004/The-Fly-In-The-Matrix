@@ -1,0 +1,14 @@
+cameras:
+  - name: fake
+    main_url: rtsp://fakecam:8554/cam
+    sub_url: rtsp://fakecam:8554/cam
+live:
+  go2rtc: {binary: go2rtc, api_port: 1984}
+web:
+  bind: 0.0.0.0:8080
+  admin_password_hash: ${ADMIN_PASSWORD_HASH}
+  link_signing_key: ${LINK_SIGNING_KEY}
+record:
+  min_free_gb: 0
+storage:
+  root: /data
