@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Health{% endblock %}
+{% block body %}
+<h1>Health</h1>
+<table>
+  <tr><th>Camera</th><th>Status</th><th>Last frame</th><th>State</th><th>Worker restarts</th></tr>
+  {% for c in h.cameras %}
+  <tr><td>{{ c.name }}</td>
+      <td class="{{ 'ok' if c.online else 'bad' }}">{{ "online" if c.online else "offline" }}</td>
+      <td>{% if c.last_frame_age_s is not none %}{{ "%.0f"|format(c.last_frame_age_s) }} s ago{% else %}never{% endif %}</td>
+      <td>{{ c.state }}</td><td>{{ c.restarts }}</td></tr>
+  {% endfor %}
+</table>
+<p>Disk free: <strong>{{ h.disk_free_gb }} GB</strong> of {{ h.disk_total_gb }} GB (keep at least {{ h.retention.min_free_gb }} GB)</p>
+<p>Retention: events {{ h.retention.events_days }} days, idle tier {{ h.retention.idle_days }} days, main ring {{ h.retention.ring_s }} s</p>
+<p>Last notification: {{ h.last_notification or "none" }}</p>
+{% endblock %}

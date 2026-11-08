@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Live{% endblock %}
+{% block body %}
+<p>Stream: <a href="/live?stream=sub">sub</a> · <a href="/live?stream=main">main</a> <span class="muted">(main uses more bandwidth)</span></p>
+<div class="grid">
+{% for c in cameras %}
+  <div class="card">
+    <video autoplay muted playsinline data-fallback="snap-{{ c }}" src="/live/{{ c }}/{{ stream }}.mp4"></video>
+    <img id="snap-{{ c }}" style="display:none" data-refresh="2000" src="/live/{{ c }}/frame.jpg" alt="{{ c }}">
+    <div class="meta"><strong>{{ c }}</strong></div>
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

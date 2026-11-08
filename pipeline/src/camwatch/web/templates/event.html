@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}{{ ev.camera }} {{ ev.start_ts | dt }}{% endblock %}
+{% block body %}
+<h1>{{ ev.camera }} · {{ ev.start_ts | dt }}</h1>
+{% if ev.clip_status == "ready" %}
+<video class="player" controls playsinline preload="metadata"
+       {% if ev.snapshot_path %}poster="/events/{{ ev.id }}/snapshot.jpg{{ q }}"{% endif %}
+       src="/events/{{ ev.id }}/clip.mp4{{ q }}"></video>
+<p><a href="/events/{{ ev.id }}/clip.mp4{{ q }}">Open the video file</a></p>
+{% elif ev.clip_status == "pending" %}
+<p class="muted">The clip is being prepared. Reload in a minute.</p>
+{% if ev.snapshot_path %}<img style="max-width:100%" src="/events/{{ ev.id }}/snapshot.jpg{{ q }}" alt="snapshot">{% endif %}
+{% else %}
+<p class="bad">Clip {{ ev.clip_status }}.</p>
+{% if ev.snapshot_path %}<img style="max-width:100%" src="/events/{{ ev.id }}/snapshot.jpg{{ q }}" alt="snapshot">{% endif %}
+{% endif %}
+<table>
+  <tr><th>Start</th><td>{{ ev.start_ts | dt }}</td></tr>
+  <tr><th>Duration</th><td>{{ "%.1f"|format(ev.duration_s or 0) }} s</td></tr>
+  <tr><th>Detector</th><td>{{ ev.detector }} (score {{ "%.3f"|format(ev.score) }})</td></tr>
+  <tr><th>Codec</th><td>{{ ev.codec or "-" }}</td></tr>
+  {% if ev.parent_id and not token_access %}<tr><th>Continues</th><td><a href="/events/{{ ev.parent_id }}">previous clip</a></td></tr>{% endif %}
+</table>
+{% if token_access %}<p class="muted">Shared link: shows this event only. <a href="/login">Log in</a> for more.</p>{% endif %}
+{% endblock %}

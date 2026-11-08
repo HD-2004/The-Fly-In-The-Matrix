@@ -148,3 +148,20 @@ Problems found and fixed while getting this to pass:
 4. A segment writer killed on Windows (`TerminateProcess`) cannot finish its file. Segments are MPEG-TS, so only the last one is cut short; mp4 segments would lose their `moov`.
 
 Event snapshot: at event open, the worker writes the gray sub-stream frame (≤ 360 rows) as `snapshot.jpg`, so the notification does not wait for the clip. After promotion it is replaced with a color frame from the clip at the peak score.
+
+## M4: event service, dashboard, live view
+
+Acceptance: `.venv\Scripts\python -m pytest -s tests\test_m4_dashboard.py`. Covered:
+
+- Login with argon2id hash, wrong password 401, CSRF token required (403 without it), login rate limit 5/min and 20/h per client IP (6th attempt → 429). Behind cloudflared every request comes from loopback, so `CF-Connecting-IP` is used only when the peer is loopback.
+- Every page redirects to `/login` without a session, except `/events/{id}` and its media with a valid `?t=` token.
+- HTTP Range on `/events/{id}/clip.mp4`: `bytes=1000-1999` → 206 with `Content-Range: bytes 1000-1999/102400` and the exact bytes; suffix range `-500` works; out-of-range → 416. Starlette 1.10.0 is newer than the GHSA-7f5h-v6xp-fcq8 fix (0.49.1).
+- Signed links: HMAC-SHA256 over `{event id, nonce, expiry}`. Rejected (403): expired, one changed payload character, a truncated signature, a token signed with another key, garbage, a token for another event, and any token after `link_nonce` is rotated. A token never opens the event list.
+- Path traversal: a DB row pointing at `../secret.txt`, and URLs with `..%2F`, `%2e%2e`, return 4xx and never the file.
+- Headers on every response: `Referrer-Policy: no-referrer`, CSP `default-src 'self'` (no inline script), `X-Frame-Options: DENY`, `nosniff`, HSTS when the public URL is https.
+- `/health` (HTML and JSON): per camera online/offline, last frame age, IDLE/ACTIVE, worker restarts; disk free; retention; last notification.
+- Live view through go2rtc 1.9.15 with a real RTSP stream: `/live/front/frame.jpg` returned a 22,186-byte JPEG and `/live/front/sub.mp4` an fMP4 stream (`ftyp` and `moov` in the first 69 kB), both behind login. Viewer cap per camera returns 429.
+
+**go2rtc and secrets (checked on this machine):** go2rtc expands `${ENV}` in its YAML, and its `/api/streams` output masks credentials (`rtsp://***@127.0.0.1:1/x`). The generated `go2rtc.yaml` therefore holds `${CAM_PASS}` references, never the password, and the test asserts the password is not in the file. go2rtc listens on 127.0.0.1 only, with its RTSP and WebRTC listeners disabled.
+
+Not tested: a real camera on the LAN (none available; the stream came from the local mediamtx test camera), MSE in a phone browser, HLS.

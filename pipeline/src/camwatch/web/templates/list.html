@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Events{% endblock %}
+{% block body %}
+<form method="get" action="/">
+  <select name="camera"><option value="">All cameras</option>
+    {% for c in cameras %}<option value="{{ c }}" {% if c == camera %}selected{% endif %}>{{ c }}</option>{% endfor %}
+  </select>
+  <input type="date" name="date" value="{{ date }}">
+  <button>Filter</button>
+</form>
+<p></p>
+{% if not events %}<p class="muted">No events.</p>{% endif %}
+<div class="grid">
+{% for ev in events %}
+  <a class="card" href="/events/{{ ev.id }}">
+    {% if ev.snapshot_path %}<img loading="lazy" src="/events/{{ ev.id }}/snapshot.jpg" alt="">{% else %}<img alt="">{% endif %}
+    <div class="meta">
+      <strong>{{ ev.camera }}</strong> · {{ ev.start_ts | dt }}<br>
+      <span class="muted">{{ "%.0f"|format(ev.duration_s or 0) }} s · {{ ev.detector }} {{ "%.3f"|format(ev.score) }} · {{ ev.clip_status }}</span>
+    </div>
+  </a>
+{% endfor %}
+</div>
+<p>
+{% if page > 0 %}<a href="/?camera={{ camera }}&date={{ date }}&page={{ page - 1 }}">Newer</a>{% endif %}
+{% if events|length == 50 %}<a href="/?camera={{ camera }}&date={{ date }}&page={{ page + 1 }}">Older</a>{% endif %}
+</p>
+{% endblock %}
