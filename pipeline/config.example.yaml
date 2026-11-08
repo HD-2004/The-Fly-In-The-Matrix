@@ -1,0 +1,50 @@
+# Copy to config.yaml. Secrets come from the environment or an untracked .env
+# next to this file. Never put passwords, tokens or keys in this file.
+cameras:
+  - name: front
+    main_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.10:554/main
+    sub_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.10:554/sub
+    detector: running_avg        # running_avg | frame_diff | mog2 | knn
+    mask: []                     # polygons in normalized coords, e.g. [[[0,0],[0.3,0],[0.3,0.1],[0,0.1]]]
+detect:                          # suggestions; tune with tools/bench.py
+  analysis_height: 100
+  blur_kernel: 5
+  threshold: 30
+  min_area_pct: 0.1              # percent of the frame
+  alpha: 0.01
+  global_change_gate: 0.8
+  min_consecutive_frames: 2
+record:
+  segment_seconds: 10
+  main_ring_seconds: 30
+  pre_roll_seconds: 5
+  post_roll_seconds: 10
+  merge_window_seconds: 30
+  max_clip_seconds: 300
+  event_retention_days: 30
+  idle_retention_days: 7
+  min_free_gb: 20
+  emergency_free_minutes: 60
+  transcode: auto                # auto | libx264 | h264_nvenc (used only for H.265 sources)
+state:
+  idle_after_minutes: 10
+  min_dwell_seconds: 60
+live:
+  go2rtc: {binary: bin/go2rtc.exe, api_port: 1984}
+  default_stream: sub
+  max_viewers_per_camera: 2
+web:
+  bind: 127.0.0.1:8080
+  public_base_url: https://cam.example.com
+  admin_password_hash: ${ADMIN_PASSWORD_HASH}   # python -m camwatch hash-password
+  link_signing_key: ${LINK_SIGNING_KEY}         # python -m camwatch gen-key
+  link_ttl_hours: 24
+notify:
+  zalo:                          # block style: ${...} inside {...} is not valid YAML
+    bot_token: "${ZALO_BOT_TOKEN}"
+    chat_id: "${ZALO_CHAT_ID}"
+  cooldown_seconds: 60
+  max_per_hour: 20
+  quiet_hours: "23:00-06:00"
+storage:
+  root: ./storage

@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "camwatch"
+version = "0.1.0"
+description = "Camera event pipeline v1"
+requires-python = ">=3.11"
+# Versions checked on the build machine with `pip index versions` (see FINDINGS.md).
+dependencies = [
+    "numpy==2.5.4",
+    "opencv-python-headless==5.0.0.93",
+    "pydantic==2.14.3",
+    "pyyaml==6.0.3",
+    "fastapi==0.162.2",
+    "starlette==1.10.0",
+    "uvicorn==0.54.0",
+    "jinja2==3.1.6",
+    "python-multipart==0.0.33",
+    "argon2-cffi==25.1.0",
+    "httpx==0.28.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[project.scripts]
+camwatch = "camwatch.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+camwatch = ["web/templates/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["rtsp: needs ffmpeg and the local mediamtx test server"]

@@ -52,3 +52,13 @@ What was checked:
 **Decision: continue custom.** Reasons: the v1 goals need the detector comparison and per-event signed links, which Frigate does not provide. Frigate stays the reference design: its motion algorithm is re-implemented as `running_avg` and its recording defaults (10 s segments, 5 s pre-capture, emergency delete under ~1 h headroom) are used.
 
 **Re-check when cameras arrive:** run Frigate for 30 minutes on the same cameras and compare event counts with `running_avg`. If Frigate's recording and UI would suffice and Zalo can link to Frigate's own UI, revisit the decision.
+
+## M1: skeleton
+
+Command: `.venv\Scripts\python -m pytest -q` → `9 passed in 5.15s`
+
+Covered: `${ENV}` substitution (missing variable names only the variable, never a value), defaults from the spec, `FileSource` timestamps from frame pts (200 frames, last ts 19.9 s), replay of four synthetic H.264 clips against `tests/golden/synthetic.json` (static 0, moving block 1, brightness jump 0, light toggle 0), the replay CLI, and an `RtspSource` connection failure whose logs and exception contain `rtsp://***@` and never the password.
+
+Problems found:
+- **Spec YAML is invalid.** `zalo: {bot_token: ${ZALO_BOT_TOKEN}, chat_id: ${ZALO_CHAT_ID}}` in `01-spec.md` fails `yaml.safe_load` (`expected ',' or '}', but got '{'`), because `{` starts a nested flow map. `config.example.yaml` uses block style with quoted values.
+- First redaction regex for Zalo's `/bot<token>/` path also matched `//bot-api.zaloplatforms.com/` and left the token visible. Caught by the test, fixed with a lookbehind.

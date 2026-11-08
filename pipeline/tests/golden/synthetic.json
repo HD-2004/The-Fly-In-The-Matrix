@@ -1,0 +1,6 @@
+{
+  "static": [],
+  "moving_block": [{"start": 5.1, "end": 8.0}],
+  "brightness_jump": [],
+  "light_toggle": []
+}

@@ -1,0 +1,25 @@
+from __future__ import annotations
+
+from ..config import DetectConfig
+from .base import Detection, Detector
+from .frame_diff import FrameDiffDetector
+from .mog2 import KnnDetector, Mog2Detector
+from .running_avg import RunningAvgDetector
+
+DETECTORS: dict[str, type[Detector]] = {
+    "running_avg": RunningAvgDetector,
+    "frame_diff": FrameDiffDetector,
+    "mog2": Mog2Detector,
+    "knn": KnnDetector,
+}
+
+
+def make_detector(name: str, cfg: DetectConfig | None = None, mask: list | None = None) -> Detector:
+    try:
+        cls = DETECTORS[name]
+    except KeyError:
+        raise ValueError(f"unknown detector {name!r}; choose from {sorted(DETECTORS)}") from None
+    return cls(cfg or DetectConfig(), mask)
+
+
+__all__ = ["DETECTORS", "Detection", "Detector", "make_detector"]
