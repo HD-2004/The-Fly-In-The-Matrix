@@ -11,20 +11,21 @@ pipeline/
   FINDINGS.md                 # measurements and test results from the build machine
   src/camwatch/
     config.py                 # pydantic models, ${ENV} secret substitution
-    supervisor.py
+    supervisor.py             # also health alerts (camera offline, disk low)
     worker.py                 # per-camera process
+    state.py                  # per-camera state machine (pure, frame timestamps)
     source.py                 # FrameSource: RtspSource (ffmpeg subprocess), FileSource (replay)
     detector/                 # base.py, running_avg.py (default), frame_diff.py, mog2.py, knn.py
-    recorder.py               # ffmpeg segment writers
+    recorder.py               # ffmpeg segment writers (MPEG-TS segments)
     promote.py                # ring -> event folder, H.264 mp4 faststart
     events.py                 # SQLite (WAL), janitor, disk guard
+    service.py                # event service: single DB writer, promotion scheduling
     notify/                   # zalo.py, policy.py (dedup/cooldown/cap/quiet hours)
     web/                      # FastAPI app: auth, events, player, live, health, signed links
-    health.py
     redact.py                 # strips credentials from URLs/logs
   tests/
-  tools/                      # replay.py, bench.py (detector comparison)
-  Dockerfile
+  tools/                      # replay.py, bench.py (detector comparison), measure.py, envreport.py
+  Dockerfile, docker-compose.yml
 ```
 
 Python, `ffmpeg`/`ffprobe` via subprocess, `go2rtc` for live view. Pin versions only after checking them on the build machine (`pip index versions <pkg>`); do not trust versions written in these docs. Starlette must be a release that includes the fix for GHSA-7f5h-v6xp-fcq8 (Range parsing).
@@ -58,7 +59,8 @@ record:
   min_free_gb: 20
   emergency_free_minutes: 60     # delete oldest when under ~1 h of headroom (Frigate)
 state:
-  active_hold_seconds: 15-30     # suggestion
+  # active_hold_seconds removed in the build: merge_window_seconds already decides
+  # how long an event stays open after the last motion (see FINDINGS.md, M3)
   idle_after_minutes: 10-15      # suggestion
   min_dwell_seconds: 60          # suggestion: up fast, down slow
 live:
@@ -71,7 +73,9 @@ web:
   link_signing_key: ${LINK_SIGNING_KEY}
   link_ttl_hours: 24             # suggestion
 notify:
-  zalo: {bot_token: ${ZALO_BOT_TOKEN}, chat_id: ${ZALO_CHAT_ID}}
+  zalo:                          # block style: ${...} inside a {...} flow map is invalid YAML
+    bot_token: "${ZALO_BOT_TOKEN}"
+    chat_id: "${ZALO_CHAT_ID}"
   cooldown_seconds: 60           # suggestion
   max_per_hour: 20               # suggestion
   quiet_hours: "23:00-06:00"     # suggestion: digest instead of push
@@ -82,8 +86,10 @@ storage:
 ## State machine per camera
 
 - `IDLE`: main ring segments older than `main_ring_seconds` are deleted. The idle tier keeps recording the sub stream.
-- `ACTIVE`: entered immediately on an event. Segments from `now - pre_roll` are promoted into `events/<camera>/<YYYYMMDD-HHMMSS>/` and kept until `post_roll` after the last event. Retriggers inside `merge_window_seconds` extend the same event; a clip is capped at `max_clip_seconds` and a longer event chains into a new linked clip.
+- `ACTIVE`: entered immediately on an event. Segments from `now - pre_roll` are promoted into `events/<camera>/<YYYYMMDD-HHMMSS>-<id>/` and kept until `post_roll` after the last event. Retriggers inside `merge_window_seconds` extend the same event; a clip is capped at `max_clip_seconds` and a longer event chains into a new linked clip.
 - Back to `IDLE` only after `idle_after_minutes` of quiet, and never before `min_dwell_seconds` in a state.
+- As built: the ring is trimmed to `main_ring_seconds` in both states, except segments an open event or a pending promotion still needs (from its start minus `pre_roll`). This keeps the ring bounded even when a camera stays `ACTIVE` for hours. The IDLE/ACTIVE state is reported on `/health`.
+- As built: events still open after a crash are closed at their start time on restart and promoted with `[start - pre_roll, start + post_roll]`.
 
 ## Detectors and the comparison
 
@@ -94,6 +100,8 @@ All detectors implement one interface (`process(gray_frame, ts) -> score/bool`) 
 - `mog2`, `knn`: OpenCV background subtractors (MOG2 `varThreshold` 16 and KNN `dist2Threshold` 400 are OpenCV defaults; MOG2 shadow pixels are 127, threshold the mask at 255).
 
 `tools/bench.py` runs each detector over a labeled clip set and reports event precision/recall, false alarms per camera-hour, detection latency and CPU per stream, with bootstrap confidence intervals. Clip set: 10-20 labeled clips from the real cameras (day, night/IR, rain, shadows, lights switching), plus a CDnet 2014 subset if time allows. The default detector is whichever wins on the user's own clips; the result goes in `FINDINGS.md`.
+
+As built (2026-11-09): the owner has no cameras yet, so the first benchmark ran on 31 CDnet 2014 videos plus 4 with synthetic light switching. It must be re-run on the owner's clips when the cameras arrive (see FINDINGS.md, M2).
 
 ## Dashboard
 

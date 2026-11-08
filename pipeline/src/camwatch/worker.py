@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
-from .config import RecordConfig, StateConfig
-from .detector import Detection, Detector
-from .source import Frame
+import cv2
+
+from .config import AppConfig, CameraConfig, RecordConfig, StateConfig
+from .detector import Detection, Detector, make_detector
+from .events import Layout
+from .source import Frame, FrameSource, RtspSource
 from .state import CameraStateMachine, OpenEvent, Update
+
+SNAPSHOT_HEIGHT = 360  # sub stream decoded at <= 360 rows; the detector downsizes further
 
 
 @dataclass
@@ -37,6 +45,70 @@ def detection_loop(frames: Iterable[Frame], detector: Detector, sm: CameraStateM
         last_ts = fr.ts
     if last_ts is not None:
         yield from sm.flush(last_ts)
+
+
+HEARTBEAT_S = 5.0
+
+
+class CameraWorker:
+    """Live worker for one camera: decode the sub stream to gray, detect, drive
+    the state machine, and emit messages for the event service.
+
+    `emit` receives plain dicts (picklable, so they can cross a process queue).
+    """
+
+    def __init__(self, cam: CameraConfig, cfg: AppConfig, emit: Callable[[dict], None],
+                 source_factory: Callable[[], FrameSource] | None = None):
+        self.cam = cam
+        self.cfg = cfg
+        self.emit = emit
+        self.layout = Layout(Path(cfg.storage.root))
+        self.source_factory = source_factory or (
+            lambda: RtspSource(cam.sub_url.get_secret_value(), height=SNAPSHOT_HEIGHT))
+        self.source: FrameSource | None = None
+
+    def _snapshot(self, ev: OpenEvent, gray) -> str | None:
+        folder = self.layout.event_dir(self.cam.name, ev.start_ts, ev.key)
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / "snapshot.jpg"
+        if cv2.imwrite(str(path), gray, [cv2.IMWRITE_JPEG_QUALITY, 85]):
+            return str(path)
+        return None
+
+    def run(self, stop: threading.Event) -> None:
+        detector = make_detector(self.cam.detector, self.cfg.detect, self.cam.mask)
+        sm = CameraStateMachine(self.cfg.record, self.cfg.state)
+        self.source = self.source_factory()
+        last_hb = 0.0
+        name = self.cam.name
+        try:
+            for fr in self.source.frames():
+                if stop.is_set():
+                    break
+                det = detector.process(fr.gray, fr.ts)
+                for u in sm.update(fr.ts, det.motion, det.score):
+                    self._emit_update(u, fr.gray)
+                if fr.ts - last_hb >= HEARTBEAT_S:
+                    last_hb = fr.ts
+                    self.emit({"kind": "heartbeat", "camera": name, "ts": fr.ts})
+        finally:
+            if self.source is not None:
+                self.source.close()
+            for u in sm.flush(time.time()):
+                self._emit_update(u, None)
+
+    def _emit_update(self, u: Update, gray) -> None:
+        name = self.cam.name
+        if u.kind == "state":
+            self.emit({"kind": "state", "camera": name, "ts": u.ts, "state": u.state})
+        elif u.kind == "open" and u.event is not None:
+            snap = self._snapshot(u.event, gray) if gray is not None else None
+            self.emit({"kind": "open", "camera": name, "event_id": u.event.key, "ts": u.event.start_ts,
+                       "score": u.event.peak_score, "parent_id": u.event.parent_key, "snapshot": snap})
+        elif u.kind == "close" and u.event is not None:
+            e = u.event
+            self.emit({"kind": "close", "camera": name, "event_id": e.key, "start_ts": e.start_ts,
+                       "last_ts": e.last_ts, "peak_ts": e.peak_ts, "score": e.peak_score})
 
 
 def replay_events(frames: Iterable[Frame], detector: Detector, record: RecordConfig,

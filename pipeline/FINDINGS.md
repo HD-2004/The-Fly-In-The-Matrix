@@ -117,3 +117,34 @@ Limits, stated plainly:
 ### Event table
 
 SQLite in WAL mode, one writer (`events.EventStore`), read-only readers for the dashboard (`events.EventReader`). Columns are the spec's list plus `clip_start_ts`, `clip_end_ts`, `clip_status` (pending/ready/failed/expired) and `created_at`. IDs are `secrets.token_urlsafe(9)` (72 random bits). Paths are stored relative to the storage root. `test_event_table_roundtrip` checks WAL mode, chained `parent_id`, nonce revocation, and that the update method only accepts known column names.
+
+## M3: recorder, ring, promotion, state machine, janitor, disk guard
+
+Test camera: [mediamtx](https://github.com/bluenviron/mediamtx) v1.21.3 bound to 127.0.0.1 with a throwaway test password, fed by ffmpeg from Python frames (640x360, 10 fps, GOP 1 s). Every frame carries its index as a 24-bit barcode, so the clip's first and last frame can be mapped back to the time the camera worker saw them.
+
+Acceptance: `.venv\Scripts\python -m pytest -s tests\test_m3_recording.py`
+
+```
+clip frames 100..289 (190), window frames 106..256, duration 19.00 s, codec h264, faststart True
+browser: {'ok': True, 'duration': 19, 'w': 640, 'h': 360, 't': 18}
+```
+
+- A fake event at t gives a clip from frame 100 to 289; the window [t - 5 s, t + 10 s] is frames 106 to 256, so it is covered with 0.6 s and 3.3 s to spare. H.264, `moov` before `mdat`.
+- The clip loads in headless Chrome/Edge (`--headless=new --dump-dom`): `loadedmetadata` fires, duration 19 s, seeking to the last second works.
+- H.265 source (libx265) is transcoded to H.264 yuv420p with faststart, window covered.
+- Ring with 2 s segments and a 10 s ring, trimmed every second for 25 s: at most 7 segments (≤ ring/segment + 2).
+- End to end (worker decodes the RTSP sub stream → running_avg → state machine → event service → promotion): motion switched on for 3 s gives exactly one event, detected 0.44 s after motion started, clip `ready`, H.264, covering [start - 5 s, last motion + 10 s].
+- Unit tests: merge window extends/splits events, chaining at 300 s with `parent_id`, "up fast, down slow" with `min_dwell_seconds`, segment selection, path-traversal guard, ring trimming that keeps an open event's pre-roll, retention (idle 7 d, events 30 d), disk guard deletes oldest first across idle segments and event clips, required headroom = max(`min_free_gb`, 60 min × measured write rate).
+- Crash recovery: events left `open` after a restart are closed and promoted (unit test, and in Docker below).
+
+Problems found and fixed while getting this to pass:
+1. **Clips started 1-2 s too late.** Two causes, measured with the barcode:
+   - ffmpeg's frame-threaded H.264 decoder held frames back: the worker saw each frame 1.75 s after it was cut into a segment (16 threads). `-threads 1 -flags low_delay -fflags nobuffer` on the sub-stream decoder cut this to 0.20 s from publish to detector. One thread is enough for a sub stream.
+   - A segment named T starts at the first keyframe after T, up to one GOP later. With a 1 s GOP the content began 0.71 s after the name.
+   Promotion now takes `SAFETY_S = 2.5 s` extra on each side (covers the spec's maximum 2 s GOP and the 1 s name resolution). Clips are a few seconds longer than the window.
+2. `active_hold_seconds` (spec, `state:`) has no job left: `merge_window_seconds` already decides when an event closes. Removed from the spec in this commit.
+3. The spec says the ring is not trimmed while ACTIVE; a camera that stays ACTIVE for hours would then grow the ring without bound. Built instead: trim always, keep only what open events and pending promotions need. Spec updated.
+5. The end-to-end test failed about one run in two: the event was recorded, then vanished. The test storage sat on C:, which has 9.9 GB free, below the default `min_free_gb: 20`, so the disk guard correctly deleted the "oldest" event. The test now sets `min_free_gb: 0` (the guard has its own tests), and the guard logs a warning for every deletion. **Production note: with the defaults, a storage root with under 20 GB free deletes recordings continuously.** The owner chose this repo's drive (D:, 90 GB free now).
+4. A segment writer killed on Windows (`TerminateProcess`) cannot finish its file. Segments are MPEG-TS, so only the last one is cut short; mp4 segments would lose their `moov`.
+
+Event snapshot: at event open, the worker writes the gray sub-stream frame (≤ 360 rows) as `snapshot.jpg`, so the notification does not wait for the clip. After promotion it is replaced with a color frame from the clip at the peak score.

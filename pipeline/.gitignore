@@ -9,4 +9,9 @@ bin/
 data/
 storage/
 runtime/
+config.yaml
+config.docker.yaml
+*.key
+*.crt
+*.pem
 *.egg-info/

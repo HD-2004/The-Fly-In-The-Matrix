@@ -164,7 +164,11 @@ class RtspSource:
         vf = f"scale={w}:{h}"
         if self.max_fps:
             vf = f"fps={self.max_fps}," + vf
+        # Frame-threaded decoding holds back one frame per thread (16 threads at
+        # 10 fps measured as 1.75 s of lag here); a sub stream decodes fine on
+        # one thread with low_delay. See FINDINGS.md, M3.
         cmd = [_ffbin("ffmpeg"), "-hide_banner", "-loglevel", "error", "-nostdin",
+               "-fflags", "nobuffer", "-flags", "low_delay", "-threads", "1",
                *rtsp_input_args(self.url, self.stall_timeout_s),
                "-an", "-vf", vf, "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"]
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL)
