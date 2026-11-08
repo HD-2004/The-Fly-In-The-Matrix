@@ -165,3 +165,35 @@ Acceptance: `.venv\Scripts\python -m pytest -s tests\test_m4_dashboard.py`. Cove
 **go2rtc and secrets (checked on this machine):** go2rtc expands `${ENV}` in its YAML, and its `/api/streams` output masks credentials (`rtsp://***@127.0.0.1:1/x`). The generated `go2rtc.yaml` therefore holds `${CAM_PASS}` references, never the password, and the test asserts the password is not in the file. go2rtc listens on 127.0.0.1 only, with its RTSP and WebRTC listeners disabled.
 
 Not tested: a real camera on the LAN (none available; the stream came from the local mediamtx test camera), MSE in a phone browser, HLS.
+
+## M5: Zalo notifier and tunnel
+
+Acceptance part 1, mock Zalo server (a local HTTP server that speaks the documented API shape): `.venv\Scripts\python -m pytest tests\test_m5_notify.py` → 13 passed.
+
+- Event message = `sendPhoto` with the snapshot as an HTTPS URL carrying its own signed token, caption with time and a signed `/events/{id}?t=` link; the token verifies for that event and nonce.
+- Dedup (same event twice → one send); per-camera cooldown 60 s (other cameras unaffected); "+N more suppressed" is counted per camera and attached to that camera's next message; hourly cap (3 in the test) with the window sliding.
+- 429: both HTTP 429 and HTTP 200 with `error_code: 429` are retried; delays 1, 2, 4 s ±30 % jitter, capped at 60 s, at most 6 tries; 400 is not retried.
+- Quiet hours 23:00-06:00: events are held and sent as one digest after 06:00 ("3 events during quiet hours: front 2, back 1" plus links).
+- Health alerts fire once until cleared; the clear sends one "back online" message.
+- `getUpdates` handles `result` as an object (as in the docs sample) or a list.
+- The bot token never appears in logs (`/bot***/`).
+
+Bug found by the tests: the "+N suppressed" count was read when the sender thread sent a message, so it landed on the wrong message, and on another camera's message. Now it is taken per camera when the send is decided.
+
+Docs read for this milestone (2026-11-09): [sendMessage](https://bot.zapps.me/docs/apis/sendMessage/) (text 1-2000 chars, response `{"ok": true, "result": {"message_id", "date"}}`, new optional `parse_mode`/`text_styles`), [getUpdates](https://bot.zapps.me/docs/apis/getUpdates/) (sample `result` is a single object), [error codes](https://bot.zapps.me/docs/error-code/) (400, 401, 403, 404, 408, 429; no quota numbers). The [sendPhoto page](https://bot.zapps.me/docs/apis/sendPhoto/) renders its parameters with JavaScript and returned only the page footer to a plain fetch; the `photo` = URL design follows the research notes and must be confirmed on the live API.
+
+**Acceptance part 2 is blocked (needs the owner):**
+
+| Must test (03-risks) | Status |
+|---|---|
+| Bot Platform free at our volume | not tested: no bot yet |
+| Push to a stored chat_id days later | not tested |
+| `sendPhoto` with our HTTPS URL; multipart; size limit | not tested |
+| Link opens and plays the clip in Zalo's in-app browser (iOS, Android) | not tested |
+| 429 quota | not tested (backoff implemented anyway) |
+| `getUpdates` result shape | docs sample = object; code accepts both |
+| One live message reaches the phone; link opens the clip over mobile data | not tested |
+
+**Cloudflare.** Not set up: the owner has no domain, and creating accounts or buying a domain is the owner's step (hard rule). The current [Service-Specific Terms](https://www.cloudflare.com/service-specific-terms-application-services/) (updated 2026-09-28) say, under "Content Delivery Network (Free, Pro, or Business)", that non-Enterprise customers must use paid services (Stream, Images, Developer Platform) to serve video and other large files via the CDN, and Cloudflare may limit or disable such use. The page has no Tunnel-specific section. A tunnel hostname is proxied through the same network, so serving event clips through a free tunnel is at least a grey area, and the research claim "unverified" stays open. Range seeking and MSE through the tunnel: not tested.
+
+The compose file has an optional `cloudflared` service (`cloudflare/cloudflared:2026.10.7`, profile `tunnel`) that needs only `TUNNEL_TOKEN` in `.env`.
