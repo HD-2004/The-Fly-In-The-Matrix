@@ -67,7 +67,7 @@ class CameraConfig(_Model):
     camera_gain: bool = True  # camera has automatic gain; night_mode only switches when False
     # Direction lines (off by default). Need detector fly_hybrid, which supplies the Reichardt direction.
     tripwires: list[TripwireConfig] = Field(default_factory=list, max_length=4)
-    tripwire_presence: int = Field(20, ge=1, le=255)  # running_avg_local threshold in the line zone (KR2 calibration)
+    tripwire_presence: int = Field(30, ge=1, le=255)  # running_avg_local threshold in the line zone (R1 calibration)
     tripwire_gate: bool = False  # True: send the Zalo alert only after an allowed-direction crossing
 
     @model_validator(mode="after")

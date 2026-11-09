@@ -29,6 +29,7 @@ class Crossing:
     sign: int  # +1 positive direction, -1 negative, 0 unknown
     flow: float
     alert: bool
+    features: list | None = None  # R4: duration, frames, coherence, mean flow, |slope|, |move|, mean px, agree
 
 
 @dataclass
@@ -46,6 +47,8 @@ class Tripwire:
     bg_tau_s: float = 20.0
     _bg: np.ndarray | None = field(default=None, repr=False)
     _bg_ts: float = 0.0
+    _npx: int = 0
+    classifier: object | None = None  # R4: callable(features) -> p(real); alert needs p >= 0.5
     _zone: np.ndarray | None = field(default=None, repr=False)
     _proj: np.ndarray | None = field(default=None, repr=False)
     _n: tuple[float, float] = (1.0, 0.0)
@@ -109,6 +112,7 @@ class Tripwire:
             if not self._active and self._run >= 2:
                 self._active, self._start, self._flow, self._cent = True, ts, 0.0, []
                 self._wflow = self._mag = 0.0
+                self._npx = 0
             if self._active:
                 ws = w[sel] if w is not None else None
                 if has_flow:
@@ -121,6 +125,7 @@ class Tripwire:
                     if m > 0:
                         self._wflow += f * abs(f) / m  # coherent frames weigh more
                 p = self._proj[sel]
+                self._npx += int(sel.sum())
                 self._cent.append((ts, float((p * ws).sum() / max(1e-9, ws.sum())) if ws is not None else float(p.mean())))
         else:
             self._run = 0
@@ -130,30 +135,30 @@ class Tripwire:
 
     def _close(self) -> Crossing:
         self._active = False
+        n = len(self._cent)
+        if n >= 3:
+            t = np.array([c[0] for c in self._cent])
+            p = np.array([c[1] for c in self._cent])
+            slope = float(np.polyfit(t - t[0], p, 1)[0])
+            move = float(p[-1] - p[0])
+        else:
+            slope = move = 0.0
+        coh = abs(self._flow) / self._mag if self._mag > 0 else 0.0
         if self.method == "centroid":
-            if len(self._cent) >= 3:
-                t = np.array([c[0] for c in self._cent])
-                p = np.array([c[1] for c in self._cent])
-                slope = float(np.polyfit(t - t[0], p, 1)[0])
-            else:
-                slope = 0.0
             val = slope
         elif self.method in ("coherent", "fused"):
-            coh = abs(self._flow) / self._mag if self._mag > 0 else 0.0
             val = self._wflow if coh >= self.min_coherence else 0.0
-            if self.method == "fused":  # R3: flow sign must agree with the centroid's path across the line
-                if len(self._cent) >= 3:
-                    t = np.array([c[0] for c in self._cent])
-                    p = np.array([c[1] for c in self._cent])
-                    slope = float(np.polyfit(t - t[0], p, 1)[0])
-                else:
-                    slope = 0.0
-                if np.sign(slope) != np.sign(val):
-                    val = 0.0
+            if self.method == "fused" and np.sign(slope) != np.sign(val):  # R3: flow must agree with the centroid path
+                val = 0.0
         else:
             val = self._flow
         sign = int(np.sign(val))
-        return Crossing(self.name, self._start, self._last_seen, sign, val, self._sign_ok(sign) and sign != 0)
+        feats = [self._last_seen - self._start, float(n), coh, self._mag / max(1, n), abs(slope), abs(move),
+                 self._npx / max(1, n), float(np.sign(slope) == np.sign(self._wflow) and slope != 0)]
+        alert = self._sign_ok(sign) and sign != 0
+        if alert and self.classifier is not None:
+            alert = float(self.classifier(feats)) >= 0.5
+        return Crossing(self.name, self._start, self._last_seen, sign, val, alert, feats)
 
     def flush(self, ts: float) -> list[Crossing]:
         return [self._close()] if self._active else []
@@ -176,7 +181,7 @@ class TripwireRunner:
     of fly_hybrid (`detector.fly.last_rh/last_rv`).
     """
 
-    def __init__(self, wires: list[Tripwire], detect_cfg, presence: int = 20):
+    def __init__(self, wires: list[Tripwire], detect_cfg, presence: int = 30):
         from .detector.experimental import RunningAvgLocal
 
         self.wires = wires
@@ -186,8 +191,9 @@ class TripwireRunner:
     def from_config(cls, cam, detect_cfg) -> "TripwireRunner | None":
         if not cam.tripwires:
             return None
-        wires = [Tripwire(t.name, tuple(t.p1), tuple(t.p2), allowed=t.allowed, half_width=3, min_px=3, gap_s=0.3)
-                 for t in cam.tripwires]
+        # R1 setting (FINDINGS.md R1-R5): coherent Reichardt flow, presence 30
+        wires = [Tripwire(t.name, tuple(t.p1), tuple(t.p2), allowed=t.allowed, half_width=3, min_px=3, gap_s=0.3,
+                          method="coherent", min_coherence=0.1) for t in cam.tripwires]
         return cls(wires, detect_cfg, cam.tripwire_presence)
 
     def update(self, gray: np.ndarray, ts: float, detector) -> list[tuple[Tripwire, Crossing]]:

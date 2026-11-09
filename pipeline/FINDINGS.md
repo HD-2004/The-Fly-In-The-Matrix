@@ -692,3 +692,78 @@ The pre-registration above and the run were started in the same step. The text w
 | edge vs farneback_fused | Δ > 0 | −3.7 points [−6.0, −1.6] | **classic ahead** |
 
 Same streams (925 crossings), single cues: coherent Reichardt 92.0 % [90.1, 93.6], farneback 93.7 % [92.0, 95.1], centroid 91.8 % [89.8, 93.4]. Static: 97.5 %, 97.7 % and 96.4 %. Dynamic: 86.9 %, 90.0 % and 87.5 %. Agreement halves false alerts, but it throws away about 6 points of real crossings, because the two cues often disagree on true crossings in clutter.
+
+## Improvement round R4: learned crossing filter (pre-registered 2026-11-09, before any R4 code was run)
+
+Why: R3 showed that hand-made rules trade real crossings for fewer false alerts. "Light training" is allowed, so a small learned filter can weigh the cues instead.
+
+Design (fixed now):
+- For each crossing the tripwire records 8 numbers:
+  - duration and frame count;
+  - flow coherence |Σf|/Σm;
+  - mean flow size per frame;
+  - |centroid slope| and |centroid net move along the normal|;
+  - mean foreground pixels per frame;
+  - flow-centroid sign agreement (0/1).
+- A logistic regression (numpy, L2 1e-2, features standardised on the training set) gives p(real person). A crossing alerts only if its direction is allowed and p ≥ 0.5.
+- The same filter, with the same 8 features, is trained for farneback flow (its own R1 setting). Centroid gets its own filter too, without the flow features.
+- Training data: new runs of the R1 test (seeds 9100+) and R2 test (seeds 9300+) streams. Both are seen data. Label: matched to a ground-truth crossing = real, otherwise spurious.
+
+Test: new seeds 9700+ on the 25 backgrounds (925 crossings).
+
+Bars, for Reichardt with the filter, against coherent Reichardt with no filter on the same streams:
+- (a) spurious alerts per 100 crossings at most half;
+- (b) allowed-direction crossings that alert at least the unfiltered rate minus 3 points;
+- (c) wrong-way quiet ≥ 95 %.
+
+Edge claim: filtered Reichardt has fewer spurious alerts per 100 crossings than filtered farneback, with a 95 % bootstrap over streams below 0. It must also pass (b) and (c).
+
+### R4 results (`tools/fly_r4.py train|test`; data in `bench/fly_r4/`)
+
+| Test | Bar | Result [95 %] | Verdict |
+|---|---|---|---|
+| (a) spurious alerts | ≤ half of unfiltered | 5.1 vs 44.2 per 100 crossings (−88 %) | ok |
+| (b) allowed alerted | ≥ unfiltered − 3 points | 80.5 % [76.7, 83.9] vs 93.7 % | **no** |
+| (c) wrong-way quiet | ≥ 95 % | 99.8 % [98.8, 100] | ok |
+| R4 overall | all three | (b) fails | **FAIL** |
+| edge vs farneback+filter | fewer spurious, CI < 0, and pass | −3.9 per 100 [−7.3, −1.1], but R4 failed (b) | **no** (the two filters also sit at different recall, 80.5 vs 84.2 %) |
+
+Training: 1932 Reichardt crossings (961 real), train accuracy 0.854; farneback 0.844; centroid 0.842. The filter at p ≥ 0.5 is too strict: it removes 88 % of false alerts but also 13 points of real ones, mostly on dynamic scenes (70.7 % alerted).
+
+## Improvement round R5: filter operating point (pre-registered 2026-11-09, before any R5 run)
+
+Design: the R4 models are kept. The cut-off τ (in place of 0.5) per method is the largest value in {0.05, 0.10, ..., 0.50} that keeps allowed-alerted on the training streams ≥ unfiltered − 2 points. The training streams are the R4 training streams, re-run with the same seeds.
+
+Test: new seeds 9900+ on the 25 backgrounds (925 crossings). Bars as in R4: (a), (b) and (c).
+
+Edge claim (threshold-free): spurious alerts per 100 crossings at the τ where each method's allowed-alerted equals its own unfiltered rate − 3 points (linear interpolation over τ in 0.01 steps). Reichardt minus farneback, 95 % bootstrap over streams, CI < 0.
+
+### R5 results (`tools/fly_r5.py tau|test`; data in `bench/fly_r5/`)
+
+| Test | Bar | Result [95 %] | Verdict |
+|---|---|---|---|
+| cut-off τ | pick on training streams | Reichardt 0.15, farneback 0.10, centroid 0.10 | n/a |
+| (a) spurious alerts | ≤ half of unfiltered | 26.9 vs 44.3 per 100 (−39 %) | no |
+| (b) allowed alerted | ≥ unfiltered − 3 points | 92.2 % [89.4, 94.3] vs 93.1 % | ok |
+| (c) wrong-way quiet | ≥ 95 % | 97.4 % [95.5, 98.5] | ok |
+| R5 overall | all three | (a) fails | **FAIL** |
+| edge at matched recall | Reichardt − farneback < 0 | −2.0 per 100 [−9.2, +7.4] | **no** |
+
+## Where the improvement rounds end (R1-R5)
+
+| Round | Idea | Gain | Bar |
+|---|---|---|---|
+| R1 | coherent motion (one direction dominates) | water direction 74 → 90 %; wrong-way quiet on water 89 → 98 % | fail by 0.6 points |
+| R2 | per-pixel background-motion map | none (the map cannot learn while water keeps the zone busy) | fail |
+| R3 | flow must agree with centroid path | false alerts −42 %, real crossings −6 points | fail |
+| R4 | learned filter, p ≥ 0.5 | false alerts −88 %, real alerts −13 points | fail |
+| R5 | learned filter, recall-kept cut-off | false alerts −39 %, real alerts −0.9 points | fail (needed −50 %) |
+
+Conclusion:
+- On direction, Reichardt now ties dense optical flow (Farnebäck) and the centroid baseline within the intervals in every round. That holds on static scenes (97-100 %) and dynamic ones (85-91 %). It costs 0.47 ms against 2.11 ms. Its one measured edge is cost.
+- Every remaining error is the same for all three methods. In water, snow or camera shake, the presence detector sees "something" in the zone that is not a person. Better motion cues cannot fix a "what is it" question. Every motion-based fix (R2-R5) trades real alerts for fewer false ones along the same curve for Reichardt and farneback (R5 matched-recall Δ −2.0 [−9.2, +7.4]).
+- The detector side (KR1, R1-D) cannot be scored further on CDnet. All 63 CDnet clips are now used, and event F1 is 1.000 with 0 false alarms/h for running_avg_local on the fresh set, so no bar there can move.
+- What could still improve it is outside the fly-motion approach, or needs data we do not have:
+  1. the owner's own labelled clips (KR6), which would also give real false-alarm rates;
+  2. an object check (is it a person?), for example the OpenCV HOG people detector (BSD licence), run only on crossings.
+- Product change from this evidence: the tripwire now uses the R1 setting (coherent Reichardt, presence 30, k 0.1). Defaults are unchanged; tripwires stay off unless configured.

@@ -8,7 +8,8 @@ cameras:
     mask: []                     # polygons in normalized coords, e.g. [[[0,0],[0.3,0],[0.3,0.1],[0,0.1]]]
     # camera_gain: true          # night_mode switches to reichardt only when false and the scene is dark
     # Direction lines (experimental, need detector: fly_hybrid). Tested only where no water or
-    # trees move across the line (FINDINGS.md KR2: 99.5 % right direction there, 74 % with water).
+    # trees move across the line (FINDINGS.md R1-R5: 97-100 % right direction there, about 87 % with
+    # water, snow or camera shake, where about 1 false "crossing" alert comes per 2 real crossings).
     # A line drawn top -> bottom: positive = left -> right.
     # tripwires:
     #   - {name: door, p1: [0.5, 0.0], p2: [0.5, 1.0], allowed: positive}   # positive | negative | both
