@@ -22,7 +22,7 @@ from .base import Detection
 from .experimental import ReichardtPlus, RunningAvgLocal
 
 LOCAL_THRESHOLD = 45      # tools/edge8.py tune (bench/edge8/tuned.json)
-VOTE_THRESHOLD = 0.016    # placeholder until tools/fly_kr.py tune; see FINDINGS.md KR1
+VOTE_THRESHOLD = 0.002    # tools/fly_kr.py tune (all values tied; KR1 failed, FINDINGS.md)
 
 
 class FlyHybrid:

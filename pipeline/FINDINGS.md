@@ -561,3 +561,28 @@ KR5 cost
 - ms/frame of each new detector on a 640x360 sub-stream frame (single thread, i5-12500H), and 4 cameras at 10 fps running in parallel processes for 120 s. Bar: ≤ 2 ms/frame per camera and no dropped frames.
 
 KR6 real footage: blocked until the owner records ≥ 10 labelled clips. Nothing becomes a default before it passes.
+
+### Results (2026-11-09, `tools/fly_kr.py`; raw data and tables in `bench/fly_kr/`, full tables in `bench/fly_kr/report.md`)
+
+Changes made before any KR test run, disclosed here:
+- fly_hybrid vote now follows the protocol text exactly: Reichardt changed pixels (energy > vote threshold) inside the dilated running_avg_local foreground. The first draft compared boxes.
+- Tripwire normal had the wrong sign (top -> bottom line gave right -> left). Fixed so it matches its docstring.
+- Tripwire calibration (clean synthetic texture, seeds 100+) first used presence 45 only and found 80 % of crossings. A presence threshold {20, 30, 45} was added to the calibration grid, on calibration data only, before the KR2 test run. The first calibration is kept in `kr2_calib_v1_presence45only.json`.
+
+| KR | Command | Bar | Result [95 %] | Verdict |
+|---|---|---|---|---|
+| tune | `fly_kr.py tune` | best of 7 vote values on the 6 tuning clips | all values tie on event F1 1.000 and 0 FA/h; tie rule picks 0.002 | vote = 0.002 |
+| KR1 | `fly_kr.py kr1 --workers 8` (234 clip runs) | Δ event F1 ≥ 0 and ≥ 1.0 FA/h saved | Δ event F1 +0.000 [+0.000, +0.000]; FA/h 0.5 vs 0.5, saved +0.0 [+0.0, +0.0]; Δ frame F1 +0.000 [-0.001, +0.001] | **FAIL** |
+| KR2 | `fly_kr.py kr2calib`, `fly_kr.py kr2` (333 crossings, seeds 9000+) | direction ≥ 95 %; wrong way quiet ≥ 95 % | direction 91.0 % [87.4, 93.6]; wrong way quiet 96.9 % [93.0, 98.7] (n = 162) | **FAIL** (part b passes) |
+| KR3 | `fly_kr.py kr3` | frame F1 ≥ best classic, FA/h not higher, on each test | t4_sunset: -0.001 [-0.034, +0.044] vs running_avg_local; t2_night_real: -0.014 [-0.038, +0.009] vs running_avg; FA/h equal (0) | **FAIL** (t4 is a tie) |
+| KR4 | `fly_kr.py kr4` | Δ recall@1 %FP ≥ 0.05, CI > 0, real and synthetic | real small: -0.002 [-0.008, +0.010]; synthetic small: +0.008 [+0.000, +0.012] | **NO** |
+| KR5 | `fly_kr.py kr5` | ≤ 2 ms/frame; 4 cameras real time | fly_hybrid + 2 tripwires 0.91 ms (p95 1.21); night_mode 0.99 ms; 4 cams x 10 fps x 120 s: 4800 frames, 0 dropped | **PASS** |
+| KR6 | n/a | ≥ 10 owner clips | no owner clips | **BLOCKED** |
+
+What the numbers say:
+- KR1: the vote never vetoes anything. At every vote threshold on the tuning clips the result equals running_avg_local, and on the 234 test runs fly_hybrid and running_avg_local raise the same events. The bar also needed 1 FA/h saved, but running_avg_local itself makes only 0.5 FA/h on this set (2.3 on the 28 held-out runs), so the bar was out of reach.
+- KR2, by background (diagnosis, not a bar): static scenes 222 crossings, Reichardt direction 99.5 %, wrong way quiet 100 %; centroid 98.6 % and 99.1 %. Dynamic scenes (water, fountain) 111 crossings: Reichardt 73.9 % and 89.4 %; centroid 70.3 % and 68.1 %. Reichardt is better than the centroid baseline overall (wrong way quiet 96.9 % vs 90.1 %, CIs do not overlap), but moving water in the line zone breaks both. Dynamic scenes also produced 260 spurious crossings (137 Reichardt alerts). Secondary check on real CDnet tracks: not run.
+- KR3: on the real night clips night_mode never switched (night share 0.00); their mean grey stays above 50 because of street lights, so it ran running_avg_local all the time. On t4_sunset it switched for 37 % of frames and tied running_avg_local (0.778 vs 0.779).
+- KR4: the pre-registered measure is close to degenerate. Dynamic CDnet scenes keep the false-positive frame rate at 13-40 % even at the strictest grid value, so recall at 1 % FP is read off the straight line to (0, 0) and is ≤ 0.04 for both detectors. Extra check (not a bar), recall at 5 % / 10 % FP: real small 0.074 / 0.148 Reichardt vs 0.085 / 0.170 running_avg_local; synthetic 0.098 / 0.156 vs 0.076 / 0.148. No consistent advantage. Answer: no.
+
+Outcome: running_avg stays the default. Reichardt adds value only as the direction signal of a tripwire in static scenes. It is cheap enough for that (KR5).
