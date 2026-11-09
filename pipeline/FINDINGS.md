@@ -525,3 +525,39 @@ New variants tuned on the 6 tuning clips: running_avg_norm 45, running_avg_local
 - What looked like reichardt edges earlier (dark scenes, fast movers, direction in the dark) are explained by (a) its built-in divisive brightness normalisation, (b) a better-placed default threshold, and (c) the pop-in artefact of synthetic objects.
 - **Practical outcome**: `running_avg_local` (change ÷ local mean brightness, `src/camwatch/detector/experimental.py`) keeps running_avg's strengths and gains reichardt's light-level invariance; it is the candidate to promote, not reichardt. Proposal only, not changed in the defaults.
 - Still untested: small objects at the 100-row analysis size (the PETS2006 lead), real IR switching, a real dusk recording.
+
+## Goal: make Reichardt a useful, measured part of camwatch (2026-11-09)
+
+### Pre-registered protocol (written before any KR run; not to be changed after results)
+
+Common rules
+- Thresholds of every new variant: equal budget, best of a 6-7 value grid on the 6 tuning clips (`tools/tune.py` TUNING_CLIPS), picked by event F1, then false alarms/h, then frame F1. Anything learned ("light training") is fitted only on tuning clips or calibration seeds, never on test data.
+- Intervals: 95 % bootstrap over clips (1000 resamples) for F1 and false alarms/h; Wilson intervals for proportions (direction accuracy).
+- Pass = the point estimate meets the bar. The interval is always reported; a pass whose interval crosses the bar is labelled "weak pass".
+
+KR1 fly_hybrid
+- Design: running_avg_local decides motion. Reichardt casts a second vote: a frame counts only if Reichardt changed pixels fall inside the running_avg_local foreground (dilated) at least once within the last 0.5 s. Reichardt also reports direction.
+- Test set: the 28 held-out CDnet runs (`bench/cdnet_manifest.json` minus tuning clips) plus every real-footage task of `tools/edge8.py` tests 1-4, 6 (real cars) and 7.
+- Bar: pooled event F1 of fly_hybrid ≥ running_avg_local's, and false alarms/h at least 1.0 lower, on the combined set.
+
+KR2 direction tripwire
+- Scenes: 9 backgrounds (6 static, 3 dynamic CDnet scenes), walkers entering from the frame edge, crossing a vertical line; cases one-way, two-way (two lanes, opposite directions), flicker ±12 %, dim (×0.15 + noise). At least 80 crossings per case, ≥ 320 total. Seeds 9000+ (calibration used seeds 100+ on a clean textured background only).
+- Rule: allowed direction "left to right". An alert fires when presence (running_avg_local foreground in the line zone) is seen and the accumulated Reichardt horizontal output over the zone during presence has the allowed sign.
+- One fixed setting for all cases.
+- Bars: (a) direction correct on ≥ 95 % of all crossings; (b) wrong-direction crossings raise no alert in ≥ 95 % of cases. Also reported: allowed-direction crossings that alert (recall), and a classic baseline (centroid slope of the same foreground) at the same fixed setting.
+- Secondary check (not a bar): real direction on CDnet highway/traffic from ground-truth tracks.
+
+KR3 night mode
+- Design: per camera, if `camera_gain: false` and the running mean brightness of the sub stream falls below 50 grey levels (fixed a priori), detection switches from running_avg_local to Reichardt; it switches back above 60 (hysteresis).
+- Tests: edge8 `t4_sunset` (no gain) and `t2_night_real` (6 real CDnet night clips).
+- Bar, on each test separately: frame F1 ≥ the best of running_avg, running_avg_norm, running_avg_local at fixed thresholds, and false alarms/h no higher than that detector's.
+
+KR4 small objects
+- Real: all 28 held-out runs; ground-truth-positive frames are grouped by foreground share: small 0.2-1 %, large > 1 %. Synthetic: walkers sized to 0.2, 0.5 and 1 % of the frame on the 9 backgrounds.
+- Measure: frame recall at 1 % false-positive frames (threshold-free, from each detector's grid), Reichardt minus running_avg_local, within the small group.
+- Answer "yes" only if Δ ≥ 0.05 with the interval above 0 on BOTH real and synthetic data; otherwise "no", recorded as a negative result.
+
+KR5 cost
+- ms/frame of each new detector on a 640x360 sub-stream frame (single thread, i5-12500H), and 4 cameras at 10 fps running in parallel processes for 120 s. Bar: ≤ 2 ms/frame per camera and no dropped frames.
+
+KR6 real footage: blocked until the owner records ≥ 10 labelled clips. Nothing becomes a default before it passes.

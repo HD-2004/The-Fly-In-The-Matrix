@@ -1,0 +1,110 @@
+"""Tripwire lines with an allowed crossing direction, using Reichardt direction (no tracker).
+
+A tripwire is a line segment in normalised frame coordinates. Its positive direction is
+the line direction turned 90 degrees on screen: for a line drawn top -> bottom,
+positive = left -> right; for a line drawn left -> right, positive = bottom -> top.
+
+Each frame `update()` gets the analysis-size foreground mask of the presence detector
+(running_avg_local) and the Reichardt horizontal/vertical outputs. A crossing is a run of
+frames with enough foreground inside the zone around the line (`min_px`, 2 frames to
+start, `gap_s` of absence to end). The crossing's direction is the sign of the Reichardt
+flow along the normal, summed over foreground pixels in the zone; `method="centroid"`
+instead fits the foreground centroid's position along the normal over time (the classic
+baseline used in FINDINGS.md KR2).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+
+
+@dataclass
+class Crossing:
+    wire: str
+    start_ts: float
+    end_ts: float
+    sign: int  # +1 positive direction, -1 negative, 0 unknown
+    flow: float
+    alert: bool
+
+
+@dataclass
+class Tripwire:
+    name: str
+    p1: tuple[float, float]
+    p2: tuple[float, float]
+    allowed: str = "positive"  # positive | negative | both
+    half_width: float = 5.0  # analysis pixels
+    min_px: int = 6
+    gap_s: float = 0.4
+    method: str = "reichardt"  # reichardt | centroid
+    _zone: np.ndarray | None = field(default=None, repr=False)
+    _proj: np.ndarray | None = field(default=None, repr=False)
+    _n: tuple[float, float] = (1.0, 0.0)
+    _active: bool = False
+    _run: int = 0
+    _start: float = 0.0
+    _last_seen: float = 0.0
+    _flow: float = 0.0
+    _cent: list = field(default_factory=list)
+
+    def _build(self, shape):
+        h, w = shape
+        x1, y1 = self.p1[0] * (w - 1), self.p1[1] * (h - 1)
+        x2, y2 = self.p2[0] * (w - 1), self.p2[1] * (h - 1)
+        dx, dy = x2 - x1, y2 - y1
+        ln = max(1e-6, (dx * dx + dy * dy) ** 0.5)
+        ux, uy = dx / ln, dy / ln
+        self._n = (uy, -ux)  # line direction turned 90 deg on screen: top->bottom line gives +x
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        rx, ry = xx - x1, yy - y1
+        t = rx * ux + ry * uy
+        dist = np.abs(rx * self._n[0] + ry * self._n[1])
+        self._zone = (dist <= self.half_width) & (t >= -1) & (t <= ln + 1)
+        self._proj = rx * self._n[0] + ry * self._n[1]
+
+    def _sign_ok(self, sign: int) -> bool:
+        return self.allowed == "both" or (self.allowed == "positive" and sign > 0) or (self.allowed == "negative" and sign < 0)
+
+    def update(self, fg: np.ndarray | None, rh: np.ndarray | None, rv: np.ndarray | None, ts: float) -> list[Crossing]:
+        if fg is None:
+            return []
+        if self._zone is None or self._zone.shape != fg.shape:
+            self._build(fg.shape)
+        sel = (fg > 0) & self._zone
+        present = int(sel.sum()) >= self.min_px
+        out = []
+        if present:
+            self._run += 1
+            self._last_seen = ts
+            if not self._active and self._run >= 2:
+                self._active, self._start, self._flow, self._cent = True, ts, 0.0, []
+            if self._active:
+                if rh is not None and rv is not None and rh.shape == fg.shape:
+                    self._flow += float((rh[sel] * self._n[0] + rv[sel] * self._n[1]).sum())
+                self._cent.append((ts, float(self._proj[sel].mean())))
+        else:
+            self._run = 0
+            if self._active and ts - self._last_seen >= self.gap_s:
+                out.append(self._close())
+        return out
+
+    def _close(self) -> Crossing:
+        self._active = False
+        if self.method == "centroid":
+            if len(self._cent) >= 3:
+                t = np.array([c[0] for c in self._cent])
+                p = np.array([c[1] for c in self._cent])
+                slope = float(np.polyfit(t - t[0], p, 1)[0])
+            else:
+                slope = 0.0
+            val = slope
+        else:
+            val = self._flow
+        sign = int(np.sign(val))
+        return Crossing(self.name, self._start, self._last_seen, sign, val, self._sign_ok(sign) and sign != 0)
+
+    def flush(self, ts: float) -> list[Crossing]:
+        return [self._close()] if self._active else []

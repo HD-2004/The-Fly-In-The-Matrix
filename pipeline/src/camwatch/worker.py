@@ -76,7 +76,8 @@ class CameraWorker:
         return None
 
     def run(self, stop: threading.Event) -> None:
-        detector = make_detector(self.cam.detector, self.cfg.detect, self.cam.mask)
+        kw = {"camera_gain": self.cam.camera_gain} if self.cam.detector == "night_mode" else {}
+        detector = make_detector(self.cam.detector, self.cfg.detect, self.cam.mask, **kw)
         sm = CameraStateMachine(self.cfg.record, self.cfg.state)
         self.source = self.source_factory()
         last_hb = 0.0

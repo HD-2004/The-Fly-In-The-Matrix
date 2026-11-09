@@ -20,7 +20,8 @@ from . import redact
 
 _ENV_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
-DetectorName = Literal["running_avg", "frame_diff", "mog2", "knn", "reichardt"]
+DetectorName = Literal["running_avg", "frame_diff", "mog2", "knn", "reichardt", "running_avg_local", "fly_hybrid",
+                       "night_mode"]
 
 
 class ConfigError(ValueError):
@@ -39,6 +40,7 @@ class CameraConfig(_Model):
     # polygons in normalized coordinates [[x, y], ...]; masked areas are ignored
     mask: list[list[tuple[float, float]]] = []
     fps: float | None = None  # sub-stream fps if known; used only for reporting
+    camera_gain: bool = True  # camera has automatic gain; night_mode only switches when False
 
 
 class DetectConfig(_Model):

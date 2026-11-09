@@ -29,6 +29,7 @@ class Detection:
     score: float  # changed fraction of the unmasked frame, 0..1
     boxes: list[tuple[int, int, int, int]] = field(default_factory=list)  # in analysis pixels
     gated: bool = False  # suppressed by the global change gate / calibration
+    direction: tuple[float, float] | None = None  # (dx, dy) motion direction, if the detector knows it
 
 
 def rasterize_mask(polygons: list[list[tuple[float, float]]], shape: tuple[int, int]) -> np.ndarray | None:
@@ -53,6 +54,7 @@ class Detector(ABC):
         self._size: tuple[int, int] | None = None  # (w, h)
         self._consecutive = 0
         self._initialized = False
+        self.last_fg: np.ndarray | None = None
 
     # -- subclass API -------------------------------------------------------
     @abstractmethod
@@ -97,6 +99,7 @@ class Detector(ABC):
         if self._mask is not None:
             fg[self._mask] = 0
         fg = cv2.dilate(fg, None, iterations=1)
+        self.last_fg = fg  # analysis-size foreground, used by tripwires
         area_total = fg.size - (int(self._mask.sum()) if self._mask is not None else 0)
         min_area = max(1.0, area_total * self.cfg.min_area_pct / 100.0)
         contours, _ = cv2.findContours(fg, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
