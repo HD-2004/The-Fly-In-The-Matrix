@@ -1,0 +1,161 @@
+{
+ "min_detected_contrast": {
+  "running_avg": {
+   "30": null,
+   "120": 0.64,
+   "200": 0.32
+  },
+  "mog2": {
+   "30": 0.64,
+   "120": 0.64,
+   "200": 0.64
+  },
+  "reichardt": {
+   "30": 0.32,
+   "120": 0.32,
+   "200": 0.32
+  },
+  "reichardt_pooled": {
+   "30": 0.32,
+   "120": 0.32,
+   "200": 0.32
+  },
+  "flyvis": {
+   "30": null,
+   "120": 0.32,
+   "200": 0.16
+  }
+ },
+ "raw": {
+  "running_avg": {
+   "30": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": false,
+    "0.64": false
+   },
+   "120": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": false,
+    "0.64": true
+   },
+   "200": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": true,
+    "0.64": true
+   }
+  },
+  "mog2": {
+   "30": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": false,
+    "0.64": true
+   },
+   "120": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": false,
+    "0.64": true
+   },
+   "200": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": false,
+    "0.64": true
+   }
+  },
+  "reichardt": {
+   "30": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": true,
+    "0.64": true
+   },
+   "120": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": true,
+    "0.64": true
+   },
+   "200": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": true,
+    "0.64": true
+   }
+  },
+  "reichardt_pooled": {
+   "30": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": true,
+    "0.64": true
+   },
+   "120": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": true,
+    "0.64": true
+   },
+   "200": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": true,
+    "0.64": true
+   }
+  },
+  "flyvis": {
+   "30": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": false,
+    "0.64": false
+   },
+   "120": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": false,
+    "0.32": true,
+    "0.64": true
+   },
+   "200": {
+    "0.02": false,
+    "0.04": false,
+    "0.08": false,
+    "0.16": true,
+    "0.32": true,
+    "0.64": true
+   }
+  }
+ }
+}

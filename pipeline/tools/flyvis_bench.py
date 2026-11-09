@@ -36,6 +36,7 @@ import sys
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,7 +106,12 @@ class FlyvisModel:
         self.eye = BoxEye()
 
     def render(self, grays: list[np.ndarray]):
-        t = self.torch.tensor(np.stack(grays)[None].astype(np.float32) / 255.0, device=self.device)
+        # BoxEye only resizes frames SMALLER than its 391x391 lattice; larger frames are
+        # sampled in the central 391x391 crop only. Resize every frame so the eye sees the
+        # whole field (bug found 2026-11-09; earlier runs on >391 px clips saw a crop).
+        s = [int(v) for v in self.eye.min_frame_size.tolist()]
+        g = [cv2.resize(x, (s[1], s[0]), interpolation=cv2.INTER_AREA) for x in grays]
+        t = self.torch.tensor(np.stack(g)[None].astype(np.float32) / 255.0, device=self.device)
         return self.eye(t)  # (1, n, 1, 721)
 
     def fade_in(self, frame_hex):

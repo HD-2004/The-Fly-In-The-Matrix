@@ -1,0 +1,26 @@
+[
+ {
+  "name": "lowFramerate/port_0_17fps",
+  "scene": "low_fps",
+  "cdnet": "../data/dataset/lowFramerate/port_0_17fps",
+  "fps": 0.17
+ },
+ {
+  "name": "lowFramerate/tramCrossroad_1fps",
+  "scene": "low_fps",
+  "cdnet": "../data/dataset/lowFramerate/tramCrossroad_1fps",
+  "fps": 1.0
+ },
+ {
+  "name": "lowFramerate/tunnelExit_0_35fps",
+  "scene": "low_fps",
+  "cdnet": "../data/dataset/lowFramerate/tunnelExit_0_35fps",
+  "fps": 0.35
+ },
+ {
+  "name": "lowFramerate/turnpike_0_5fps",
+  "scene": "low_fps",
+  "cdnet": "../data/dataset/lowFramerate/turnpike_0_5fps",
+  "fps": 0.5
+ }
+]

@@ -106,8 +106,16 @@ def _video_frames(path: Path, events: list[list[float]]):
 
 
 def _augment(img: np.ndarray, ts: float, kind: str | None) -> np.ndarray:
-    if kind == "light_switch" and int(ts // 20) % 2 == 1:
-        return cv2.convertScaleAbs(img, alpha=0.4)
+    """`kind` may list several, e.g. "noise12,jpeg15". Noise is seeded by the frame time."""
+    for k in (kind or "").split(","):
+        if k == "light_switch" and int(ts // 20) % 2 == 1:
+            img = cv2.convertScaleAbs(img, alpha=0.4)
+        elif k.startswith("noise"):
+            rng = np.random.default_rng(int(ts * 1000))
+            img = np.clip(img.astype(np.float32) + rng.normal(0, float(k[5:]), img.shape), 0, 255).astype(np.uint8)
+        elif k.startswith("jpeg"):
+            ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, int(k[4:])])
+            img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
     return img
 
 
@@ -178,19 +186,24 @@ def run_clip(spec: dict, detect: DetectConfig, record: RecordConfig, state: Stat
         if ts_list:
             res.pred[n] = [p for p in res.pred[n] if p[1] >= ts_list[0]]
     res.seconds = (ts_list[-1] - ts_list[0] + 1 / fps) if ts_list else 0.0
-    res.gt_events = intervals(ts_list, gt_flags, GT_MERGE_GAP_S, GT_MIN_EVENT_S)
+    # Below ~4 fps one frame spans more than the 1 s gap and longer than 0.3 s: scale both
+    # with the frame interval (no effect at 25 fps).
+    gap = max(GT_MERGE_GAP_S, 1.5 / fps)
+    min_len = GT_MIN_EVENT_S if fps >= 4 else 0.0
+    res.gt_events = intervals(ts_list, gt_flags, gap, min_len)
     return res
 
 
 def clip_counts(r: ClipResult, n: str) -> dict[str, float]:
     gt, pred = r.gt_events, r.pred[n]
-    matched_pred = sum(any(overlaps(p, g) for g in gt) for p in pred)
-    matched_gt = sum(any(overlaps(p, g) for p in pred) for g in gt)
+    tol = max(MATCH_TOL_S, 1.5 / r.fps)  # one frame interval at low frame rates
+    matched_pred = sum(any(overlaps(p, g, tol) for g in gt) for p in pred)
+    matched_gt = sum(any(overlaps(p, g, tol) for p in pred) for g in gt)
     lat = []
     motion = np.array(r.first_motion[n])
     for g in gt:
-        if any(overlaps(p, g) for p in pred) and motion.size:
-            hits = motion[(motion >= g[0] - MATCH_TOL_S) & (motion <= g[1])]
+        if any(overlaps(p, g, tol) for p in pred) and motion.size:
+            hits = motion[(motion >= g[0] - tol) & (motion <= g[1])]
             if hits.size:
                 lat.append(float(hits[0] - g[0]))
     return {"pred": len(pred), "gt": len(gt), "tp_pred": matched_pred, "tp_gt": matched_gt,

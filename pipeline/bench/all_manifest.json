@@ -1,0 +1,432 @@
+[
+ {
+  "name": "baseline/highway",
+  "scene": "day",
+  "cdnet": "../data/dataset/baseline/highway",
+  "fps": 25
+ },
+ {
+  "name": "baseline/office",
+  "scene": "day",
+  "cdnet": "../data/dataset/baseline/office",
+  "fps": 25
+ },
+ {
+  "name": "baseline/pedestrians",
+  "scene": "day",
+  "cdnet": "../data/dataset/baseline/pedestrians",
+  "fps": 25
+ },
+ {
+  "name": "baseline/PETS2006",
+  "scene": "day",
+  "cdnet": "../data/dataset/baseline/PETS2006",
+  "fps": 25
+ },
+ {
+  "name": "badWeather/blizzard",
+  "scene": "snow",
+  "cdnet": "../data/dataset/badWeather/blizzard",
+  "fps": 25
+ },
+ {
+  "name": "badWeather/skating",
+  "scene": "snow",
+  "cdnet": "../data/dataset/badWeather/skating",
+  "fps": 25
+ },
+ {
+  "name": "badWeather/snowFall",
+  "scene": "snow",
+  "cdnet": "../data/dataset/badWeather/snowFall",
+  "fps": 25
+ },
+ {
+  "name": "badWeather/wetSnow",
+  "scene": "snow",
+  "cdnet": "../data/dataset/badWeather/wetSnow",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/bridgeEntry",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/bridgeEntry",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/busyBoulvard",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/busyBoulvard",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/fluidHighway",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/fluidHighway",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/streetCornerAtNight",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/streetCornerAtNight",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/tramStation",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/tramStation",
+  "fps": 25
+ },
+ {
+  "name": "nightVideos/winterStreet",
+  "scene": "night",
+  "cdnet": "../data/dataset/nightVideos/winterStreet",
+  "fps": 25
+ },
+ {
+  "name": "shadow/backdoor",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/backdoor",
+  "fps": 25
+ },
+ {
+  "name": "shadow/bungalows",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/bungalows",
+  "fps": 25
+ },
+ {
+  "name": "shadow/busStation",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/busStation",
+  "fps": 25
+ },
+ {
+  "name": "shadow/copyMachine",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/copyMachine",
+  "fps": 25
+ },
+ {
+  "name": "shadow/cubicle",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/cubicle",
+  "fps": 25
+ },
+ {
+  "name": "shadow/peopleInShade",
+  "scene": "shadow",
+  "cdnet": "../data/dataset/shadow/peopleInShade",
+  "fps": 25
+ },
+ {
+  "name": "thermal/corridor",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/corridor",
+  "fps": 25
+ },
+ {
+  "name": "thermal/diningRoom",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/diningRoom",
+  "fps": 25
+ },
+ {
+  "name": "thermal/lakeSide",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/lakeSide",
+  "fps": 25
+ },
+ {
+  "name": "thermal/library",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/library",
+  "fps": 25
+ },
+ {
+  "name": "thermal/park",
+  "scene": "thermal_ir",
+  "cdnet": "../data/dataset/thermal/park",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/boats",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/boats",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/canoe",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/canoe",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/fall",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/fall",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/fountain01",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/fountain01",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/fountain02",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/fountain02",
+  "fps": 25
+ },
+ {
+  "name": "dynamicBackground/overpass",
+  "scene": "wind_water",
+  "cdnet": "../data/dataset/dynamicBackground/overpass",
+  "fps": 25
+ },
+ {
+  "name": "baseline/office+light_switch",
+  "scene": "light_switch_aug",
+  "cdnet": "../data/dataset/baseline/office",
+  "fps": 25,
+  "augment": "light_switch"
+ },
+ {
+  "name": "baseline/PETS2006+light_switch",
+  "scene": "light_switch_aug",
+  "cdnet": "../data/dataset/baseline/PETS2006",
+  "fps": 25,
+  "augment": "light_switch"
+ },
+ {
+  "name": "shadow/backdoor+light_switch",
+  "scene": "light_switch_aug",
+  "cdnet": "../data/dataset/shadow/backdoor",
+  "fps": 25,
+  "augment": "light_switch"
+ },
+ {
+  "name": "shadow/busStation+light_switch",
+  "scene": "light_switch_aug",
+  "cdnet": "../data/dataset/shadow/busStation",
+  "fps": 25,
+  "augment": "light_switch"
+ },
+ {
+  "name": "cameraJitter/badminton",
+  "scene": "camera_jitter",
+  "cdnet": "../data/dataset/cameraJitter/badminton",
+  "fps": 25
+ },
+ {
+  "name": "cameraJitter/boulevard",
+  "scene": "camera_jitter",
+  "cdnet": "../data/dataset/cameraJitter/boulevard",
+  "fps": 25
+ },
+ {
+  "name": "cameraJitter/sidewalk",
+  "scene": "camera_jitter",
+  "cdnet": "../data/dataset/cameraJitter/sidewalk",
+  "fps": 25
+ },
+ {
+  "name": "cameraJitter/traffic",
+  "scene": "camera_jitter",
+  "cdnet": "../data/dataset/cameraJitter/traffic",
+  "fps": 25
+ },
+ {
+  "name": "PTZ/continuousPan",
+  "scene": "ptz",
+  "cdnet": "../data/dataset/PTZ/continuousPan",
+  "fps": 25
+ },
+ {
+  "name": "PTZ/intermittentPan",
+  "scene": "ptz",
+  "cdnet": "../data/dataset/PTZ/intermittentPan",
+  "fps": 25
+ },
+ {
+  "name": "PTZ/twoPositionPTZCam",
+  "scene": "ptz",
+  "cdnet": "../data/dataset/PTZ/twoPositionPTZCam",
+  "fps": 25
+ },
+ {
+  "name": "PTZ/zoomInZoomOut",
+  "scene": "ptz",
+  "cdnet": "../data/dataset/PTZ/zoomInZoomOut",
+  "fps": 25
+ },
+ {
+  "name": "intermittentObjectMotion/abandonedBox",
+  "scene": "stopped_objects",
+  "cdnet": "../data/dataset/intermittentObjectMotion/abandonedBox",
+  "fps": 25
+ },
+ {
+  "name": "intermittentObjectMotion/parking",
+  "scene": "stopped_objects",
+  "cdnet": "../data/dataset/intermittentObjectMotion/parking",
+  "fps": 25
+ },
+ {
+  "name": "intermittentObjectMotion/sofa",
+  "scene": "stopped_objects",
+  "cdnet": "../data/dataset/intermittentObjectMotion/sofa",
+  "fps": 25
+ },
+ {
+  "name": "intermittentObjectMotion/streetLight",
+  "scene": "stopped_objects",
+  "cdnet": "../data/dataset/intermittentObjectMotion/streetLight",
+  "fps": 25
+ },
+ {
+  "name": "intermittentObjectMotion/tramstop",
+  "scene": "stopped_objects",
+  "cdnet": "../data/dataset/intermittentObjectMotion/tramstop",
+  "fps": 25
+ },
+ {
+  "name": "intermittentObjectMotion/winterDriveway",
+  "scene": "stopped_objects",
+  "cdnet": "../data/dataset/intermittentObjectMotion/winterDriveway",
+  "fps": 25
+ },
+ {
+  "name": "turbulence/turbulence0",
+  "scene": "turbulence",
+  "cdnet": "../data/dataset/turbulence/turbulence0",
+  "fps": 25
+ },
+ {
+  "name": "turbulence/turbulence1",
+  "scene": "turbulence",
+  "cdnet": "../data/dataset/turbulence/turbulence1",
+  "fps": 25
+ },
+ {
+  "name": "turbulence/turbulence2",
+  "scene": "turbulence",
+  "cdnet": "../data/dataset/turbulence/turbulence2",
+  "fps": 25
+ },
+ {
+  "name": "turbulence/turbulence3",
+  "scene": "turbulence",
+  "cdnet": "../data/dataset/turbulence/turbulence3",
+  "fps": 25
+ },
+ {
+  "name": "lowFramerate/port_0_17fps",
+  "scene": "low_fps",
+  "cdnet": "../data/dataset/lowFramerate/port_0_17fps",
+  "fps": 0.17
+ },
+ {
+  "name": "lowFramerate/tramCrossroad_1fps",
+  "scene": "low_fps",
+  "cdnet": "../data/dataset/lowFramerate/tramCrossroad_1fps",
+  "fps": 1.0
+ },
+ {
+  "name": "lowFramerate/tunnelExit_0_35fps",
+  "scene": "low_fps",
+  "cdnet": "../data/dataset/lowFramerate/tunnelExit_0_35fps",
+  "fps": 0.35
+ },
+ {
+  "name": "lowFramerate/turnpike_0_5fps",
+  "scene": "low_fps",
+  "cdnet": "../data/dataset/lowFramerate/turnpike_0_5fps",
+  "fps": 0.5
+ },
+ {
+  "name": "baseline/highway",
+  "scene": "noise12",
+  "cdnet": "../data/dataset/baseline/highway",
+  "fps": 25,
+  "augment": "noise12"
+ },
+ {
+  "name": "baseline/highway",
+  "scene": "jpeg15",
+  "cdnet": "../data/dataset/baseline/highway",
+  "fps": 25,
+  "augment": "jpeg15"
+ },
+ {
+  "name": "baseline/office",
+  "scene": "noise12",
+  "cdnet": "../data/dataset/baseline/office",
+  "fps": 25,
+  "augment": "noise12"
+ },
+ {
+  "name": "baseline/office",
+  "scene": "jpeg15",
+  "cdnet": "../data/dataset/baseline/office",
+  "fps": 25,
+  "augment": "jpeg15"
+ },
+ {
+  "name": "shadow/backdoor",
+  "scene": "noise12",
+  "cdnet": "../data/dataset/shadow/backdoor",
+  "fps": 25,
+  "augment": "noise12"
+ },
+ {
+  "name": "shadow/backdoor",
+  "scene": "jpeg15",
+  "cdnet": "../data/dataset/shadow/backdoor",
+  "fps": 25,
+  "augment": "jpeg15"
+ },
+ {
+  "name": "shadow/cubicle",
+  "scene": "noise12",
+  "cdnet": "../data/dataset/shadow/cubicle",
+  "fps": 25,
+  "augment": "noise12"
+ },
+ {
+  "name": "shadow/cubicle",
+  "scene": "jpeg15",
+  "cdnet": "../data/dataset/shadow/cubicle",
+  "fps": 25,
+  "augment": "jpeg15"
+ },
+ {
+  "name": "thermal/corridor",
+  "scene": "noise12",
+  "cdnet": "../data/dataset/thermal/corridor",
+  "fps": 25,
+  "augment": "noise12"
+ },
+ {
+  "name": "thermal/corridor",
+  "scene": "jpeg15",
+  "cdnet": "../data/dataset/thermal/corridor",
+  "fps": 25,
+  "augment": "jpeg15"
+ },
+ {
+  "name": "nightVideos/tramStation",
+  "scene": "noise12",
+  "cdnet": "../data/dataset/nightVideos/tramStation",
+  "fps": 25,
+  "augment": "noise12"
+ },
+ {
+  "name": "nightVideos/tramStation",
+  "scene": "jpeg15",
+  "cdnet": "../data/dataset/nightVideos/tramStation",
+  "fps": 25,
+  "augment": "jpeg15"
+ }
+]

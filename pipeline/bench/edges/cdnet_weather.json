@@ -1,0 +1,3332 @@
+{
+ "names": [
+  "running_avg",
+  "frame_diff",
+  "mog2",
+  "knn",
+  "reichardt",
+  "running_avg_stab",
+  "reichardt_pooled",
+  "reichardt_ego",
+  "reichardt_inhibit",
+  "fly_t4t5",
+  "fly_t4t5_ego",
+  "fly_rec",
+  "fly_other",
+  "fly_flow",
+  "fly_flow_ego",
+  "fly_linear"
+ ],
+ "summary": {
+  "running_avg": {
+   "metrics": {
+    "event_precision": 0.8333333333333334,
+    "event_recall": 1.0,
+    "event_f1": 0.9090909090909091,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.501052631578947,
+    "frame_precision": 0.44353999053478466,
+    "frame_recall": 0.701497005988024,
+    "frame_f1": 0.5434618730066686,
+    "cpu_pct_one_core": 4.565827017097911,
+    "ms_per_frame": 1.8263308068391646,
+    "pred_events": 12,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.6470588235294118,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.7857142857142858,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.22466666666666466,
+     2.0575000000000014
+    ],
+    "frame_precision": [
+     0.38826680874658964,
+     0.5190225484497906
+    ],
+    "frame_recall": [
+     0.48920347391962,
+     0.9157031697742448
+    ],
+    "frame_f1": [
+     0.4761655064988155,
+     0.6124100102845389
+    ],
+    "cpu_pct_one_core": [
+     3.938552723358782,
+     5.2630514284294305
+    ],
+    "ms_per_frame": [
+     1.5754210893435125,
+     2.105220571371772
+    ],
+    "pred_events": [
+     8.0,
+     18.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "frame_diff": {
+   "metrics": {
+    "event_precision": 0.9,
+    "event_recall": 0.8421052631578947,
+    "event_f1": 0.8700906344410877,
+    "false_alarms_per_hour": 3.3324693597956085,
+    "latency_s": 1.1466666666666672,
+    "frame_precision": 0.4042207792207792,
+    "frame_recall": 0.29820359281437125,
+    "frame_f1": 0.34321157822191595,
+    "cpu_pct_one_core": 4.141532324939916,
+    "ms_per_frame": 1.6566129299759662,
+    "pred_events": 10,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.7272727272727273,
+     1.0
+    ],
+    "event_recall": [
+     0.7083333333333334,
+     1.0
+    ],
+    "event_f1": [
+     0.7285714285714285,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     10.263427984946972
+    ],
+    "latency_s": [
+     -0.0026666666666670833,
+     2.7228571428571438
+    ],
+    "frame_precision": [
+     0.32562521411442275,
+     0.5370915018145591
+    ],
+    "frame_recall": [
+     0.1731108344489132,
+     0.4737552274183474
+    ],
+    "frame_f1": [
+     0.2513967896658558,
+     0.4583864593219998
+    ],
+    "cpu_pct_one_core": [
+     3.577718118559121,
+     4.767412793797188
+    ],
+    "ms_per_frame": [
+     1.4310872474236485,
+     1.9069651175188755
+    ],
+    "pred_events": [
+     8.0,
+     13.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "mog2": {
+   "metrics": {
+    "event_precision": 0.7142857142857143,
+    "event_recall": 0.9473684210526315,
+    "event_f1": 0.8144796380090498,
+    "false_alarms_per_hour": 13.329877439182434,
+    "latency_s": 1.8577777777777784,
+    "frame_precision": 0.5033649434077699,
+    "frame_recall": 0.49266467065868264,
+    "frame_f1": 0.49795733091239214,
+    "cpu_pct_one_core": 6.429570889014516,
+    "ms_per_frame": 2.5718283556058066,
+    "pred_events": 14,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.5555555555555556,
+     0.9166666666666666
+    ],
+    "event_recall": [
+     0.8333333333333334,
+     1.0
+    ],
+    "event_f1": [
+     0.7090106951871658,
+     0.9378513751901988
+    ],
+    "false_alarms_per_hour": [
+     3.2365951019527457,
+     24.699637671530574
+    ],
+    "latency_s": [
+     0.07010714285714374,
+     5.571764705882353
+    ],
+    "frame_precision": [
+     0.39578549563936344,
+     0.6358229715331106
+    ],
+    "frame_recall": [
+     0.27776310474040916,
+     0.7225701201632632
+    ],
+    "frame_f1": [
+     0.3417749916182302,
+     0.6265930331350891
+    ],
+    "cpu_pct_one_core": [
+     5.748579522998389,
+     7.2717519550112915
+    ],
+    "ms_per_frame": [
+     2.2994318091993553,
+     2.9087007820045168
+    ],
+    "pred_events": [
+     10.0,
+     19.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "knn": {
+   "metrics": {
+    "event_precision": 0.6923076923076923,
+    "event_recall": 1.0,
+    "event_f1": 0.8181818181818181,
+    "false_alarms_per_hour": 13.329877439182434,
+    "latency_s": 1.7177777777777783,
+    "frame_precision": 0.3937545742864113,
+    "frame_recall": 0.48323353293413174,
+    "frame_f1": 0.4339292915714478,
+    "cpu_pct_one_core": 6.379430638348041,
+    "ms_per_frame": 2.5517722553392166,
+    "pred_events": 13,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.5294117647058824,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.6923076923076924,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     23.228149782452522
+    ],
+    "latency_s": [
+     -0.08479999999999961,
+     5.816758333333332
+    ],
+    "frame_precision": [
+     0.3322328853938257,
+     0.4877759523184412
+    ],
+    "frame_recall": [
+     0.24178409376322932,
+     0.7494761714934858
+    ],
+    "frame_f1": [
+     0.2948430615453255,
+     0.5331676979943712
+    ],
+    "cpu_pct_one_core": [
+     5.697199471956671,
+     7.2208179812120346
+    ],
+    "ms_per_frame": [
+     2.2788797887826684,
+     2.8883271924848137
+    ],
+    "pred_events": [
+     8.0,
+     19.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "reichardt": {
+   "metrics": {
+    "event_precision": 0.8181818181818182,
+    "event_recall": 1.0,
+    "event_f1": 0.9,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.5221052631578939,
+    "frame_precision": 0.3626592063608923,
+    "frame_recall": 0.7374251497005988,
+    "frame_f1": 0.4862063860237872,
+    "cpu_pct_one_core": 6.211644379165877,
+    "ms_per_frame": 2.484657751666351,
+    "pred_events": 11,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.625,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.7692307692307693,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.3774999999999997,
+     2.126666666666664
+    ],
+    "frame_precision": [
+     0.2931703734788082,
+     0.4647944295829869
+    ],
+    "frame_recall": [
+     0.5622491329468625,
+     0.9341771363357325
+    ],
+    "frame_f1": [
+     0.4267736274755578,
+     0.5532921144661679
+    ],
+    "cpu_pct_one_core": [
+     5.477817125521338,
+     7.203858999356673
+    ],
+    "ms_per_frame": [
+     2.1911268502085357,
+     2.881543599742669
+    ],
+    "pred_events": [
+     7.0,
+     17.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "running_avg_stab": {
+   "metrics": {
+    "event_precision": 0.8333333333333334,
+    "event_recall": 1.0,
+    "event_f1": 0.9090909090909091,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.237894736842106,
+    "frame_precision": 0.34816070041657843,
+    "frame_recall": 0.7381736526946108,
+    "frame_f1": 0.4731564554046923,
+    "cpu_pct_one_core": 6.314680592048058,
+    "ms_per_frame": 2.5258722368192235,
+    "pred_events": 12,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.6470588235294118,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.7857142857142858,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.6112017543859649,
+     1.8884000000000007
+    ],
+    "frame_precision": [
+     0.29336955893404243,
+     0.4390890446366945
+    ],
+    "frame_recall": [
+     0.48393061144472843,
+     0.9959757844417084
+    ],
+    "frame_f1": [
+     0.41134267167748545,
+     0.5445878848063556
+    ],
+    "cpu_pct_one_core": [
+     5.646710770762286,
+     7.268392543649712
+    ],
+    "ms_per_frame": [
+     2.258684308304914,
+     2.907357017459885
+    ],
+    "pred_events": [
+     8.0,
+     18.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "reichardt_pooled": {
+   "metrics": {
+    "event_precision": 0.8181818181818182,
+    "event_recall": 1.0,
+    "event_f1": 0.9,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.04842105263157885,
+    "frame_precision": 0.4079920364050057,
+    "frame_recall": 0.8589820359281437,
+    "frame_f1": 0.5532202082529888,
+    "cpu_pct_one_core": 7.237977237313113,
+    "ms_per_frame": 2.8951908949252454,
+    "pred_events": 11,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.625,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.7692307692307693,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.49185520361991064,
+     1.0700500000000002
+    ],
+    "frame_precision": [
+     0.33100365793977987,
+     0.5138387484957883
+    ],
+    "frame_recall": [
+     0.7686588280862522,
+     0.9687300574345884
+    ],
+    "frame_f1": [
+     0.48825693064565606,
+     0.6259049092021454
+    ],
+    "cpu_pct_one_core": [
+     6.453677287462757,
+     8.313677526794407
+    ],
+    "ms_per_frame": [
+     2.5814709149851027,
+     3.3254710107177625
+    ],
+    "pred_events": [
+     7.0,
+     17.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "reichardt_ego": {
+   "metrics": {
+    "event_precision": 0.8181818181818182,
+    "event_recall": 1.0,
+    "event_f1": 0.9,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.564210526315789,
+    "frame_precision": 0.3622059043908287,
+    "frame_recall": 0.7236526946107784,
+    "frame_f1": 0.48277239588534904,
+    "cpu_pct_one_core": 11.259514875781985,
+    "ms_per_frame": 4.5038059503127945,
+    "pred_events": 11,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.625,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.7692307692307693,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.35153174603174564,
+     2.1843333333333317
+    ],
+    "frame_precision": [
+     0.29363705239918947,
+     0.4650546685291105
+    ],
+    "frame_recall": [
+     0.5365168539325843,
+     0.9323263734636458
+    ],
+    "frame_f1": [
+     0.4258566663297281,
+     0.5516509679035148
+    ],
+    "cpu_pct_one_core": [
+     10.211198207737466,
+     12.548525747311121
+    ],
+    "ms_per_frame": [
+     4.0844792830949865,
+     5.019410298924448
+    ],
+    "pred_events": [
+     7.0,
+     17.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "reichardt_inhibit": {
+   "metrics": {
+    "event_precision": 0.8181818181818182,
+    "event_recall": 1.0,
+    "event_f1": 0.9,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.3578947368421044,
+    "frame_precision": 0.3596478463329453,
+    "frame_recall": 0.7399700598802396,
+    "frame_f1": 0.4840383862122992,
+    "cpu_pct_one_core": 6.9913133909355825,
+    "ms_per_frame": 2.796525356374233,
+    "pred_events": 11,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.625,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.7692307692307693,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.48862719298245616,
+     1.9799999999999978
+    ],
+    "frame_precision": [
+     0.29153379281966874,
+     0.46122187671483444
+    ],
+    "frame_recall": [
+     0.5516327930244831,
+     0.9440192247102842
+    ],
+    "frame_f1": [
+     0.4273622417842582,
+     0.5514138576779025
+    ],
+    "cpu_pct_one_core": [
+     6.200204307168793,
+     8.090844016108628
+    ],
+    "ms_per_frame": [
+     2.480081722867517,
+     3.236337606443451
+    ],
+    "pred_events": [
+     7.0,
+     17.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "fly_t4t5": {
+   "metrics": {
+    "event_precision": 0.8461538461538461,
+    "event_recall": 0.9473684210526315,
+    "event_f1": 0.8939051918735891,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.9377777777777783,
+    "frame_precision": 0.5015454113171659,
+    "frame_recall": 0.6315868263473053,
+    "frame_f1": 0.5591041611449774,
+    "cpu_pct_one_core": 8.170005198622707,
+    "ms_per_frame": 3.2680020794490834,
+    "pred_events": 13,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.6666666666666666,
+     1.0
+    ],
+    "event_recall": [
+     0.8333333333333334,
+     1.0
+    ],
+    "event_f1": [
+     0.7835051546391752,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.06376767676767604,
+     2.7476923076923083
+    ],
+    "frame_precision": [
+     0.45257182108271277,
+     0.5347625120589703
+    ],
+    "frame_recall": [
+     0.4887378611392391,
+     0.8080662585523947
+    ],
+    "frame_f1": [
+     0.4805712464886518,
+     0.6247001278273995
+    ],
+    "cpu_pct_one_core": [
+     8.066741503064112,
+     8.290964354061865
+    ],
+    "ms_per_frame": [
+     3.2266966012256453,
+     3.316385741624746
+    ],
+    "pred_events": [
+     9.0,
+     18.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "fly_t4t5_ego": {
+   "metrics": {
+    "event_precision": 0.8461538461538461,
+    "event_recall": 0.9473684210526315,
+    "event_f1": 0.8939051918735891,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 1.0444444444444443,
+    "frame_precision": 0.5362243573097897,
+    "frame_recall": 0.6182634730538922,
+    "frame_f1": 0.5743290223890976,
+    "cpu_pct_one_core": 8.170005198622707,
+    "ms_per_frame": 3.2680020794490834,
+    "pred_events": 13,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.6666666666666666,
+     1.0
+    ],
+    "event_recall": [
+     0.8333333333333334,
+     1.0
+    ],
+    "event_f1": [
+     0.7835051546391752,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     0.07272727272727247,
+     2.7605
+    ],
+    "frame_precision": [
+     0.46864614001272226,
+     0.5973456180761215
+    ],
+    "frame_recall": [
+     0.4839150058694825,
+     0.7884407634137558
+    ],
+    "frame_f1": [
+     0.48540800540973283,
+     0.6518685763284039
+    ],
+    "cpu_pct_one_core": [
+     8.066741503064112,
+     8.290964354061865
+    ],
+    "ms_per_frame": [
+     3.2266966012256453,
+     3.316385741624746
+    ],
+    "pred_events": [
+     9.0,
+     18.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "fly_rec": {
+   "metrics": {
+    "event_precision": 0.7142857142857143,
+    "event_recall": 0.8947368421052632,
+    "event_f1": 0.794392523364486,
+    "false_alarms_per_hour": 13.329877439182434,
+    "latency_s": 0.8164705882352938,
+    "frame_precision": 0.5519975128244987,
+    "frame_recall": 0.5315868263473054,
+    "frame_f1": 0.5415999389918401,
+    "cpu_pct_one_core": 8.170005198622707,
+    "ms_per_frame": 3.2680020794490834,
+    "pred_events": 14,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.5625,
+     0.9230769230769231
+    ],
+    "event_recall": [
+     0.6666666666666666,
+     1.0
+    ],
+    "event_f1": [
+     0.6237371791071322,
+     0.9565217391304348
+    ],
+    "false_alarms_per_hour": [
+     2.820697652552732,
+     24.321043057568644
+    ],
+    "latency_s": [
+     -0.04173913043478295,
+     2.5921285714285713
+    ],
+    "frame_precision": [
+     0.48210531818085334,
+     0.6232584382905013
+    ],
+    "frame_recall": [
+     0.3609276520334812,
+     0.7302223364374694
+    ],
+    "frame_f1": [
+     0.42532658481203517,
+     0.643260200436062
+    ],
+    "cpu_pct_one_core": [
+     8.066741503064112,
+     8.290964354061865
+    ],
+    "ms_per_frame": [
+     3.2266966012256453,
+     3.316385741624746
+    ],
+    "pred_events": [
+     10.0,
+     19.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "fly_other": {
+   "metrics": {
+    "event_precision": 0.8181818181818182,
+    "event_recall": 1.0,
+    "event_f1": 0.9,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.5915789473684212,
+    "frame_precision": 0.42586163095943774,
+    "frame_recall": 0.7528443113772455,
+    "frame_f1": 0.5439991346205852,
+    "cpu_pct_one_core": 8.170005198622707,
+    "ms_per_frame": 3.2680020794490834,
+    "pred_events": 11,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.5714285714285714,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.7272727272727273,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.20194805194805007,
+     1.950203508771928
+    ],
+    "frame_precision": [
+     0.3725405217994279,
+     0.4988469732724074
+    ],
+    "frame_recall": [
+     0.6015225544944214,
+     0.9206688949846272
+    ],
+    "frame_f1": [
+     0.49744664610367323,
+     0.583032510792927
+    ],
+    "cpu_pct_one_core": [
+     8.066741503064112,
+     8.290964354061865
+    ],
+    "ms_per_frame": [
+     3.2266966012256453,
+     3.316385741624746
+    ],
+    "pred_events": [
+     8.0,
+     15.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "fly_flow": {
+   "metrics": {
+    "event_precision": 1.0,
+    "event_recall": 1.0,
+    "event_f1": 1.0,
+    "false_alarms_per_hour": 0.0,
+    "latency_s": 0.8111111111111102,
+    "frame_precision": 0.40727982546790675,
+    "frame_recall": 0.5309880239520958,
+    "frame_f1": 0.4609786210929885,
+    "cpu_pct_one_core": 8.170005198622707,
+    "ms_per_frame": 3.2680020794490834,
+    "pred_events": 9,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     1.0,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     1.0,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     0.0
+    ],
+    "latency_s": [
+     -0.26153594771241756,
+     2.4864245614035063
+    ],
+    "frame_precision": [
+     0.3508893621328492,
+     0.49321952186608564
+    ],
+    "frame_recall": [
+     0.4301284750158426,
+     0.6609680874011498
+    ],
+    "frame_f1": [
+     0.41683029042446235,
+     0.5078679676681578
+    ],
+    "cpu_pct_one_core": [
+     8.066741503064112,
+     8.290964354061865
+    ],
+    "ms_per_frame": [
+     3.2266966012256453,
+     3.316385741624746
+    ],
+    "pred_events": [
+     7.0,
+     11.024999999999977
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "fly_flow_ego": {
+   "metrics": {
+    "event_precision": 0.9,
+    "event_recall": 0.9473684210526315,
+    "event_f1": 0.9230769230769231,
+    "false_alarms_per_hour": 3.3324693597956085,
+    "latency_s": 0.8311111111111101,
+    "frame_precision": 0.4102248986112818,
+    "frame_recall": 0.4997005988023952,
+    "frame_f1": 0.4505635418775731,
+    "cpu_pct_one_core": 8.170005198622707,
+    "ms_per_frame": 3.2680020794490834,
+    "pred_events": 10,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.7692307692307693,
+     1.0
+    ],
+    "event_recall": [
+     0.8695652173913043,
+     1.0
+    ],
+    "event_f1": [
+     0.8228346456692914,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     10.263427984946972
+    ],
+    "latency_s": [
+     -0.23715546218487393,
+     2.493449122807014
+    ],
+    "frame_precision": [
+     0.34151238271423606,
+     0.5001550337654361
+    ],
+    "frame_recall": [
+     0.40846034598113057,
+     0.6125991515116642
+    ],
+    "frame_f1": [
+     0.3929150484513132,
+     0.5103016604364079
+    ],
+    "cpu_pct_one_core": [
+     8.066741503064112,
+     8.290964354061865
+    ],
+    "ms_per_frame": [
+     3.2266966012256453,
+     3.316385741624746
+    ],
+    "pred_events": [
+     7.0,
+     14.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "fly_linear": {
+   "metrics": {
+    "event_precision": 0.8333333333333334,
+    "event_recall": 1.0,
+    "event_f1": 0.9090909090909091,
+    "false_alarms_per_hour": 6.664938719591217,
+    "latency_s": 0.5157894736842111,
+    "frame_precision": 0.5189015282086636,
+    "frame_recall": 0.6760479041916168,
+    "frame_f1": 0.5871416498732368,
+    "cpu_pct_one_core": 8.170005198622707,
+    "ms_per_frame": 3.2680020794490834,
+    "pred_events": 12,
+    "gt_events": 19,
+    "hours": 0.3000777777777778
+   },
+   "ci95": {
+    "event_precision": [
+     0.6470588235294118,
+     1.0
+    ],
+    "event_recall": [
+     1.0,
+     1.0
+    ],
+    "event_f1": [
+     0.7857142857142858,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     17.715852707736545
+    ],
+    "latency_s": [
+     -0.14444444444444254,
+     1.4510315789473685
+    ],
+    "frame_precision": [
+     0.44253906790208825,
+     0.6124369313051886
+    ],
+    "frame_recall": [
+     0.5773472044776411,
+     0.7996038890889449
+    ],
+    "frame_f1": [
+     0.5286558866971134,
+     0.6376659324404228
+    ],
+    "cpu_pct_one_core": [
+     8.066741503064112,
+     8.290964354061865
+    ],
+    "ms_per_frame": [
+     3.2266966012256453,
+     3.316385741624746
+    ],
+    "pred_events": [
+     8.0,
+     18.0
+    ],
+    "gt_events": [
+     13.0,
+     25.0
+    ],
+    "hours": [
+     0.21785555555555555,
+     0.38454999999999995
+    ]
+   }
+  },
+  "scenes": {
+   "snow": {
+    "running_avg": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 1.4699999999999989,
+     "frame_precision": 0.533700583279326,
+     "frame_recall": 0.48045507584597436,
+     "frame_f1": 0.5056800736874426,
+     "cpu_pct_one_core": 4.555558771830387,
+     "ms_per_frame": 1.8222235087321548,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "frame_diff": {
+     "event_precision": 1.0,
+     "event_recall": 0.875,
+     "event_f1": 0.9333333333333333,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 2.6514285714285726,
+     "frame_precision": 0.4275265957446808,
+     "frame_recall": 0.18757292882147025,
+     "frame_f1": 0.2607461476074615,
+     "cpu_pct_one_core": 4.150215767102083,
+     "ms_per_frame": 1.6600863068408334,
+     "pred_events": 5,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "mog2": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 0.875,
+     "event_f1": 0.7865168539325842,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 4.085714285714287,
+     "frame_precision": 0.40297812936249416,
+     "frame_recall": 0.2526254375729288,
+     "frame_f1": 0.3105612336381567,
+     "cpu_pct_one_core": 6.2811613355566305,
+     "ms_per_frame": 2.512464534222652,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "knn": {
+     "event_precision": 0.5,
+     "event_recall": 1.0,
+     "event_f1": 0.6666666666666666,
+     "false_alarms_per_hour": 24.319394717287036,
+     "latency_s": 4.514285714285714,
+     "frame_precision": 0.3567282321899736,
+     "frame_recall": 0.1971995332555426,
+     "frame_f1": 0.2539921097125681,
+     "cpu_pct_one_core": 6.221183864678462,
+     "ms_per_frame": 2.488473545871385,
+     "pred_events": 8,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "reichardt": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 1.9599999999999973,
+     "frame_precision": 0.467985710359989,
+     "frame_recall": 0.4967911318553092,
+     "frame_f1": 0.4819583981887646,
+     "cpu_pct_one_core": 5.933660001201639,
+     "ms_per_frame": 2.3734640004806553,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "running_avg_stab": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 1.2150000000000016,
+     "frame_precision": 0.3616345543087021,
+     "frame_recall": 0.4982497082847141,
+     "frame_f1": 0.419089682247577,
+     "cpu_pct_one_core": 6.21484645007328,
+     "ms_per_frame": 2.4859385800293117,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "reichardt_pooled": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 0.7999999999999998,
+     "frame_precision": 0.5143263564316196,
+     "frame_recall": 0.7383313885647608,
+     "frame_f1": 0.6063001557072704,
+     "cpu_pct_one_core": 6.972475815654048,
+     "ms_per_frame": 2.7889903262616187,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "reichardt_ego": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 2.049999999999999,
+     "frame_precision": 0.46957787481804947,
+     "frame_recall": 0.470536756126021,
+     "frame_f1": 0.47005682646073144,
+     "cpu_pct_one_core": 11.025460379701808,
+     "ms_per_frame": 4.410184151880723,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "reichardt_inhibit": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 1.6849999999999978,
+     "frame_precision": 0.47068538398018167,
+     "frame_recall": 0.49883313885647607,
+     "frame_f1": 0.48435065854694803,
+     "cpu_pct_one_core": 6.667601043643476,
+     "ms_per_frame": 2.66704041745739,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "fly_t4t5": {
+     "event_precision": 0.75,
+     "event_recall": 0.875,
+     "event_f1": 0.8076923076923077,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 2.6000000000000005,
+     "frame_precision": 0.48218911917098445,
+     "frame_recall": 0.43436406067677946,
+     "frame_f1": 0.45702885205647636,
+     "cpu_pct_one_core": 8.08676786357628,
+     "ms_per_frame": 3.234707145430512,
+     "pred_events": 8,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "fly_t4t5_ego": {
+     "event_precision": 0.75,
+     "event_recall": 0.875,
+     "event_f1": 0.8076923076923077,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 2.6000000000000005,
+     "frame_precision": 0.483545128706419,
+     "frame_recall": 0.4329054842473746,
+     "frame_f1": 0.4568262274896106,
+     "cpu_pct_one_core": 8.08676786357628,
+     "ms_per_frame": 3.234707145430512,
+     "pred_events": 8,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "fly_rec": {
+     "event_precision": 0.625,
+     "event_recall": 0.75,
+     "event_f1": 0.6818181818181818,
+     "false_alarms_per_hour": 18.239546037965276,
+     "latency_s": 2.1133333333333333,
+     "frame_precision": 0.48388561053109397,
+     "frame_recall": 0.31096849474912486,
+     "frame_f1": 0.37861836263541115,
+     "cpu_pct_one_core": 8.08676786357628,
+     "ms_per_frame": 3.234707145430512,
+     "pred_events": 8,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "fly_other": {
+     "event_precision": 0.6666666666666666,
+     "event_recall": 1.0,
+     "event_f1": 0.8,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 1.7799999999999985,
+     "frame_precision": 0.4904688304997424,
+     "frame_recall": 0.5554259043173863,
+     "frame_f1": 0.5209302325581396,
+     "cpu_pct_one_core": 8.08676786357628,
+     "ms_per_frame": 3.234707145430512,
+     "pred_events": 6,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "fly_flow": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 2.0299999999999976,
+     "frame_precision": 0.4605263157894737,
+     "frame_recall": 0.40840140023337224,
+     "frame_f1": 0.4329004329004329,
+     "cpu_pct_one_core": 8.08676786357628,
+     "ms_per_frame": 3.234707145430512,
+     "pred_events": 4,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "fly_flow_ego": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 2.0299999999999976,
+     "frame_precision": 0.4684949396016977,
+     "frame_recall": 0.4186114352392065,
+     "frame_f1": 0.44215067015868126,
+     "cpu_pct_one_core": 8.08676786357628,
+     "ms_per_frame": 3.234707145430512,
+     "pred_events": 4,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "fly_linear": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 1.505,
+     "frame_precision": 0.521279479533749,
+     "frame_recall": 0.5609684947491248,
+     "frame_f1": 0.5403962343684137,
+     "cpu_pct_one_core": 8.08676786357628,
+     "ms_per_frame": 3.234707145430512,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    }
+   },
+   "turbulence": {
+    "running_avg": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.2036363636363635,
+     "frame_precision": 0.4063377456879262,
+     "frame_recall": 0.9345018450184502,
+     "frame_f1": 0.5663964215823316,
+     "cpu_pct_one_core": 4.578282018302039,
+     "ms_per_frame": 1.8313128073208156,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "frame_diff": {
+     "event_precision": 0.8,
+     "event_recall": 0.8181818181818182,
+     "event_f1": 0.8089887640449439,
+     "false_alarms_per_hour": 7.374631268436579,
+     "latency_s": -0.17000000000000037,
+     "frame_precision": 0.3939836448598131,
+     "frame_recall": 0.41482164821648215,
+     "frame_f1": 0.4041342121030557,
+     "cpu_pct_one_core": 4.130999631206175,
+     "ms_per_frame": 1.6523998524824701,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "mog2": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 14.749262536873157,
+     "latency_s": 0.44000000000000034,
+     "frame_precision": 0.5525176577808156,
+     "frame_recall": 0.7456949569495694,
+     "frame_f1": 0.6347336736029314,
+     "cpu_pct_one_core": 6.6095861807088045,
+     "ms_per_frame": 2.643834472283522,
+     "pred_events": 7,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "knn": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.06181818181818115,
+     "frame_precision": 0.4048865619546248,
+     "frame_recall": 0.7847478474784748,
+     "frame_f1": 0.5341705913134485,
+     "cpu_pct_one_core": 6.571378113817623,
+     "ms_per_frame": 2.628551245527049,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "reichardt": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.5236363636363631,
+     "frame_precision": 0.3241150442477876,
+     "frame_recall": 0.9910824108241082,
+     "frame_f1": 0.4884813579872689,
+     "cpu_pct_one_core": 6.548829133918796,
+     "ms_per_frame": 2.619531653567518,
+     "pred_events": 4,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "running_avg_stab": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.47272727272727266,
+     "frame_precision": 0.3414194915254237,
+     "frame_recall": 0.9910824108241082,
+     "frame_f1": 0.5078789788843365,
+     "cpu_pct_one_core": 6.435775708702652,
+     "ms_per_frame": 2.574310283481061,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "reichardt_pooled": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.4981818181818182,
+     "frame_precision": 0.35076014437274416,
+     "frame_recall": 0.9861623616236163,
+     "frame_f1": 0.5174667204517951,
+     "cpu_pct_one_core": 7.560020628399573,
+     "ms_per_frame": 3.024008251359829,
+     "pred_events": 4,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "reichardt_ego": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.5163636363636364,
+     "frame_precision": 0.32499243265059025,
+     "frame_recall": 0.9904674046740467,
+     "frame_f1": 0.48940211198055156,
+     "cpu_pct_one_core": 11.543414310842202,
+     "ms_per_frame": 4.617365724336881,
+     "pred_events": 4,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "reichardt_inhibit": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.6072727272727273,
+     "frame_precision": 0.31975076649193945,
+     "frame_recall": 0.9941574415744158,
+     "frame_f1": 0.48387338172566036,
+     "cpu_pct_one_core": 7.383964478854714,
+     "ms_per_frame": 2.9535857915418853,
+     "pred_events": 4,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "fly_t4t5": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.11999999999999938,
+     "frame_precision": 0.5127723516153269,
+     "frame_recall": 0.8394833948339483,
+     "frame_f1": 0.636660447761194,
+     "cpu_pct_one_core": 8.270969003169764,
+     "ms_per_frame": 3.308387601267906,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "fly_t4t5_ego": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.05454545454545403,
+     "frame_precision": 0.5711202244765811,
+     "frame_recall": 0.8136531365313653,
+     "frame_f1": 0.6711477488902982,
+     "cpu_pct_one_core": 8.270969003169764,
+     "ms_per_frame": 3.308387601267906,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "fly_rec": {
+     "event_precision": 0.8333333333333334,
+     "event_recall": 1.0,
+     "event_f1": 0.9090909090909091,
+     "false_alarms_per_hour": 7.374631268436579,
+     "latency_s": 0.1090909090909087,
+     "frame_precision": 0.5874704491725768,
+     "frame_recall": 0.7641451414514145,
+     "frame_f1": 0.6642608928094093,
+     "cpu_pct_one_core": 8.270969003169764,
+     "ms_per_frame": 3.308387601267906,
+     "pred_events": 6,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "fly_other": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.27272727272727143,
+     "frame_precision": 0.3942222782893907,
+     "frame_recall": 0.9609471094710947,
+     "frame_f1": 0.5590839967796761,
+     "cpu_pct_one_core": 8.270969003169764,
+     "ms_per_frame": 3.308387601267906,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "fly_flow": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.1639999999999997,
+     "frame_precision": 0.3787264067736814,
+     "frame_recall": 0.6602091020910209,
+     "frame_f1": 0.48133617307476734,
+     "cpu_pct_one_core": 8.270969003169764,
+     "ms_per_frame": 3.308387601267906,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "fly_flow_ego": {
+     "event_precision": 0.8333333333333334,
+     "event_recall": 0.9090909090909091,
+     "event_f1": 0.8695652173913043,
+     "false_alarms_per_hour": 7.374631268436579,
+     "latency_s": -0.12799999999999975,
+     "frame_precision": 0.37504927079227435,
+     "frame_recall": 0.5851783517835178,
+     "frame_f1": 0.4571222675954841,
+     "cpu_pct_one_core": 8.270969003169764,
+     "ms_per_frame": 3.308387601267906,
+     "pred_events": 6,
+     "gt_events": 11,
+     "hours": 0.1356
+    },
+    "fly_linear": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.20363636363636253,
+     "frame_precision": 0.5171519744714799,
+     "frame_recall": 0.7973554735547356,
+     "frame_f1": 0.6273893055891604,
+     "cpu_pct_one_core": 8.270969003169764,
+     "ms_per_frame": 3.308387601267906,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.1356
+    }
+   }
+  }
+ },
+ "extra": {},
+ "clips": [
+  {
+   "name": "badWeather/blizzard",
+   "scene": "snow",
+   "frames": 6101,
+   "gt": [
+    [
+     35.96,
+     87.0
+    ],
+    [
+     121.8,
+     143.36
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      47.44,
+      82.04
+     ],
+     [
+      121.84,
+      255.24
+     ]
+    ],
+    "frame_diff": [
+     [
+      47.4,
+      81.12
+     ],
+     [
+      121.84,
+      255.76
+     ]
+    ],
+    "mog2": [
+     [
+      59.72,
+      69.8
+     ],
+     [
+      125.2,
+      131.4
+     ],
+     [
+      183.08,
+      183.36
+     ],
+     [
+      218.04,
+      251.88
+     ]
+    ],
+    "knn": [
+     [
+      61.8,
+      69.72
+     ],
+     [
+      125.4,
+      125.6
+     ],
+     [
+      183.08,
+      183.32
+     ],
+     [
+      218.04,
+      251.16
+     ]
+    ],
+    "reichardt": [
+     [
+      5.92,
+      83.84
+     ],
+     [
+      121.88,
+      256.84
+     ]
+    ],
+    "running_avg_stab": [
+     [
+      47.44,
+      82.64
+     ],
+     [
+      121.84,
+      255.44
+     ]
+    ],
+    "reichardt_pooled": [
+     [
+      5.88,
+      87.04
+     ],
+     [
+      121.84,
+      257.6
+     ]
+    ],
+    "reichardt_ego": [
+     [
+      47.44,
+      83.6
+     ],
+     [
+      121.88,
+      256.84
+     ]
+    ],
+    "reichardt_inhibit": [
+     [
+      5.92,
+      83.28
+     ],
+     [
+      121.88,
+      256.48
+     ]
+    ],
+    "fly_t4t5": [
+     [
+      6.56,
+      83.84
+     ],
+     [
+      122.2,
+      256.64
+     ]
+    ],
+    "fly_t4t5_ego": [
+     [
+      6.56,
+      83.84
+     ],
+     [
+      122.2,
+      256.64
+     ]
+    ],
+    "fly_rec": [
+     [
+      47.88,
+      82.04
+     ],
+     [
+      122.16,
+      255.44
+     ]
+    ],
+    "fly_other": [
+     [
+      6.44,
+      86.48
+     ],
+     [
+      122.16,
+      257.24
+     ]
+    ],
+    "fly_flow": [
+     [
+      6.72,
+      86.52
+     ],
+     [
+      122.32,
+      257.04
+     ]
+    ],
+    "fly_flow_ego": [
+     [
+      6.72,
+      86.52
+     ],
+     [
+      122.32,
+      257.16
+     ]
+    ],
+    "fly_linear": [
+     [
+      6.44,
+      86.88
+     ],
+     [
+      122.16,
+      257.24
+     ]
+    ]
+   },
+   "frame": {
+    "running_avg": [
+     534,
+     412,
+     1271
+    ],
+    "frame_diff": [
+     341,
+     293,
+     1464
+    ],
+    "mog2": [
+     117,
+     94,
+     1688
+    ],
+    "knn": [
+     25,
+     57,
+     1780
+    ],
+    "reichardt": [
+     842,
+     636,
+     963
+    ],
+    "running_avg_stab": [
+     437,
+     360,
+     1368
+    ],
+    "reichardt_pooled": [
+     1317,
+     758,
+     488
+    ],
+    "reichardt_ego": [
+     776,
+     577,
+     1029
+    ],
+    "reichardt_inhibit": [
+     743,
+     567,
+     1062
+    ],
+    "fly_t4t5": [
+     777,
+     584,
+     1028
+    ],
+    "fly_t4t5_ego": [
+     784,
+     585,
+     1021
+    ],
+    "fly_rec": [
+     465,
+     365,
+     1340
+    ],
+    "fly_other": [
+     952,
+     647,
+     853
+    ],
+    "fly_flow": [
+     772,
+     572,
+     1033
+    ],
+    "fly_flow_ego": [
+     809,
+     574,
+     996
+    ],
+    "fly_linear": [
+     1028,
+     619,
+     777
+    ]
+   }
+  },
+  {
+   "name": "badWeather/snowFall",
+   "scene": "snow",
+   "frames": 5701,
+   "gt": [
+    [
+     31.96,
+     44.6
+    ],
+    [
+     48.16,
+     58.32
+    ],
+    [
+     109.36,
+     118.48
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      31.0,
+      58.32
+     ],
+     [
+      109.4,
+      113.16
+     ],
+     [
+      152.12,
+      172.28
+     ],
+     [
+      211.84,
+      259.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      4.4,
+      259.36
+     ]
+    ],
+    "mog2": [
+     [
+      4.36,
+      259.96
+     ]
+    ],
+    "knn": [
+     [
+      4.4,
+      111.4
+     ],
+     [
+      152.12,
+      178.12
+     ],
+     [
+      211.88,
+      259.52
+     ]
+    ],
+    "reichardt": [
+     [
+      31.0,
+      58.44
+     ],
+     [
+      109.44,
+      113.64
+     ],
+     [
+      152.12,
+      172.8
+     ],
+     [
+      211.88,
+      259.96
+     ]
+    ],
+    "running_avg_stab": [
+     [
+      31.0,
+      58.32
+     ],
+     [
+      109.4,
+      114.08
+     ],
+     [
+      152.12,
+      172.24
+     ],
+     [
+      211.84,
+      259.96
+     ]
+    ],
+    "reichardt_pooled": [
+     [
+      31.0,
+      58.48
+     ],
+     [
+      109.44,
+      114.2
+     ],
+     [
+      152.12,
+      173.36
+     ],
+     [
+      211.88,
+      259.96
+     ]
+    ],
+    "reichardt_ego": [
+     [
+      31.0,
+      58.4
+     ],
+     [
+      109.44,
+      113.52
+     ],
+     [
+      152.12,
+      172.56
+     ],
+     [
+      211.88,
+      259.96
+     ]
+    ],
+    "reichardt_inhibit": [
+     [
+      31.0,
+      58.32
+     ],
+     [
+      109.44,
+      113.92
+     ],
+     [
+      152.12,
+      172.8
+     ],
+     [
+      211.88,
+      259.96
+     ]
+    ],
+    "fly_t4t5": [
+     [
+      31.16,
+      58.4
+     ],
+     [
+      109.56,
+      113.4
+     ],
+     [
+      152.28,
+      172.52
+     ],
+     [
+      212.0,
+      259.96
+     ]
+    ],
+    "fly_t4t5_ego": [
+     [
+      31.16,
+      58.4
+     ],
+     [
+      109.56,
+      113.36
+     ],
+     [
+      152.28,
+      172.48
+     ],
+     [
+      212.0,
+      259.96
+     ]
+    ],
+    "fly_rec": [
+     [
+      31.16,
+      58.32
+     ],
+     [
+      109.52,
+      112.88
+     ],
+     [
+      152.24,
+      171.24
+     ],
+     [
+      212.0,
+      259.8
+     ]
+    ],
+    "fly_other": [
+     [
+      31.16,
+      113.96
+     ],
+     [
+      152.24,
+      173.08
+     ],
+     [
+      212.0,
+      259.96
+     ]
+    ],
+    "fly_flow": [
+     [
+      0.12,
+      259.96
+     ]
+    ],
+    "fly_flow_ego": [
+     [
+      0.08,
+      259.96
+     ]
+    ],
+    "fly_linear": [
+     [
+      31.16,
+      58.44
+     ],
+     [
+      109.56,
+      113.96
+     ],
+     [
+      152.28,
+      173.12
+     ],
+     [
+      212.0,
+      259.96
+     ]
+    ]
+   },
+   "frame": {
+    "running_avg": [
+     449,
+     398,
+     351
+    ],
+    "frame_diff": [
+     123,
+     261,
+     677
+    ],
+    "mog2": [
+     378,
+     446,
+     422
+    ],
+    "knn": [
+     291,
+     350,
+     509
+    ],
+    "reichardt": [
+     447,
+     464,
+     353
+    ],
+    "running_avg_stab": [
+     448,
+     477,
+     352
+    ],
+    "reichardt_pooled": [
+     533,
+     550,
+     267
+    ],
+    "reichardt_ego": [
+     440,
+     428,
+     360
+    ],
+    "reichardt_inhibit": [
+     484,
+     450,
+     316
+    ],
+    "fly_t4t5": [
+     401,
+     445,
+     399
+    ],
+    "fly_t4t5_ego": [
+     401,
+     438,
+     399
+    ],
+    "fly_rec": [
+     324,
+     311,
+     476
+    ],
+    "fly_other": [
+     509,
+     506,
+     291
+    ],
+    "fly_flow": [
+     351,
+     473,
+     449
+    ],
+    "fly_flow_ego": [
+     375,
+     483,
+     425
+    ],
+    "fly_linear": [
+     507,
+     510,
+     293
+    ]
+   }
+  },
+  {
+   "name": "badWeather/wetSnow",
+   "scene": "snow",
+   "frames": 3001,
+   "gt": [
+    [
+     19.96,
+     40.52
+    ],
+    [
+     66.4,
+     71.08
+    ],
+    [
+     72.12,
+     79.92
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.64,
+      133.36
+     ]
+    ],
+    "frame_diff": [
+     [
+      7.96,
+      31.64
+     ],
+     [
+      74.28,
+      130.84
+     ]
+    ],
+    "mog2": [
+     [
+      4.44,
+      41.56
+     ],
+     [
+      74.04,
+      130.6
+     ]
+    ],
+    "knn": [
+     [
+      0.68,
+      135.32
+     ]
+    ],
+    "reichardt": [
+     [
+      0.48,
+      136.4
+     ]
+    ],
+    "running_avg_stab": [
+     [
+      0.16,
+      139.96
+     ]
+    ],
+    "reichardt_pooled": [
+     [
+      0.44,
+      136.44
+     ]
+    ],
+    "reichardt_ego": [
+     [
+      0.56,
+      136.4
+     ]
+    ],
+    "reichardt_inhibit": [
+     [
+      0.48,
+      136.44
+     ]
+    ],
+    "fly_t4t5": [
+     [
+      4.72,
+      33.4
+     ],
+     [
+      77.44,
+      131.28
+     ]
+    ],
+    "fly_t4t5_ego": [
+     [
+      4.8,
+      33.36
+     ],
+     [
+      77.44,
+      131.28
+     ]
+    ],
+    "fly_rec": [
+     [
+      5.2,
+      33.4
+     ],
+     [
+      85.44,
+      131.28
+     ]
+    ],
+    "fly_other": [
+     [
+      0.52,
+      136.4
+     ]
+    ],
+    "fly_flow": [
+     [
+      0.2,
+      138.6
+     ]
+    ],
+    "fly_flow_ego": [
+     [
+      0.16,
+      138.6
+     ]
+    ],
+    "fly_linear": [
+     [
+      0.64,
+      136.36
+     ]
+    ]
+   },
+   "frame": {
+    "running_avg": [
+     664,
+     629,
+     159
+    ],
+    "frame_diff": [
+     179,
+     307,
+     644
+    ],
+    "mog2": [
+     371,
+     743,
+     452
+    ],
+    "knn": [
+     360,
+     812,
+     463
+    ],
+    "reichardt": [
+     414,
+     836,
+     409
+    ],
+    "running_avg_stab": [
+     823,
+     2178,
+     0
+    ],
+    "reichardt_pooled": [
+     681,
+     1082,
+     142
+    ],
+    "reichardt_ego": [
+     397,
+     817,
+     426
+    ],
+    "reichardt_inhibit": [
+     483,
+     906,
+     340
+    ],
+    "fly_t4t5": [
+     311,
+     570,
+     512
+    ],
+    "fly_t4t5_ego": [
+     299,
+     562,
+     524
+    ],
+    "fly_rec": [
+     277,
+     461,
+     546
+    ],
+    "fly_other": [
+     443,
+     825,
+     380
+    ],
+    "fly_flow": [
+     277,
+     595,
+     546
+    ],
+    "fly_flow_ego": [
+     251,
+     571,
+     572
+    ],
+    "fly_linear": [
+     388,
+     637,
+     435
+    ]
+   }
+  },
+  {
+   "name": "turbulence/turbulence0",
+   "scene": "turbulence",
+   "frames": 4001,
+   "gt": [
+    [
+     64.52,
+     103.52
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      3.48,
+      197.12
+     ]
+    ],
+    "frame_diff": [
+     [
+      11.24,
+      197.88
+     ]
+    ],
+    "mog2": [
+     [
+      55.72,
+      155.52
+     ],
+     [
+      186.68,
+      196.6
+     ]
+    ],
+    "knn": [
+     [
+      5.48,
+      196.6
+     ]
+    ],
+    "reichardt": [
+     [
+      0.16,
+      199.96
+     ]
+    ],
+    "running_avg_stab": [
+     [
+      4.52,
+      199.96
+     ]
+    ],
+    "reichardt_pooled": [
+     [
+      0.28,
+      199.96
+     ]
+    ],
+    "reichardt_ego": [
+     [
+      0.16,
+      199.96
+     ]
+    ],
+    "reichardt_inhibit": [
+     [
+      0.16,
+      199.96
+     ]
+    ],
+    "fly_t4t5": [
+     [
+      3.52,
+      197.12
+     ]
+    ],
+    "fly_t4t5_ego": [
+     [
+      3.52,
+      197.12
+     ]
+    ],
+    "fly_rec": [
+     [
+      12.44,
+      155.88
+     ],
+     [
+      186.56,
+      197.76
+     ]
+    ],
+    "fly_other": [
+     [
+      0.16,
+      199.68
+     ]
+    ],
+    "fly_flow": [
+     [
+      0.12,
+      199.96
+     ]
+    ],
+    "fly_flow_ego": [
+     [
+      0.12,
+      199.36
+     ]
+    ],
+    "fly_linear": [
+     [
+      3.52,
+      199.16
+     ]
+    ]
+   },
+   "frame": {
+    "running_avg": [
+     965,
+     1817,
+     11
+    ],
+    "frame_diff": [
+     107,
+     119,
+     869
+    ],
+    "mog2": [
+     779,
+     475,
+     197
+    ],
+    "knn": [
+     865,
+     1803,
+     111
+    ],
+    "reichardt": [
+     976,
+     2959,
+     0
+    ],
+    "running_avg_stab": [
+     976,
+     2757,
+     0
+    ],
+    "reichardt_pooled": [
+     976,
+     2509,
+     0
+    ],
+    "reichardt_ego": [
+     976,
+     2948,
+     0
+    ],
+    "reichardt_inhibit": [
+     976,
+     2995,
+     0
+    ],
+    "fly_t4t5": [
+     953,
+     868,
+     23
+    ],
+    "fly_t4t5_ego": [
+     938,
+     754,
+     38
+    ],
+    "fly_rec": [
+     928,
+     726,
+     48
+    ],
+    "fly_other": [
+     976,
+     1709,
+     0
+    ],
+    "fly_flow": [
+     694,
+     1436,
+     282
+    ],
+    "fly_flow_ego": [
+     658,
+     1317,
+     318
+    ],
+    "fly_linear": [
+     933,
+     1035,
+     43
+    ]
+   }
+  },
+  {
+   "name": "turbulence/turbulence1",
+   "scene": "turbulence",
+   "frames": 2801,
+   "gt": [
+    [
+     47.96,
+     56.72
+    ],
+    [
+     59.64,
+     103.92
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.2,
+      159.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      0.16,
+      159.96
+     ]
+    ],
+    "mog2": [
+     [
+      32.32,
+      109.56
+     ],
+     [
+      149.16,
+      159.96
+     ]
+    ],
+    "knn": [
+     [
+      0.12,
+      159.96
+     ]
+    ],
+    "reichardt": [
+     [
+      0.12,
+      159.96
+     ]
+    ],
+    "running_avg_stab": [
+     [
+      0.48,
+      159.96
+     ]
+    ],
+    "reichardt_pooled": [
+     [
+      0.16,
+      159.96
+     ]
+    ],
+    "reichardt_ego": [
+     [
+      0.12,
+      159.96
+     ]
+    ],
+    "reichardt_inhibit": [
+     [
+      0.12,
+      159.96
+     ]
+    ],
+    "fly_t4t5": [
+     [
+      0.16,
+      159.96
+     ]
+    ],
+    "fly_t4t5_ego": [
+     [
+      0.2,
+      159.92
+     ]
+    ],
+    "fly_rec": [
+     [
+      0.16,
+      159.84
+     ]
+    ],
+    "fly_other": [
+     [
+      0.12,
+      159.96
+     ]
+    ],
+    "fly_flow": [
+     [
+      0.12,
+      159.96
+     ]
+    ],
+    "fly_flow_ego": [
+     [
+      0.12,
+      159.96
+     ]
+    ],
+    "fly_linear": [
+     [
+      0.2,
+      159.88
+     ]
+    ]
+   },
+   "frame": {
+    "running_avg": [
+     1074,
+     1088,
+     144
+    ],
+    "frame_diff": [
+     580,
+     1397,
+     638
+    ],
+    "mog2": [
+     754,
+     181,
+     464
+    ],
+    "knn": [
+     770,
+     619,
+     448
+    ],
+    "reichardt": [
+     1218,
+     1583,
+     0
+    ],
+    "running_avg_stab": [
+     1218,
+     1583,
+     0
+    ],
+    "reichardt_pooled": [
+     1218,
+     1583,
+     0
+    ],
+    "reichardt_ego": [
+     1218,
+     1583,
+     0
+    ],
+    "reichardt_inhibit": [
+     1218,
+     1583,
+     0
+    ],
+    "fly_t4t5": [
+     853,
+     795,
+     365
+    ],
+    "fly_t4t5_ego": [
+     795,
+     380,
+     423
+    ],
+    "fly_rec": [
+     742,
+     302,
+     476
+    ],
+    "fly_other": [
+     1188,
+     1534,
+     30
+    ],
+    "fly_flow": [
+     759,
+     1327,
+     459
+    ],
+    "fly_flow_ego": [
+     561,
+     1120,
+     657
+    ],
+    "fly_linear": [
+     751,
+     206,
+     467
+    ]
+   }
+  },
+  {
+   "name": "turbulence/turbulence2",
+   "scene": "turbulence",
+   "frames": 4001,
+   "gt": [
+    [
+     23.76,
+     28.68
+    ],
+    [
+     36.96,
+     43.16
+    ],
+    [
+     53.36,
+     57.68
+    ],
+    [
+     91.52,
+     94.32
+    ],
+    [
+     95.36,
+     99.88
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.52,
+      57.76
+     ],
+     [
+      91.52,
+      175.04
+     ]
+    ],
+    "frame_diff": [
+     [
+      6.2,
+      57.8
+     ],
+     [
+      114.56,
+      114.64
+     ]
+    ],
+    "mog2": [
+     [
+      2.36,
+      57.68
+     ],
+     [
+      91.56,
+      175.32
+     ]
+    ],
+    "knn": [
+     [
+      0.36,
+      57.68
+     ],
+     [
+      91.56,
+      175.28
+     ]
+    ],
+    "reichardt": [
+     [
+      0.24,
+      176.52
+     ]
+    ],
+    "running_avg_stab": [
+     [
+      0.52,
+      57.76
+     ],
+     [
+      91.52,
+      175.04
+     ]
+    ],
+    "reichardt_pooled": [
+     [
+      0.28,
+      176.72
+     ]
+    ],
+    "reichardt_ego": [
+     [
+      0.24,
+      176.28
+     ]
+    ],
+    "reichardt_inhibit": [
+     [
+      0.24,
+      176.68
+     ]
+    ],
+    "fly_t4t5": [
+     [
+      0.32,
+      57.68
+     ],
+     [
+      91.84,
+      170.36
+     ]
+    ],
+    "fly_t4t5_ego": [
+     [
+      0.36,
+      57.68
+     ],
+     [
+      91.88,
+      170.32
+     ]
+    ],
+    "fly_rec": [
+     [
+      1.4,
+      57.64
+     ],
+     [
+      91.76,
+      170.28
+     ]
+    ],
+    "fly_other": [
+     [
+      0.24,
+      57.72
+     ],
+     [
+      91.68,
+      172.36
+     ]
+    ],
+    "fly_flow": [
+     [
+      0.12,
+      57.56
+     ],
+     [
+      92.16,
+      167.08
+     ]
+    ],
+    "fly_flow_ego": [
+     [
+      0.12,
+      57.6
+     ],
+     [
+      92.16,
+      94.04
+     ],
+     [
+      128.84,
+      167.16
+     ]
+    ],
+    "fly_linear": [
+     [
+      0.4,
+      57.72
+     ],
+     [
+      91.72,
+      170.92
+     ]
+    ]
+   },
+   "frame": {
+    "running_avg": [
+     498,
+     1006,
+     28
+    ],
+    "frame_diff": [
+     137,
+     7,
+     389
+    ],
+    "mog2": [
+     453,
+     807,
+     73
+    ],
+    "knn": [
+     458,
+     819,
+     68
+    ],
+    "reichardt": [
+     497,
+     1310,
+     29
+    ],
+    "running_avg_stab": [
+     497,
+     1008,
+     29
+    ],
+    "reichardt_pooled": [
+     482,
+     1175,
+     44
+    ],
+    "reichardt_ego": [
+     495,
+     1290,
+     31
+    ],
+    "reichardt_inhibit": [
+     507,
+     1431,
+     19
+    ],
+    "fly_t4t5": [
+     404,
+     372,
+     122
+    ],
+    "fly_t4t5_ego": [
+     394,
+     298,
+     132
+    ],
+    "fly_rec": [
+     318,
+     180,
+     208
+    ],
+    "fly_other": [
+     433,
+     931,
+     93
+    ],
+    "fly_flow": [
+     185,
+     64,
+     341
+    ],
+    "fly_flow_ego": [
+     177,
+     55,
+     349
+    ],
+    "fly_linear": [
+     408,
+     623,
+     118
+    ]
+   }
+  },
+  {
+   "name": "turbulence/turbulence3",
+   "scene": "turbulence",
+   "frames": 1401,
+   "gt": [
+    [
+     32.2,
+     40.64
+    ],
+    [
+     43.76,
+     56.04
+    ],
+    [
+     57.96,
+     59.84
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      1.2,
+      87.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      1.2,
+      87.96
+     ]
+    ],
+    "mog2": [
+     [
+      1.2,
+      87.96
+     ]
+    ],
+    "knn": [
+     [
+      1.2,
+      87.96
+     ]
+    ],
+    "reichardt": [
+     [
+      0.12,
+      87.96
+     ]
+    ],
+    "running_avg_stab": [
+     [
+      0.48,
+      87.96
+     ]
+    ],
+    "reichardt_pooled": [
+     [
+      0.84,
+      87.96
+     ]
+    ],
+    "reichardt_ego": [
+     [
+      0.12,
+      87.96
+     ]
+    ],
+    "reichardt_inhibit": [
+     [
+      0.12,
+      87.96
+     ]
+    ],
+    "fly_t4t5": [
+     [
+      1.24,
+      87.96
+     ]
+    ],
+    "fly_t4t5_ego": [
+     [
+      1.24,
+      87.96
+     ]
+    ],
+    "fly_rec": [
+     [
+      1.2,
+      87.96
+     ]
+    ],
+    "fly_other": [
+     [
+      1.2,
+      87.96
+     ]
+    ],
+    "fly_flow": [
+     [
+      0.08,
+      87.96
+     ]
+    ],
+    "fly_flow_ego": [
+     [
+      0.12,
+      87.96
+     ]
+    ],
+    "fly_linear": [
+     [
+      1.28,
+      87.96
+     ]
+    ]
+   },
+   "frame": {
+    "running_avg": [
+     502,
+     529,
+     30
+    ],
+    "frame_diff": [
+     525,
+     552,
+     7
+    ],
+    "mog2": [
+     439,
+     501,
+     93
+    ],
+    "knn": [
+     459,
+     510,
+     73
+    ],
+    "reichardt": [
+     532,
+     869,
+     0
+    ],
+    "running_avg_stab": [
+     532,
+     869,
+     0
+    ],
+    "reichardt_pooled": [
+     531,
+     669,
+     1
+    ],
+    "reichardt_ego": [
+     532,
+     869,
+     0
+    ],
+    "reichardt_inhibit": [
+     532,
+     869,
+     0
+    ],
+    "fly_t4t5": [
+     520,
+     559,
+     12
+    ],
+    "fly_t4t5_ego": [
+     519,
+     555,
+     13
+    ],
+    "fly_rec": [
+     497,
+     537,
+     35
+    ],
+    "fly_other": [
+     528,
+     628,
+     4
+    ],
+    "fly_flow": [
+     509,
+     695,
+     23
+    ],
+    "fly_flow_ego": [
+     507,
+     679,
+     25
+    ],
+    "fly_linear": [
+     501,
+     557,
+     31
+    ]
+   }
+  }
+ ]
+}

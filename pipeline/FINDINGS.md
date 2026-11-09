@@ -366,3 +366,66 @@ Fairness notes and limits:
 - 0.76 h of held-out video, CDnet only, no rain, no real IR switching. Re-run on the owner's clips (Proposals, item 1).
 
 Windows note: flyvis 1.2.0 (tested upstream on Linux only) failed on Windows building its connectome cache: `datamate` deletes an HDF5 file it still holds open (`PermissionError: [WinError 32]`). `tools/flyvis_bench.py` patches that function at import (close, then delete); no site-packages file is changed. torch 2.14.1+cu126 runs on the RTX 4060 with driver 573.22. Licenses: flyvis MIT, torch BSD-3-Clause; pretrained weights come from the authors' Google Drive and their license was not checked. Neither is a camwatch dependency.
+
+## Fly-brain edges (tested 2026-11-09)
+
+Summary tables with sources: `research_notes/Camera event pipeline v1/flybrain_edges.md`. Raw numbers: `bench/edges/*.json`.
+
+### Setup
+
+- Same pass bar as the fly-brain comparison (written before results).
+- New code: `src/camwatch/detector/experimental.py` (ReichardtPlus with pooled normalisation / wide-field subtraction / size inhibition / low-fps delay, stabilised running_avg, ESTMD, LGMD), `tools/fly_features.py` (one flyvis simulation per clip with six readouts), `tools/edges.py` (all tests).
+- Equal tuning: every new variant got 6 values on the same 6 tuning clips (`edges.py tune`, `bench/edges/tuned_edges.json`). The linear readout was also fitted only on those clips.
+- New CDnet data: cameraJitter (4), PTZ (4), intermittentObjectMotion (6), turbulence (4), lowFramerate (4, real fps 0.17-1). Noise copies of 6 held-out clips (Gaussian σ12, JPEG q15).
+- Synthetic tests insert objects into 8 real CDnet scenes (fall, fountain02, boats, snowFall, blizzard, highway, lakeSide, fluidHighway).
+
+### Bugs found while testing (fixed)
+
+1. **flyvis saw only the centre of large frames.** BoxEye resizes frames *smaller* than its 391x391 lattice but crops larger ones. 29 of 69 runs are larger (e.g. 720x480). `flyvis_bench.render` now resizes every frame. Re-run on the 28 held-out runs: T4/T5 readout F1 0.94, false alarms 3.5/h, the same as before, so the earlier verdict stands.
+2. The low-fps benchmark dropped every event: at 0.17 fps one frame is longer than the 1 s merge gap and shorter than the 0.3 s minimum. Gap, minimum length and match tolerance now scale with the frame interval (no change at ≥ 4 fps; M2 tests pass).
+3. RAM and GPU limits: clips are streamed at eye size; flyvis states are stored in chunks of ≤ 80-200 steps.
+
+### Held-out static clips (28 runs) with every readout
+
+| Detector | Event F1 | False alarms/h | Recall | Frame F1 | ms/frame |
+|---|---|---|---|---|---|
+| running_avg | 0.96 [0.90, 1.00] | 2.3 | 0.97 | 0.72 | 0.97 CPU |
+| running_avg_stab | 0.97 [0.91, 1.00] | 2.3 | 1.00 | 0.72 | 1.55 CPU |
+| mog2 | 0.95 | 3.5 | 0.99 | 0.72 | 1.54 |
+| reichardt / pooled | 0.93 / 0.94 | 4.6 / 4.6 | 0.98 / 0.99 | 0.72 / 0.74 | 1.4 / 1.7 |
+| fly T4/T5 (baseline readout) | 0.94 | 3.5 | 0.96 | 0.70 | 3.2 GPU |
+| fly receptors only | 0.93 | 3.5 | 0.95 | 0.65 | 3.2 GPU |
+| fly all non-T4/T5 cells | 0.95 | 3.5 | 0.98 | 0.73 | 3.2 GPU |
+| fly linear readout | 0.95 | 3.5 | 0.98 | 0.72 | 3.2 GPU |
+| **fly flow decoder** | **0.98 [0.96, 1.00]** | **0.0** | 0.97 | 0.67 | 3.2 GPU |
+| fly flow decoder, median removed | 0.98 | 0.0 | 0.97 | 0.67 | 3.2 GPU |
+| cascade (running_avg AND fly T4/T5) | 0.94 | 3.5 | 0.96 | 0.69 | flyvis on 76 % of frames |
+
+### Other sets (event F1 / false alarms per hour; frame F1 where it decides)
+
+| Set | running_avg | mog2 | reichardt | best fly readout | best other variant |
+|---|---|---|---|---|---|
+| Moving camera (8) | 1.00 / 0, frame 0.62 | 1.00 / 0, 0.56 | 1.00 / 0, 0.64 | all 1.00; jitter frame F1 T4/T5 0.91 vs ra 0.88 | frame_diff PTZ frame F1 0.48 |
+| Noise (18) | 0.96 / 0 | **1.00 / 0** | 0.90 / 5.0 | 0.96 / 0 (all) | reichardt_pooled 0.94 / 3.3 |
+| Stopped objects (6), frame recall | 0.83 | 0.72 | 0.80 | fly 0.79 | **slow background 0.96** (hybrid with fly: 0.96) |
+| Snow + turbulence (7) | 0.91 / 6.7 | 0.81 / 13.3 | 0.90 / 6.7 | **flow decoder 1.00 / 0** | — |
+| Low frame rate (4) | 0.48 / 8.9 | 0.57 / 7.4 | no detections | T4/T5 0.49; retimed 0.48 | **reichardt_lowfps 0.56 / 4.3** |
+
+### Synthetic tests
+
+| Test | Result |
+|---|---|
+| Small targets, detection at 1 % false cells (AUC) | 3 px: **ESTMD 0.74 (0.97)**, frame_diff 0.57, reichardt 0.51, running_avg 0.38, flyvis tiled 0.30, flyvis whole 0.00. 5 px: frame_diff 0.58, ESTMD 0.56, reichardt 0.53, flyvis tiled 0.52, flyvis whole 0.22. mog2 is binary, so it gets one operating point (0.11-0.16) |
+| Looming AUC, approach vs pass-by/recede (64 trials) | flyvis LPLC2-style **0.87 [0.77, 0.95]**, Reichardt LPLC2-style 0.76, blob growth 0.66, LGMD 0.59; blob growth given the object's location **1.00** |
+| Direction, mean error (within 22.5°) | classic centroid 15° (80 %), Reichardt 21° (69 %), flyvis calibrated linear 50° (47 %); clean background: 0.2°, 0.6°, 4.6° |
+| Contrast, smallest detected at grey 30 / 120 / 200 | running_avg none / 64 % / 32 %; mog2 64 % all; reichardt 32 % all; reichardt_pooled 32 % all; flyvis none / 32 % / 16 % |
+| CPU cost at 240 rows | running_avg 0.23 ms, Reichardt 1.40 ms, ESTMD 1.18 ms, LGMD 0.11 ms |
+| Linux (Docker python:3.12-slim, CPU) | flyvis builds and simulates with no patch: 45,669 cells, 287 ms/frame on 6 threads (machine busy) |
+
+### Verdict
+
+- **flyvis flow decoder** meets the accuracy bar (0 vs 2.3 false alarms/h at equal recall; 0 vs 6.7 in bad weather). It fails the cost bar (GPU 3.2 ms; CPU about 32 ms vs ≤ 3x running_avg), and its intervals overlap running_avg's. Proposal: run it as an optional GPU confirm stage for alerts, after a re-test on the owner's clips.
+- Narrow wins: ESTMD for 3 px targets, LPLC2-style looming when no tracker exists, delay-scaled Reichardt below 1 fps, Reichardt's light-level invariance.
+- Not fly-specific: the stopped-object fix is a classic slow background; stabilisation helps running_avg most on PTZ recall.
+- Not testable here: FPGA/neuromorphic power (edge 7), a trained connectome backbone (edge 8, needs training).
+- `running_avg` stays the default. All new variants are experimental and off by default.
