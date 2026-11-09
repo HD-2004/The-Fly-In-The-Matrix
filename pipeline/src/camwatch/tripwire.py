@@ -15,6 +15,7 @@ baseline used in FINDINGS.md KR2).
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -108,3 +109,45 @@ class Tripwire:
 
     def flush(self, ts: float) -> list[Crossing]:
         return [self._close()] if self._active else []
+
+    def arrow(self, sign: int) -> str:
+        """Screen arrow for a crossing with this sign ("?" if unknown)."""
+        if sign == 0:
+            return "?"
+        dx, dy = self.p2[0] - self.p1[0], self.p2[1] - self.p1[1]
+        vx, vy = sign * dy, -sign * dx  # same normal as _build, in normalised coordinates
+        k = int(round(math.atan2(-vy, vx) / (math.pi / 4))) % 8  # 0 = right, counter-clockwise on screen
+        return "→↗↑↖←↙↓↘"[k]
+
+
+class TripwireRunner:
+    """Live use: the camera's tripwires plus their own presence detector.
+
+    Presence is running_avg_local at `presence` (20, calibrated for KR2); the camera's
+    alerting detector keeps its own threshold. Direction comes from the Reichardt part
+    of fly_hybrid (`detector.fly.last_rh/last_rv`).
+    """
+
+    def __init__(self, wires: list[Tripwire], detect_cfg, presence: int = 20):
+        from .detector.experimental import RunningAvgLocal
+
+        self.wires = wires
+        self.presence = RunningAvgLocal(detect_cfg.model_copy(update={"threshold": int(presence)}))
+
+    @classmethod
+    def from_config(cls, cam, detect_cfg) -> "TripwireRunner | None":
+        if not cam.tripwires:
+            return None
+        wires = [Tripwire(t.name, tuple(t.p1), tuple(t.p2), allowed=t.allowed, half_width=3, min_px=3, gap_s=0.3)
+                 for t in cam.tripwires]
+        return cls(wires, detect_cfg, cam.tripwire_presence)
+
+    def update(self, gray: np.ndarray, ts: float, detector) -> list[tuple[Tripwire, Crossing]]:
+        self.presence.process(gray, ts)
+        fly = getattr(detector, "fly", None)
+        rh = getattr(fly, "last_rh", None)
+        rv = getattr(fly, "last_rv", None)
+        return [(w, c) for w in self.wires for c in w.update(self.presence.last_fg, rh, rv, ts)]
+
+    def flush(self, ts: float) -> list[tuple[Tripwire, Crossing]]:
+        return [(w, c) for w in self.wires for c in w.flush(ts)]

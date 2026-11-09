@@ -24,7 +24,8 @@ PROMOTE_GIVE_UP_S = 120.0  # promote with what exists if the closing segment nev
 
 
 class Notifier(Protocol):
-    def event_opened(self, event_id: str, camera: str, ts: float, snapshot: Path | None) -> None: ...
+    def event_opened(self, event_id: str, camera: str, ts: float, snapshot: Path | None,
+                     direction: str | None = None) -> None: ...
     def health_alert(self, key: str, text: str) -> None: ...
 
 
@@ -53,6 +54,9 @@ class EventService:
         self.open_events: dict[str, tuple[str, float]] = {}  # camera -> (event id, clip start)
         self._last_janitor = 0.0
         self.camera_detector = {c.name: c.detector for c in cfg.cameras}
+        self.gated = {c.name for c in cfg.cameras if c.tripwire_gate}
+        self.held: dict[str, tuple[str, float, str | None]] = {}  # gated camera -> event waiting for a crossing
+        self.last_closed: dict[str, tuple[str, float]] = {}  # camera -> (event id, last motion)
         self.recover_open_events()
 
     def recover_open_events(self) -> int:
@@ -85,11 +89,12 @@ class EventService:
             self.open_events[cam] = (ev_id, clip_start)
             self._protect(cam)
             log.info("event %s opened on %s", ev_id, cam)
-            if self.notifier:
-                try:
-                    self.notifier.event_opened(ev_id, cam, msg["ts"], Path(snap) if snap else None)
-                except Exception:  # never let notification break recording
-                    log.exception("notifier failed")
+            if cam in self.gated:
+                self.held[cam] = (ev_id, msg["ts"], snap)  # alert waits for an allowed-direction crossing
+            else:
+                self._notify(ev_id, cam, msg["ts"], snap)
+        elif kind == "crossing":
+            self._crossing(cam, msg)
         elif kind == "close":
             ev_id = msg["event_id"]
             self.store.close_event(ev_id, msg["last_ts"], msg.get("score", 0.0))
@@ -99,11 +104,39 @@ class EventService:
             self.pending.append(Pending(ev_id, cam, start, end, msg.get("peak_ts", msg["start_ts"]), self.clock()))
             if self.open_events.get(cam, ("",))[0] == ev_id:
                 del self.open_events[cam]
+            self.last_closed[cam] = (ev_id, msg["last_ts"])
             self._protect(cam)
         elif kind == "state":
             self.store.set_health(f"camera.{cam}.state", msg["state"])
         elif kind == "heartbeat":
             self.store.set_health(f"camera.{cam}.last_frame", f"{msg['ts']:.3f}")
+
+    def _notify(self, ev_id: str, cam: str, ts: float, snap: str | None, direction: str | None = None) -> None:
+        if not self.notifier:
+            return
+        kw = {"direction": direction} if direction else {}
+        try:
+            self.notifier.event_opened(ev_id, cam, ts, Path(snap) if snap else None, **kw)
+        except Exception:  # never let notification break recording
+            log.exception("notifier failed")
+
+    CROSSING_SLACK_S = 2.0  # a crossing ends up to gap_s after motion; attach it to the event just closed
+
+    def _crossing(self, cam: str, msg: dict) -> None:
+        ev_id = self.open_events.get(cam, (None,))[0]
+        if ev_id is None and cam in self.last_closed:
+            cid, last = self.last_closed[cam]
+            if msg["start_ts"] <= last + self.CROSSING_SLACK_S:
+                ev_id = cid
+        if ev_id is None:
+            log.info("crossing on %s/%s outside any event", cam, msg["wire"])
+            return
+        label = f"{msg['wire']} {msg['arrow']}"
+        self.store.add_direction(ev_id, label)
+        held = self.held.get(cam)
+        if msg.get("alert") and held and held[0] == ev_id:
+            del self.held[cam]
+            self._notify(ev_id, cam, held[1], held[2], label)
 
     def _rel(self, p: Path) -> str:
         return p.resolve().relative_to(self.layout.root.resolve()).as_posix()

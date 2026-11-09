@@ -32,6 +32,30 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class TripwireConfig(_Model):
+    """A line in normalised coordinates. Positive direction: the line direction turned
+    90 degrees on screen (a line drawn top -> bottom: positive = left -> right).
+    Tested only in scenes without moving water or trees in the line zone (FINDINGS.md KR2)."""
+
+    name: str = Field(pattern=r"^[a-z0-9_-]{1,32}$")
+    p1: tuple[float, float]
+    p2: tuple[float, float]
+    allowed: Literal["positive", "negative", "both"] = "both"
+
+    @field_validator("p1", "p2")
+    @classmethod
+    def _inside(cls, v: tuple[float, float]) -> tuple[float, float]:
+        if not all(0.0 <= c <= 1.0 for c in v):
+            raise ValueError("tripwire points must be in [0, 1]")
+        return v
+
+    @model_validator(mode="after")
+    def _not_a_point(self) -> "TripwireConfig":
+        if self.p1 == self.p2:
+            raise ValueError("tripwire p1 and p2 must differ")
+        return self
+
+
 class CameraConfig(_Model):
     name: str = Field(pattern=r"^[a-z0-9_-]{1,32}$")
     main_url: SecretStr
@@ -41,6 +65,20 @@ class CameraConfig(_Model):
     mask: list[list[tuple[float, float]]] = []
     fps: float | None = None  # sub-stream fps if known; used only for reporting
     camera_gain: bool = True  # camera has automatic gain; night_mode only switches when False
+    # Direction lines (off by default). Need detector fly_hybrid, which supplies the Reichardt direction.
+    tripwires: list[TripwireConfig] = Field(default_factory=list, max_length=4)
+    tripwire_presence: int = Field(20, ge=1, le=255)  # running_avg_local threshold in the line zone (KR2 calibration)
+    tripwire_gate: bool = False  # True: send the Zalo alert only after an allowed-direction crossing
+
+    @model_validator(mode="after")
+    def _tripwires_need_fly(self) -> "CameraConfig":
+        if self.tripwires and self.detector != "fly_hybrid":
+            raise ValueError("tripwires need detector: fly_hybrid")
+        if self.tripwire_gate and not self.tripwires:
+            raise ValueError("tripwire_gate needs at least one tripwire")
+        if len({t.name for t in self.tripwires}) != len(self.tripwires):
+            raise ValueError("tripwire names must be unique per camera")
+        return self
 
 
 class DetectConfig(_Model):

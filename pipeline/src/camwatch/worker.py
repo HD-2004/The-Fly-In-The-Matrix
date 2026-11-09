@@ -15,6 +15,7 @@ from .detector import Detection, Detector, make_detector
 from .events import Layout
 from .source import Frame, FrameSource, RtspSource
 from .state import CameraStateMachine, OpenEvent, Update
+from .tripwire import TripwireRunner
 
 SNAPSHOT_HEIGHT = 360  # sub stream decoded at <= 360 rows; the detector downsizes further
 
@@ -79,6 +80,7 @@ class CameraWorker:
         kw = {"camera_gain": self.cam.camera_gain} if self.cam.detector == "night_mode" else {}
         detector = make_detector(self.cam.detector, self.cfg.detect, self.cam.mask, **kw)
         sm = CameraStateMachine(self.cfg.record, self.cfg.state)
+        wires = TripwireRunner.from_config(self.cam, self.cfg.detect)
         self.source = self.source_factory()
         last_hb = 0.0
         name = self.cam.name
@@ -89,14 +91,24 @@ class CameraWorker:
                 det = detector.process(fr.gray, fr.ts)
                 for u in sm.update(fr.ts, det.motion, det.score):
                     self._emit_update(u, fr.gray)
+                if wires is not None:
+                    for w, c in wires.update(fr.gray, fr.ts, detector):
+                        self._emit_crossing(w, c)
                 if fr.ts - last_hb >= HEARTBEAT_S:
                     last_hb = fr.ts
                     self.emit({"kind": "heartbeat", "camera": name, "ts": fr.ts})
         finally:
             if self.source is not None:
                 self.source.close()
+            if wires is not None:
+                for w, c in wires.flush(time.time()):
+                    self._emit_crossing(w, c)
             for u in sm.flush(time.time()):
                 self._emit_update(u, None)
+
+    def _emit_crossing(self, w, c) -> None:
+        self.emit({"kind": "crossing", "camera": self.cam.name, "wire": c.wire, "start_ts": c.start_ts,
+                   "ts": c.end_ts, "sign": c.sign, "arrow": w.arrow(c.sign), "alert": c.alert})
 
     def _emit_update(self, u: Update, gray) -> None:
         name = self.cam.name

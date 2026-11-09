@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS events (
     notified_at   REAL,
     link_nonce    TEXT NOT NULL,
     parent_id     TEXT REFERENCES events(id),
-    created_at    REAL NOT NULL
+    created_at    REAL NOT NULL,
+    direction     TEXT                       -- tripwire crossings, e.g. "door →, gate ←"
 );
 CREATE INDEX IF NOT EXISTS events_camera_start ON events(camera, start_ts DESC);
 CREATE INDEX IF NOT EXISTS events_start ON events(start_ts DESC);
@@ -52,7 +53,7 @@ CREATE TABLE IF NOT EXISTS health (
 
 EVENT_COLUMNS = ["id", "camera", "start_ts", "end_ts", "duration_s", "clip_start_ts", "clip_end_ts",
                  "snapshot_path", "clip_path", "codec", "detector", "score", "status", "clip_status",
-                 "notified_at", "link_nonce", "parent_id", "created_at"]
+                 "notified_at", "link_nonce", "parent_id", "created_at", "direction"]
 
 
 @dataclass
@@ -75,10 +76,12 @@ class Event:
     link_nonce: str
     parent_id: str | None
     created_at: float
+    direction: str | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "Event":
-        return cls(**{k: row[k] for k in EVENT_COLUMNS})
+        keys = row.keys()
+        return cls(**{k: row[k] for k in EVENT_COLUMNS if k in keys})
 
 
 def new_nonce() -> str:
@@ -105,6 +108,9 @@ class EventStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = _connect(self.path)
         self._conn.executescript(SCHEMA)
+        cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(events)")}
+        if "direction" not in cols:  # databases made before tripwires: additive, existing rows keep NULL
+            self._conn.execute("ALTER TABLE events ADD COLUMN direction TEXT")
         self._lock = threading.Lock()
 
     def close(self) -> None:
@@ -130,6 +136,17 @@ class EventStore:
             raise ValueError(f"bad fields {sorted(bad)}")
         cols = ", ".join(f"{k}=?" for k in fields)  # names checked against the whitelist above
         self._exec(f"UPDATE events SET {cols} WHERE id=?", (*fields.values(), event_id))
+
+    def add_direction(self, id: str, label: str) -> None:
+        """Append one crossing label ("door →"); repeats of the same label are kept once."""
+        with self._lock:
+            row = self._conn.execute("SELECT direction FROM events WHERE id=?", (id,)).fetchone()
+            if row is None:
+                return
+            parts = [p for p in (row["direction"] or "").split(", ") if p]
+            if label not in parts:
+                parts.append(label)
+                self._conn.execute("UPDATE events SET direction=? WHERE id=?", (", ".join(parts), id))
 
     def revoke_links(self, id: str) -> None:
         self.update(id, link_nonce=new_nonce())

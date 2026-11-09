@@ -39,7 +39,7 @@
       <span class="badge br">{{ ev.duration_s | dur }}</span>
       <span class="badge bl motion">motion</span>
     </div>
-    <div class="meta"><span class="cam">{{ ev.camera }}</span><span class="when">score {{ "%.3f" | format(ev.score) }}</span></div>
+    <div class="meta"><span class="cam">{{ ev.camera }}</span>{% if ev.direction %}<span class="dir" title="tripwire crossing">{{ ev.direction }}</span>{% endif %}<span class="when">score {{ "%.3f" | format(ev.score) }}</span></div>
   </a>
 {% endfor %}
 </div>

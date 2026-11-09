@@ -247,3 +247,12 @@ storage: {{root: {(tmp_path / 's').as_posix()}}}
         g.stop()
         pub.stop()
         srv.stop()
+
+
+def test_direction_arrow_on_card_and_event_page(env):
+    client, store, *_ = env
+    store.add_direction("evA", "door →")
+    login(client)
+    assert '<span class="dir" title="tripwire crossing">door →</span>' in client.get("/").text
+    assert "<dt>Crossing</dt><dd>door →</dd>" in client.get("/events/evA").text
+    assert "Crossing" not in client.get("/events/evB").text

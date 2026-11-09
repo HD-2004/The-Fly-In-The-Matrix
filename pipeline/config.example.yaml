@@ -4,8 +4,15 @@ cameras:
   - name: front
     main_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.10:554/main
     sub_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.10:554/sub
-    detector: running_avg        # running_avg | frame_diff | mog2 | knn
+    detector: running_avg        # running_avg | frame_diff | mog2 | knn | reichardt | running_avg_local | fly_hybrid | night_mode
     mask: []                     # polygons in normalized coords, e.g. [[[0,0],[0.3,0],[0.3,0.1],[0,0.1]]]
+    # camera_gain: true          # night_mode switches to reichardt only when false and the scene is dark
+    # Direction lines (experimental, need detector: fly_hybrid). Tested only where no water or
+    # trees move across the line (FINDINGS.md KR2: 99.5 % right direction there, 74 % with water).
+    # A line drawn top -> bottom: positive = left -> right.
+    # tripwires:
+    #   - {name: door, p1: [0.5, 0.0], p2: [0.5, 1.0], allowed: positive}   # positive | negative | both
+    # tripwire_gate: false       # true: send the Zalo alert only after an allowed-direction crossing
 detect:                          # suggestions; tune with tools/bench.py
   analysis_height: 100
   blur_kernel: 5

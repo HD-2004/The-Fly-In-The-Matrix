@@ -55,3 +55,114 @@ def test_night_mode_switches_only_without_gain():
         for i in range(50):
             nm.process(dark, i / 25.0)
         assert nm.is_night is expect
+
+
+# ---------------------------------------------------------------- tripwire product path
+import sqlite3  # noqa: E402
+
+import pytest  # noqa: E402
+
+from camwatch.config import AppConfig  # noqa: E402
+from camwatch.events import EventStore, Layout  # noqa: E402
+from camwatch.service import EventService  # noqa: E402
+
+WIRE = {"name": "door", "p1": [0.5, 0.0], "p2": [0.5, 1.0], "allowed": "positive"}
+
+
+def _cfg(tmp_path, **cam):
+    c = {"name": "cam", "main_url": "rtsp://a/m", "sub_url": "rtsp://a/s", **cam}
+    return AppConfig.model_validate({"cameras": [c], "web": {"admin_password_hash": "x", "link_signing_key": "k" * 40},
+                                     "storage": {"root": str(tmp_path)}})
+
+
+def test_tripwires_off_by_default_and_need_fly_hybrid(tmp_path):
+    cam = _cfg(tmp_path).cameras[0]
+    assert cam.tripwires == [] and cam.tripwire_gate is False and cam.detector == "running_avg"
+    with pytest.raises(ValueError, match="fly_hybrid"):
+        _cfg(tmp_path, tripwires=[WIRE])
+    with pytest.raises(ValueError, match="needs at least one"):
+        _cfg(tmp_path, detector="fly_hybrid", tripwire_gate=True)
+    with pytest.raises(ValueError):
+        _cfg(tmp_path, detector="fly_hybrid", tripwires=[{**WIRE, "p2": [0.5, 1.5]}])
+    assert _cfg(tmp_path, detector="fly_hybrid", tripwires=[WIRE]).cameras[0].tripwires[0].allowed == "positive"
+
+
+def test_arrow_matches_line_direction():
+    assert Tripwire("a", (0.5, 0.0), (0.5, 1.0)).arrow(1) == "→"
+    assert Tripwire("a", (0.5, 0.0), (0.5, 1.0)).arrow(-1) == "←"
+    assert Tripwire("a", (0.0, 0.5), (1.0, 0.5)).arrow(1) == "↑"
+    assert Tripwire("a", (0.0, 0.5), (1.0, 0.5)).arrow(0) == "?"
+
+
+def test_old_database_gets_direction_column(tmp_path):
+    db = tmp_path / "events.db"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE events (id TEXT PRIMARY KEY, camera TEXT NOT NULL, start_ts REAL NOT NULL, end_ts REAL,"
+                " duration_s REAL, clip_start_ts REAL, clip_end_ts REAL, snapshot_path TEXT, clip_path TEXT, codec TEXT,"
+                " detector TEXT NOT NULL, score REAL NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'open',"
+                " clip_status TEXT NOT NULL DEFAULT 'pending', notified_at REAL, link_nonce TEXT NOT NULL,"
+                " parent_id TEXT, created_at REAL NOT NULL)")
+    con.execute("INSERT INTO events (id, camera, start_ts, detector, link_nonce, created_at) VALUES ('old','cam',1,'x','n',1)")
+    con.commit()
+    con.close()
+    s = EventStore(db)
+    assert s.get("old").direction is None
+    s.add_direction("old", "door →")
+    s.add_direction("old", "door →")
+    s.add_direction("old", "door ←")
+    assert s.get("old").direction == "door →, door ←"
+
+
+class _Notes:
+    def __init__(self):
+        self.sent = []
+
+    def event_opened(self, event_id, camera, ts, snapshot, direction=None):
+        self.sent.append((event_id, direction))
+
+    def health_alert(self, key, text):
+        pass
+
+
+def _cross(sign, alert, ts=105.0):
+    return {"kind": "crossing", "camera": "cam", "wire": "door", "start_ts": ts - 1, "ts": ts, "sign": sign,
+            "arrow": "→" if sign > 0 else "←", "alert": alert}
+
+
+def test_gate_sends_alert_only_after_allowed_crossing(tmp_path):
+    cfg = _cfg(tmp_path, detector="fly_hybrid", tripwires=[WIRE], tripwire_gate=True)
+    notes = _Notes()
+    svc = EventService(cfg, notifier=notes, clock=lambda: 1000.0)
+    svc.handle({"kind": "open", "camera": "cam", "event_id": "e1", "ts": 100.0})
+    svc.handle(_cross(-1, False))
+    assert notes.sent == []  # wrong way: no alert
+    svc.handle({"kind": "close", "camera": "cam", "event_id": "e1", "start_ts": 100.0, "last_ts": 106.0})
+    svc.handle(_cross(1, True, ts=107.0))  # ends just after the event closed: still attached
+    assert notes.sent == [("e1", "door →")]
+    assert svc.store.get("e1").direction == "door ←, door →"
+
+
+def test_without_gate_alert_is_immediate_and_direction_is_stored(tmp_path):
+    cfg = _cfg(tmp_path, detector="fly_hybrid", tripwires=[WIRE])
+    notes = _Notes()
+    svc = EventService(cfg, notifier=notes, clock=lambda: 1000.0)
+    svc.handle({"kind": "open", "camera": "cam", "event_id": "e1", "ts": 100.0})
+    assert notes.sent == [("e1", None)]
+    svc.handle(_cross(1, True))
+    svc.handle(_cross(1, True, ts=500.0))  # long after: not attached
+    assert notes.sent == [("e1", None)] and svc.store.get("e1").direction == "door →"
+
+
+def test_runner_reports_crossing_from_fly_hybrid():
+    from camwatch.tripwire import TripwireRunner
+
+    cfg = _cfg(".", detector="fly_hybrid", tripwires=[WIRE])
+    det = FlyHybrid(cfg.detect)
+    runner = TripwireRunner.from_config(cfg.cameras[0], cfg.detect)
+    out = []
+    for ts, img in _block_frames(+1):
+        det.process(img, ts)
+        out += runner.update(img, ts, det)
+    out += runner.flush(ts)
+    assert out and all(c.sign == 1 and c.alert for _, c in out)
+    assert out[0][0].arrow(out[0][1].sign) == "→"

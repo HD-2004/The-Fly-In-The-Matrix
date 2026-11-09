@@ -168,6 +168,7 @@ h2 { font-size: 13px; margin: 34px 0 14px; color: var(--ink-2); font-weight: 700
 .badge.pending { background: rgba(251, 191, 36, .55); color: #1b1300; }
 .meta { padding: 12px 10px 6px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .meta .cam { font-weight: 700; display: flex; align-items: center; gap: 8px; } .meta .when { color: var(--ink-3); font-size: 13px; font-weight: 600; }
+.meta .dir { color: var(--accent); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .empty { text-align: center; padding: 70px 16px; color: var(--ink-2); border-radius: var(--r-xl); border-style: dashed; }
 .empty svg.i { width: 44px; height: 44px; margin-bottom: 10px; opacity: .7; }
 .pager { display: flex; justify-content: center; gap: 10px; margin: 30px 0 8px; }

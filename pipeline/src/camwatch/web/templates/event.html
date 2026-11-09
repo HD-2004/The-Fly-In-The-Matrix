@@ -48,6 +48,7 @@
       <dt>Started</dt><dd>{{ ev.start_ts | hms }}</dd>
       <dt>Motion</dt><dd>{{ ev.duration_s | dur }}</dd>
       <dt>Detector</dt><dd>{{ ev.detector }}</dd>
+{% if ev.direction %}<dt>Crossing</dt><dd>{{ ev.direction }}</dd>{% endif %}
       <dt>Peak score</dt><dd>{{ "%.3f" | format(ev.score) }}</dd>
       <dt>Video</dt><dd>{{ (ev.codec or "-") | upper }}</dd>
       {% if not token_access and ev.notified_at %}<dt>Alert sent</dt><dd>{{ ev.notified_at | hms }}</dd>{% endif %}

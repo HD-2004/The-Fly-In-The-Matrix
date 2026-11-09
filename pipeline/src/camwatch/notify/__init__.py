@@ -49,12 +49,14 @@ class ZaloNotifier:
         return f"{self.base}/events/{event_id}{suffix}?t={tok}"
 
     # -- Notifier protocol (called by the event service) -------------------
-    def event_opened(self, event_id: str, camera: str, ts: float, snapshot: Path | None) -> None:
+    def event_opened(self, event_id: str, camera: str, ts: float, snapshot: Path | None,
+                     direction: str | None = None) -> None:
         verdict = self.policy.decide(camera, event_id)
         log.info("notify %s on %s: %s", event_id, camera, verdict)
         if verdict == "send":
             # count what was suppressed before THIS send, not when the sender thread gets to it
-            self._enqueue(("event", event_id, camera, ts, snapshot is not None, self.policy.take_suppressed(camera)))
+            self._enqueue(("event", event_id, camera, ts, snapshot is not None, self.policy.take_suppressed(camera),
+                           direction))
 
     def health_alert(self, key: str, text: str) -> None:
         if key in self.alerts_active:
@@ -108,12 +110,14 @@ class ZaloNotifier:
             self.failures += 1
             log.error("zalo send failed: %s", exc)
 
-    def _send_event(self, event_id: str, camera: str, ts: float, has_snapshot: bool, extra: int) -> None:
+    def _send_event(self, event_id: str, camera: str, ts: float, has_snapshot: bool, extra: int,
+                    direction: str | None = None) -> None:
         link = self.link(event_id)
         if link is None:
             return
         when = datetime.fromtimestamp(ts).strftime("%H:%M:%S %d/%m")
-        text = f"Motion on {camera} at {when}" + (f" (+{extra} more suppressed)" if extra else "") + f"\n{link}"
+        text = (f"Motion on {camera} at {when}" + (f", crossing {direction}" if direction else "")
+                + (f" (+{extra} more suppressed)" if extra else "") + f"\n{link}")
         if has_snapshot:
             photo = self.link(event_id, "/snapshot.jpg")
             self.client.send_photo(self.chat_id, photo, caption=text)

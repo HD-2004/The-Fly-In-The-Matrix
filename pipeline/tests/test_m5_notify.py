@@ -247,3 +247,13 @@ def test_policy_unit_cooldown_resets_per_camera():
     assert p.decide("b", "3") == "send"
     c.t += 31
     assert p.decide("a", "4") == "send"
+
+
+def test_event_message_names_the_crossing(zalo):
+    clock = Clock(day(12))
+    n, _ = make(zalo, clock, [])
+    n.event_opened("evA", "front", clock(), None, direction="door →")
+    drain(n)
+    method, body = zalo.calls[-1]
+    assert method == "sendMessage" and body["text"].startswith("Motion on front at ")
+    assert ", crossing door →" in body["text"].split("\n")[0]
