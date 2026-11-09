@@ -155,3 +155,61 @@ class LGMD:
         g_layer[g_layer < 4] = 0
         k = float(g_layer.sum()) / g_layer.size
         return 1 / (1 + math.exp(-(k - 2.0)))
+
+
+class RunningAvgNorm(RunningAvgDetector):
+    """Classic control: running_avg with the threshold scaled by scene mean brightness
+    (Weber-style, threshold applies at mean grey 128)."""
+
+    name = "running_avg_norm"
+    REF = 128.0
+
+    def _foreground(self, small):
+        self._last = small
+        thr = max(1.0, self.cfg.threshold * max(8.0, float(self.avg.mean())) / self.REF)
+        delta = cv2.absdiff(small, cv2.convertScaleAbs(self.avg))
+        return cv2.threshold(delta, thr, 255, cv2.THRESH_BINARY)[1]
+
+
+class RunningAvgLocal(RunningAvgDetector):
+    """Classic control: change divided by LOCAL mean background brightness, the same
+    divisive normalisation reichardt's lamina-style front end applies."""
+
+    name = "running_avg_local"
+
+    def _foreground(self, small):
+        self._last = small
+        delta = cv2.absdiff(small, cv2.convertScaleAbs(self.avg)).astype(np.float32)
+        local = cv2.GaussianBlur(self.avg, (0, 0), 6)
+        rel = delta * (128.0 / np.maximum(local, 8.0))
+        return (rel > self.cfg.threshold).astype(np.uint8) * 255
+
+
+class ReichardtSigned(ReichardtPlus):
+    """Reichardt with the SIGNED outputs integrated over `integrate_s` before taking the
+    magnitude: back-and-forth motion (leaves, ripples) cancels, steady motion adds up."""
+
+    name = "reichardt_signed"
+
+    def __init__(self, cfg, mask_polygons=None, threshold=0.004, integrate_s=0.5, **kw):
+        super().__init__(cfg, mask_polygons, threshold=threshold, **kw)
+        self.integrate_s = integrate_s
+        self.ih = self.iv = None
+
+    def reset(self, small):
+        super().reset(small)
+        self.ih = self.iv = None
+
+    def _foreground(self, small):
+        dt = 0.04 if self._ts is None else max(1e-3, self._now - self._ts)
+        super()._foreground(small)
+        rh, rv = self.last_rh, self.last_rv
+        if self.ih is None:
+            self.ih, self.iv = rh.copy(), rv.copy()
+        else:
+            a = self._alpha(dt, self.integrate_s)
+            self.ih += a * (rh - self.ih)
+            self.iv += a * (rv - self.iv)
+        energy = np.abs(self.ih) + np.abs(self.iv)
+        self.last_energy = energy
+        return (energy > self.thr).astype(np.uint8) * 255

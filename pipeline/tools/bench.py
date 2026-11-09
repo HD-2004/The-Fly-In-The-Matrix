@@ -137,6 +137,29 @@ def _augment(img: np.ndarray, ts: float, kind: str | None) -> np.ndarray:
             yy = np.arange(h, dtype=np.float32)[:, None]
             blob = np.exp(-(((xx - cx) / (0.28 * w)) ** 2 + ((yy - 0.5 * h) / (0.6 * h)) ** 2))
             img = np.clip(img.astype(np.float32) * (1 - 0.35 * blob), 0, 255).astype(np.uint8)
+        elif k.startswith("shotdark"):  # photon-limited and dark: N photons at white, shown at 15 % brightness
+            n = float(k[8:])
+            rng = np.random.default_rng(int(ts * 1000) + 17)
+            ph = rng.poisson(img.astype(np.float32) / 255.0 * n)
+            img = np.clip(ph * (0.15 * 255.0 / n) + rng.normal(0, 1.0, img.shape), 0, 255).astype(np.uint8)
+        elif k.startswith("shot"):  # photon-limited with auto-gain: brightness kept, shot + read noise
+            n = float(k[4:])
+            rng = np.random.default_rng(int(ts * 1000) + 19)
+            ph = rng.poisson(img.astype(np.float32) / 255.0 * n)
+            img = np.clip(ph * (255.0 / n) + rng.normal(0, 1.5, img.shape), 0, 255).astype(np.uint8)
+        elif k == "aehunt":  # auto-exposure jumps every 7 s, then hunts (damped 1.2 s oscillation)
+            step = 7.0
+            j = int(ts // step)
+            g = lambda i: float(np.random.default_rng(1000 + i).uniform(0.55, 1.5)) if i >= 0 else 1.0  # noqa: E731
+            dt = ts - j * step
+            gain = g(j) + (g(j - 1) - g(j)) * np.exp(-dt / 0.8) * np.cos(2 * np.pi * dt / 1.2)
+            img = np.clip(img.astype(np.float32) * gain, 0, 255).astype(np.uint8)
+        elif k in ("sunset", "sunsetag"):  # light falls to 4 % over 60 s; photons 200 -> 8 at white
+            f = max(0.04, 1 - 0.96 * min(1.0, ts / 60.0))
+            rng = np.random.default_rng(int(ts * 1000) + 23)
+            ph = rng.poisson(img.astype(np.float32) / 255.0 * 200.0 * f)
+            scale = 255.0 / 200.0 if k == "sunset" else 255.0 / (200.0 * f)  # sunsetag: camera gain keeps brightness
+            img = np.clip(ph * scale + rng.normal(0, 1.0, img.shape), 0, 255).astype(np.uint8)
         elif k == "rain":  # 120 short bright streaks per frame, new positions every frame
             rng = np.random.default_rng(int(ts * 1000) + 13)
             h, w = img.shape

@@ -482,3 +482,46 @@ Counts: 1 edge that survives retuning (small, synthetic), 6 edges that exist onl
 3. Dim and haze scenarios scale decoded frames; they do not add the extra sensor noise a real low-light camera has (one combined case, noise σ8 + dim30, is included and behaves the same).
 4. Thresholds were tuned on clean daytime clips. Best-case numbers pick the best of 7 values on the scenario's own data, so they favour both detectors equally and slightly overstate each.
 5. One synthetic background (empty street with σ2 noise), 6 seeds. Moving-camera (PTZ), real IR switching and real rain on a lens were not reproduced beyond the shake and streak models above.
+
+## Eight follow-up tests for a reichardt edge (2026-11-09, rule written before running)
+
+Tests: (1) classic control with a brightness-normalised threshold, (2) low light with real sensor-style noise and real night clips, (3) H.264 keyframe pulsing, (4) auto-exposure hunting and a day-to-night ramp, (5) low-contrast walkers and why PETS2006 favours reichardt, (6) speed band 0.5-40 px/frame and real cars, (7) a signed, time-integrated reichardt on swaying trees and water, (8) direction at a tripwire without a tracker.
+
+Rule (unchanged from the scenario sweep, plus a threshold-free check):
+- **Fixed-threshold edge**: Δ frame F1 or Δ event F1 ≥ 0.03 with the 95 % bootstrap interval above 0 (or false alarms ≥ 1/h fewer, interval below 0), and the challenger wins ≥ 2/3 of clips. Thresholds: running_avg 45, reichardt 0.016, mog2 64 (earlier tuning); new variants get the best of a 7-value grid on the same 6 tuning clips.
+- **Threshold-free edge**: frame-level ROC from a 7-value threshold grid per detector; Δ AUC ≥ 0.02 with the interval above 0, or Δ recall at 1 % false-positive frames ≥ 0.05 with the interval above 0. This compares the detectors at their best operating points, so a fixed-threshold edge that disappears here is a threshold effect.
+- Pairs: reichardt vs running_avg, and reichardt vs two new classic controls that normalise the change by brightness (running_avg_norm: threshold × scene mean / 128; running_avg_local: change ÷ local mean brightness, the same normalisation reichardt's front end uses). If a control matches reichardt, the edge is the normalisation, not the fly correlator.
+- DarkVision (real paired low-light video) was searched for and no public download was found; test 2 uses CDnet's real night clips and a Poisson photon-noise model instead.
+
+### Results of the eight tests (`tools/edge8.py`; raw `bench/edge8/*.json`, full table `bench/edge8/report.md`)
+
+New variants tuned on the 6 tuning clips: running_avg_norm 45, running_avg_local 45, reichardt_signed 0.008.
+"Fixed" = fixed thresholds; "free" = threshold-free ROC check. Challenger listed first.
+
+| # | Test | Fixed-threshold result | Threshold-free result | Verdict |
+|---|---|---|---|---|
+| 1 | dim ×0.3 / ×0.15 / ×0.08, noise + dim | reichardt +0.51 to +0.78 frame F1 vs plain running_avg; **tie or classic** vs running_avg_norm and running_avg_local | tie vs all three (Δ AUC −0.04 to +0.02) | The dark-scene edge is the brightness normalisation, not the correlator. A one-line classic change removes it. |
+| 1 | haze ×0.4, ×0.2 | reichardt +0.05 / +0.14 vs plain; at ×0.2 still **+0.13 / +0.14 vs norm and local** (7/7 clips) | tie (reichardt AUC 0.79 vs 0.84-0.85) | Fixed-threshold edge only: reichardt's default sits better for very low contrast; at best settings the classic is as good or better. |
+| 1 | light switch | tie | **reichardt vs plain running_avg: Δ AUC +0.108 [+0.011, +0.165]**; tie vs norm/local | Normalisation again. |
+| 1 | sun ramp, flicker ±12 %, cloud shadow | tie | tie | — |
+| 2 | real CDnet night clips (6) | tie (0.57 vs 0.57) | tie | No edge on real night footage. |
+| 2 | photon noise with auto-gain (20 e⁻) | tie / classic (local +0.04) | tie | — |
+| 2 | photon noise, dark (40 e⁻, 15 % brightness) | reichardt +0.78 vs plain; **classic** vs norm and local (−0.05) | tie | Normalisation. |
+| 3 | H.264 keyframe pulsing (120 kbit/s, 1 s GOP; pulse 1.9-14.8× the normal frame change) | tie | tie | Neither detector is hurt: the 2-frame debounce and the global gate absorb the pulse. Not an edge. |
+| 4 | auto-exposure hunting | tie | tie | — |
+| 4 | **sunset, no gain (light 100 % → 4 % over 60 s, photon noise)** | reichardt +0.26 vs plain (9/10 clips, −7.7 false alarms/h); tie vs norm/local | **reichardt vs norm: Δ recall@1 %FP +0.06 [+0.02, +0.57]; vs local: Δ AUC +0.123 [+0.001, +0.204]** | **The one threshold-free edge over the normalised controls.** Lower bounds are near 0, so weak evidence. |
+| 4 | sunset with auto-gain | tie | tie | — |
+| 5a | why PETS2006 favours reichardt | — | — | Not low contrast: PETS people have **median Weber contrast 0.57** (office 0.21, backdoor 0.15) but cover only **1.0 % of the frame** (office 7 %). The edge there is probably small objects at the 100-row analysis size; untested. |
+| 5b | walkers at 5-25 % contrast, entering from the edge | tie at 5-20 %; +0.25 at 25 % (threshold effect) | **classic at 5 % (Δ AUC −0.13) and 10 % (−0.04)**; tie at 15-25 % | Classic is better for faint objects. |
+| 6 | speed 0.5-40 px/frame | +0.25 to +0.29 at 2-4 px/frame (threshold effect); classic at 8 px/frame; reichardt adds ~11 false alarms/h at 16-40 px/frame | **classic at 0.5 px/frame (Δ AUC −0.07) and 16-40 px/frame (−0.03 to −0.14)**; tie at 1-8 | The earlier "fast mover" edge does **not** reproduce once objects enter from the frame edge; it was the pop-in onset (caveat 1 of the sweep). |
+| 6 | real cars (4 clips) | tie | tie | — |
+| 7 | swaying trees/water: signed, 0.5 s-integrated reichardt | signed < plain reichardt < running_avg < **mog2** (frame F1 0.45 / 0.46 / 0.51 / 0.58) | signed AUC 0.70, reichardt 0.76, running_avg 0.76, mog2 0.89 | Integration does not cancel water/leaf motion; mog2 is the right classic tool here. |
+| 8 | direction at a tripwire, per lane, no tracker (72-144 crossings per case) | reichardt (one fixed setting) 92 / 94 / 94 / 94 % in single, two-way, flicker, dim | best classic per case (oracle threshold) 89 / 91 / 89 / 94 %; its best threshold varies 2 → 20 grey levels | Tie in accuracy (differences of 2-4 crossings). The first dim run (classic 43 %) was a threshold artefact: with thresholds down to 2 the classic reaches 94 %. Reichardt's advantage is that one setting works in every case. |
+
+### Conclusion
+
+- Across 35 runs and the direction test, **reichardt never beats a brightness-normalised classic detector at fixed settings on real footage** except in very hazy scenes (contrast ×0.2), and that edge disappears at best settings.
+- **Threshold-free, its only edge over the normalised controls is the sunset ramp without camera gain** (light falling 25×, photon noise rising), with weak evidence. Everything else is a tie or a classic win.
+- What looked like reichardt edges earlier (dark scenes, fast movers, direction in the dark) are explained by (a) its built-in divisive brightness normalisation, (b) a better-placed default threshold, and (c) the pop-in artefact of synthetic objects.
+- **Practical outcome**: `running_avg_local` (change ÷ local mean brightness, `src/camwatch/detector/experimental.py`) keeps running_avg's strengths and gains reichardt's light-level invariance; it is the candidate to promote, not reichardt. Proposal only, not changed in the defaults.
+- Still untested: small objects at the 100-row analysis size (the PETS2006 lead), real IR switching, a real dusk recording.

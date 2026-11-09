@@ -1,0 +1,30 @@
+{
+ "baseline/PETS2006": {
+  "median_weber_contrast": 0.5686690807342529,
+  "p25_contrast": 0.5370481014251709,
+  "median_fg_fraction": 0.010182773919753087,
+  "median_speed_px_per_frame": 2.4741034128876898,
+  "frame_width": 720
+ },
+ "baseline/office": {
+  "median_weber_contrast": 0.20566266775131226,
+  "p25_contrast": 0.17857341468334198,
+  "median_fg_fraction": 0.07130787037037037,
+  "median_speed_px_per_frame": 0.18385389233214913,
+  "frame_width": 360
+ },
+ "baseline/highway": {
+  "median_weber_contrast": 0.34374290704727173,
+  "p25_contrast": 0.25242848694324493,
+  "median_fg_fraction": 0.055091145833333334,
+  "median_speed_px_per_frame": 2.1489455185250064,
+  "frame_width": 320
+ },
+ "shadow/backdoor": {
+  "median_weber_contrast": 0.146352156996727,
+  "p25_contrast": 0.07671118527650833,
+  "median_fg_fraction": 0.046484375,
+  "median_speed_px_per_frame": 1.9556782526008767,
+  "frame_width": 320
+ }
+}
