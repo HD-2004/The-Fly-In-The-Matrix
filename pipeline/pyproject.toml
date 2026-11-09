@@ -32,7 +32,7 @@ camwatch = "camwatch.__main__:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-camwatch = ["web/templates/*.html"]
+camwatch = ["web/templates/*.html", "web/static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

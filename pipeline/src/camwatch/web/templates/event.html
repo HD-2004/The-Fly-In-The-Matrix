@@ -1,25 +1,65 @@
 {% extends "base.html" %}
-{% block title %}{{ ev.camera }} {{ ev.start_ts | dt }}{% endblock %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ ev.camera }} {{ ev.start_ts | hms }}{% endblock %}
 {% block body %}
-<h1>{{ ev.camera }} · {{ ev.start_ts | dt }}</h1>
-{% if ev.clip_status == "ready" %}
-<video class="player" controls playsinline preload="metadata"
-       {% if ev.snapshot_path %}poster="/events/{{ ev.id }}/snapshot.jpg{{ q }}"{% endif %}
-       src="/events/{{ ev.id }}/clip.mp4{{ q }}"></video>
-<p><a href="/events/{{ ev.id }}/clip.mp4{{ q }}">Open the video file</a></p>
-{% elif ev.clip_status == "pending" %}
-<p class="muted">The clip is being prepared. Reload in a minute.</p>
-{% if ev.snapshot_path %}<img style="max-width:100%" src="/events/{{ ev.id }}/snapshot.jpg{{ q }}" alt="snapshot">{% endif %}
-{% else %}
-<p class="bad">Clip {{ ev.clip_status }}.</p>
-{% if ev.snapshot_path %}<img style="max-width:100%" src="/events/{{ ev.id }}/snapshot.jpg{{ q }}" alt="snapshot">{% endif %}
+{% if token_access %}
+<div class="share">{{ icon("link") }}<div><strong>Shared event</strong> · this link opens this one event only and expires {{ expires }}.
+  <a href="/login" style="color:var(--accent)">Log in</a> to see everything.</div></div>
 {% endif %}
-<table>
-  <tr><th>Start</th><td>{{ ev.start_ts | dt }}</td></tr>
-  <tr><th>Duration</th><td>{{ "%.1f"|format(ev.duration_s or 0) }} s</td></tr>
-  <tr><th>Detector</th><td>{{ ev.detector }} (score {{ "%.3f"|format(ev.score) }})</td></tr>
-  <tr><th>Codec</th><td>{{ ev.codec or "-" }}</td></tr>
-  {% if ev.parent_id and not token_access %}<tr><th>Continues</th><td><a href="/events/{{ ev.parent_id }}">previous clip</a></td></tr>{% endif %}
-</table>
-{% if token_access %}<p class="muted">Shared link: shows this event only. <a href="/login">Log in</a> for more.</p>{% endif %}
+
+<div class="row" style="justify-content:space-between;margin-bottom:16px">
+  <div><h1>{{ ev.camera }}</h1><div class="sub" style="margin:0">{{ ev.start_ts | dt }} · {{ ev.duration_s | dur }} of motion</div></div>
+  {% if not token_access %}
+  <div class="row">
+    <a class="btn" data-key="older" {% if older %}href="/events/{{ older }}"{% else %}aria-disabled="true"{% endif %} title="Older (←)">{{ icon("left") }}Older</a>
+    <a class="btn" data-key="newer" {% if newer %}href="/events/{{ newer }}"{% else %}aria-disabled="true"{% endif %} title="Newer (→)">Newer{{ icon("right") }}</a>
+  </div>
+  {% endif %}
+</div>
+
+<div class="event">
+  <div>
+    <div class="player">
+    {% if ev.clip_status == "ready" %}
+      <video controls playsinline preload="metadata"
+             {% if ev.snapshot_path %}poster="/events/{{ ev.id }}/snapshot.jpg{{ q }}"{% endif %}
+             src="/events/{{ ev.id }}/clip.mp4{{ q }}"></video>
+    {% elif ev.snapshot_path %}
+      <img src="/events/{{ ev.id }}/snapshot.jpg{{ q }}" alt="snapshot">
+    {% endif %}
+    </div>
+    {% if ev.clip_status == "ready" and tl %}
+    <div class="timeline" title="Click to seek. Orange = motion">
+      <div class="seg" style="left:{{ tl.left }}%;width:{{ tl.width }}%"></div>
+      <div class="head"></div>
+      <span class="lbl">{{ tl.span | dur }} clip</span>
+    </div>
+    {% elif ev.clip_status == "pending" %}
+    <p class="sub" style="margin-top:12px">{{ icon("clock") }} The full-resolution clip is being saved. Reload in a minute.</p>
+    {% elif ev.clip_status != "ready" %}
+    <p class="sub" style="margin-top:12px">Clip {{ ev.clip_status }}.</p>
+    {% endif %}
+  </div>
+
+  <aside class="panel">
+    <h3>Details</h3>
+    <dl class="kv">
+      <dt>Camera</dt><dd>{{ ev.camera }}</dd>
+      <dt>Started</dt><dd>{{ ev.start_ts | hms }}</dd>
+      <dt>Motion</dt><dd>{{ ev.duration_s | dur }}</dd>
+      <dt>Detector</dt><dd>{{ ev.detector }}</dd>
+      <dt>Peak score</dt><dd>{{ "%.3f" | format(ev.score) }}</dd>
+      <dt>Video</dt><dd>{{ (ev.codec or "-") | upper }}</dd>
+      {% if not token_access and ev.notified_at %}<dt>Alert sent</dt><dd>{{ ev.notified_at | hms }}</dd>{% endif %}
+    </dl>
+    <div class="row">
+      {% if ev.clip_status == "ready" %}
+        {% if tl %}<button class="primary" data-seek-to="{{ tl.seek }}">{{ icon("play") }}Jump to motion</button>{% endif %}
+        <a class="btn" href="/events/{{ ev.id }}/clip.mp4{{ q }}" download>{{ icon("download") }}Download</a>
+      {% endif %}
+      {% if token_access %}<button data-copy>{{ icon("link") }}Copy link</button>{% endif %}
+    </div>
+    {% if ev.parent_id and not token_access %}<p class="sub" style="margin:14px 0 0">Long event: <a href="/events/{{ ev.parent_id }}" style="color:var(--accent)">previous part</a></p>{% endif %}
+  </aside>
+</div>
 {% endblock %}

@@ -1,13 +1,25 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Live{% endblock %}
 {% block body %}
-<p>Stream: <a href="/live?stream=sub">sub</a> · <a href="/live?stream=main">main</a> <span class="muted">(main uses more bandwidth)</span></p>
-<div class="grid">
+<div class="row" style="justify-content:space-between">
+  <div><h1>Live</h1><p class="sub" style="margin:0">Streamed through the dashboard. Camera addresses and passwords stay on the server.</p></div>
+  <div class="seg-ctl" role="tablist">
+    <a href="/live?stream=sub" class="{{ 'on' if stream == 'sub' }}">Standard</a>
+    <a href="/live?stream=main" class="{{ 'on' if stream == 'main' }}">High quality</a>
+  </div>
+</div>
+<div class="tiles">
 {% for c in cameras %}
-  <div class="card">
-    <video autoplay muted playsinline data-fallback="snap-{{ c }}" src="/live/{{ c }}/{{ stream }}.mp4"></video>
-    <img id="snap-{{ c }}" style="display:none" data-refresh="2000" src="/live/{{ c }}/frame.jpg" alt="{{ c }}">
-    <div class="meta"><strong>{{ c }}</strong></div>
+  <div class="card tile">
+    <div class="thumb">
+      <video autoplay muted playsinline data-fallback="snap-{{ c }}" src="/live/{{ c }}/{{ stream }}.mp4"></video>
+      <img id="snap-{{ c }}" class="fb" data-refresh="2000" src="/live/{{ c }}/frame.jpg" alt="{{ c }}">
+      <span class="badge tl live">● LIVE</span>
+      <span class="badge tr">{{ 'HQ' if stream == 'main' else 'SD' }}</span>
+    </div>
+    <div class="meta"><span class="cam"><span class="dot {{ 'ok' if (status or {}).get(c) }}"></span> {{ c }}</span>
+      <span class="when">{{ 'online' if (status or {}).get(c) else 'offline' }}</span></div>
   </div>
 {% endfor %}
 </div>

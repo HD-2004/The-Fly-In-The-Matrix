@@ -1,38 +1,40 @@
-<!doctype html>
+{% from "_icons.html" import icon %}<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<title>{% block title %}camwatch{% endblock %}</title>
-<style>
-  :root { color-scheme: light dark; --bg:#fff; --fg:#111; --muted:#666; --card:#f3f3f3; --accent:#0a66c2; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#111; --fg:#eee; --muted:#999; --card:#1d1d1d; --accent:#4ea1ff; } }
-  body { margin:0; font:16px/1.4 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  header { display:flex; gap:1rem; align-items:center; padding:.6rem 1rem; background:var(--card); flex-wrap:wrap; }
-  header a { color:var(--accent); text-decoration:none; }
-  main { padding:1rem; max-width:1100px; margin:auto; }
-  .grid { display:grid; gap:1rem; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
-  .card { background:var(--card); border-radius:8px; overflow:hidden; color:inherit; text-decoration:none; display:block; }
-  .card img, .card video { width:100%; aspect-ratio:16/9; object-fit:cover; background:#000; display:block; }
-  .card .meta { padding:.5rem .7rem; font-size:.9rem; }
-  .muted { color:var(--muted); }
-  video.player { width:100%; max-height:70vh; background:#000; }
-  form.inline { display:inline; }
-  input, select, button { font:inherit; padding:.4rem .6rem; }
-  table { border-collapse:collapse; } td, th { padding:.3rem .8rem; text-align:left; border-bottom:1px solid var(--card); }
-  .ok { color:#2a8a2a; } .bad { color:#c62828; }
-</style>
+<meta name="theme-color" content="#0d0f13">
+<title>{% block title %}camwatch{% endblock %} · camwatch</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+{% block shell %}
 {% if logged_in %}
-<header>
-  <strong>camwatch</strong>
-  <a href="/">Events</a><a href="/live">Live</a><a href="/health">Health</a>
-  <form class="inline" method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Log out</button></form>
+<header class="top">
+  <a class="brand" href="/"><img src="/static/icon.svg" alt="">camwatch</a>
+  <nav class="nav">
+    <a href="/" class="{{ 'on' if active == 'events' }}">{{ icon("events") }}Events</a>
+    <a href="/live" class="{{ 'on' if active == 'live' }}">{{ icon("live") }}Live</a>
+    <a href="/health" class="{{ 'on' if active == 'health' }}">{{ icon("health") }}Health</a>
+  </nav>
+  <div class="spacer"></div>
+  <div class="camstat">{% for c, ok in (status or {}).items() %}<span><span class="dot {{ 'ok' if ok }}"></span> {{ c }}</span>{% endfor %}</div>
+  <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost" title="Log out">{{ icon("logout") }}</button></form>
 </header>
+{% else %}
+<header class="top"><span class="brand"><img src="/static/icon.svg" alt="">camwatch</span></header>
 {% endif %}
 <main>{% block body %}{% endblock %}</main>
+{% if logged_in %}
+<nav class="tabs">
+  <a href="/" class="{{ 'on' if active == 'events' }}">{{ icon("events") }}Events</a>
+  <a href="/live" class="{{ 'on' if active == 'live' }}">{{ icon("live") }}Live</a>
+  <a href="/health" class="{{ 'on' if active == 'health' }}">{{ icon("health") }}Health</a>
+</nav>
+{% endif %}
+{% endblock %}
 <script src="/static/app.js"></script>
 </body>
 </html>

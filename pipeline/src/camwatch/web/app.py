@@ -32,18 +32,45 @@ log = logging.getLogger(__name__)
 SESSION_COOKIE = "cw_session"
 CSRF_COOKIE = "cw_csrf"
 
-APP_JS = """
-document.querySelectorAll('img[data-refresh]').forEach(function (img) {
-  var base = img.getAttribute('src').split('?')[0];
-  setInterval(function () { img.src = base + '?_=' + Date.now(); }, Number(img.dataset.refresh));
-});
-document.querySelectorAll('video[data-fallback]').forEach(function (v) {
-  v.addEventListener('error', function () {
-    v.style.display = 'none';
-    var img = document.getElementById(v.dataset.fallback); if (img) { img.style.display = 'block'; }
-  });
-});
-"""
+STATIC = Path(__file__).resolve().parent / "static"
+
+
+def fmt_duration(s: float | None) -> str:
+    if not s or s < 0:
+        return "0 s"
+    s = int(round(s))
+    return f"{s} s" if s < 60 else f"{s // 60} min {s % 60:02d} s"
+
+
+def fmt_ago(s: float | None) -> str:
+    if s is None:
+        return "never"
+    s = int(s)
+    if s < 60:
+        return f"{s} s ago"
+    if s < 3600:
+        return f"{s // 60} min ago"
+    return f"{s // 3600} h ago"
+
+
+def day_label(ts: float, now: float) -> str:
+    d, today = datetime.fromtimestamp(ts).date(), datetime.fromtimestamp(now).date()
+    delta = (today - d).days
+    if delta == 0:
+        return "Today"
+    if delta == 1:
+        return "Yesterday"
+    return d.strftime("%A, %d %B %Y")
+
+
+def group_by_day(events, now: float):
+    groups: list[tuple[str, list]] = []
+    for ev in events:
+        label = day_label(ev.start_ts, now)
+        if not groups or groups[-1][0] != label:
+            groups.append((label, []))
+        groups[-1][1].append(ev)
+    return groups
 
 
 class Viewers:
@@ -74,6 +101,9 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
     go2rtc = go2rtc_url or f"http://127.0.0.1:{cfg.live.go2rtc.api_port}"
     env = Environment(loader=PackageLoader("camwatch.web", "templates"), autoescape=select_autoescape())
     env.filters["dt"] = lambda ts: datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S") if ts else "-"
+    env.filters["hms"] = lambda ts: datetime.fromtimestamp(ts).strftime("%H:%M:%S") if ts else "-"
+    env.filters["dur"] = fmt_duration
+    env.filters["ago"] = fmt_ago
 
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -98,6 +128,12 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
 
     def render(name: str, request: Request, status: int = 200, **ctx) -> HTMLResponse:
         s = session(request)
+        ctx.setdefault("active", "")
+        if s and "status" not in ctx:
+            h = reader.health()
+            now = time.time()
+            ctx["status"] = {c: (h.get(f"camera.{c}.last_frame") is not None
+                                 and now - float(h[f"camera.{c}.last_frame"][0]) < 30) for c in cameras}
         html = env.get_template(name).render(logged_in=bool(s), csrf=(s or {}).get("c", ""), cameras=cameras, **ctx)
         return HTMLResponse(html, status_code=status)
 
@@ -145,9 +181,12 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
         return FileResponse(p, media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})
 
     # -- routes ---------------------------------------------------------------
-    @app.get("/static/app.js")
-    def app_js():
-        return Response(APP_JS, media_type="application/javascript",
+    @app.get("/static/{name}")
+    def static(name: str):
+        types = {"app.js": "application/javascript", "app.css": "text/css", "icon.svg": "image/svg+xml"}
+        if name not in types:  # fixed allow-list: no client path reaches the filesystem
+            raise HTTPException(404)
+        return Response((STATIC / name).read_bytes(), media_type=types[name],
                         headers={"Cache-Control": "public, max-age=3600"})
 
     @app.get("/login", response_class=HTMLResponse)
@@ -193,13 +232,30 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
         if camera and camera not in cameras:
             raise HTTPException(400, "unknown camera")
         events = reader.list(camera=camera or None, since=since, until=until, limit=50, offset=max(0, page) * 50)
-        return render("list.html", request, events=events, camera=camera or "", date=date or "", page=page)
+        now = time.time()
+        midnight = datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+        today = len(reader.list(since=midnight, limit=10000))
+        return render("list.html", request, events=events, groups=group_by_day(events, now), camera=camera or "",
+                      date=date or "", page=page, today_count=today, active="events")
 
     @app.get("/events/{event_id}", response_class=HTMLResponse)
     def event_page(request: Request, event_id: str):
         ev, token = event_access(request, event_id)
         q = f"?t={token}" if token else ""
-        return render("event.html", request, ev=ev, q=q, token_access=bool(token))
+        ctx = {"ev": ev, "q": q, "token_access": bool(token), "active": "events"}
+        if token:
+            data = signer.verify("link", token) or {}
+            ctx["expires"] = datetime.fromtimestamp(float(data.get("x", 0))).strftime("%H:%M, %d %b %Y")
+        else:
+            ctx["newer"], ctx["older"] = reader.neighbors(ev)
+        # timeline: where the motion sits inside the clip (percent of clip length)
+        if ev.clip_start_ts and ev.clip_end_ts and ev.clip_end_ts > ev.clip_start_ts:
+            span = ev.clip_end_ts - ev.clip_start_ts
+            a = max(0.0, (ev.start_ts - ev.clip_start_ts) / span)
+            b = min(1.0, ((ev.end_ts or ev.start_ts) - ev.clip_start_ts) / span)
+            ctx["tl"] = {"left": round(100 * a, 1), "width": round(max(1.0, 100 * (b - a)), 1),
+                         "seek": round(max(0.0, ev.start_ts - ev.clip_start_ts - 1), 1), "span": round(span, 1)}
+        return render("event.html", request, **ctx)
 
     @app.get("/events/{event_id}/clip.mp4")
     def event_clip(request: Request, event_id: str):
@@ -216,7 +272,7 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
         require_login(request)
         if stream not in ("sub", "main"):
             raise HTTPException(400)
-        return render("live.html", request, stream=stream)
+        return render("live.html", request, stream=stream, active="live")
 
     async def _proxy(path: str, params: dict, media_type: str, key: str | None = None):
         client = httpx.AsyncClient(base_url=go2rtc, transport=transport, timeout=httpx.Timeout(10, read=30))
@@ -264,6 +320,15 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
             raise HTTPException(404)
         return await _proxy("/api/frame.jpeg", {"src": stream_name(camera, "sub")}, "image/jpeg")
 
+    def health_data_full() -> dict:
+        d = health_data()
+        h = reader.health()
+        d["disk_used_pct"] = round(100 * (1 - d["disk_free_gb"] / d["disk_total_gb"]), 1) if d["disk_total_gb"] else 0
+        d["events_total"] = len(reader.list(limit=100000))
+        last = h.get("notify.last")
+        d["last_notification_age_s"] = time.time() - last[1] if last else None
+        return d
+
     def health_data() -> dict:
         h = reader.health()
         now = time.time()
@@ -288,6 +353,6 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
         data = health_data()
         if "application/json" in request.headers.get("accept", ""):
             return JSONResponse(data)
-        return render("health.html", request, h=data)
+        return render("health.html", request, h=health_data_full(), active="health")
 
     return app

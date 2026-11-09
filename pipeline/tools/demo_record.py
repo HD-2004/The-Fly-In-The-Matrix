@@ -64,7 +64,7 @@ def main() -> int:
             browser = p.chromium.launch(channel="chrome", headless=True)
 
         # ---- part 1: the owner, logged in
-        ctx = browser.new_context(viewport=SIZE, record_video_dir=str(vids / "1"), record_video_size=SIZE)
+        ctx = browser.new_context(viewport=SIZE, record_video_dir=str(vids / "1"), record_video_size=SIZE, color_scheme="dark")
         page = ctx.new_page()
         page.goto(BASE + "/")
         cap(page, "camwatch demo · everything runs on this PC · a fake camera plays a real street video")
@@ -90,21 +90,39 @@ def main() -> int:
             if r.status == 206:
                 ready = eid
                 break
+        page.goto(BASE + "/")
+        try:  # hover preview (desktop)
+            page.hover(f'a[href="/events/{ready}"] .thumb')
+            cap(page, "   hover a card: a short silent preview plays", 3)
+        except Exception:
+            pass
         page.goto(f"{BASE}/events/{ready}")
         cap(page, "5 · Event page: full-resolution clip with 5 s before and 10 s after the motion", 2)
-        play(page, 6, seek_to=12)
-        cap(page, "   seeking works (HTTP Range) · H.264 + faststart, plays in any browser", 3)
+        play(page, 4)
+        try:
+            page.click("button[data-seek-to]")
+            cap(page, "   orange bar = motion · 'Jump to motion' · older/newer arrows", 4)
+        except Exception:
+            play(page, 2, seek_to=12)
         page.screenshot(path=str(shots / "4_event.png"))
         page.goto(INBOX)
         cap(page, "6 · The alert: snapshot + signed link, as the Zalo bot sends it (local fake inbox)", 5)
         page.screenshot(path=str(shots / "5_zalo.png"))
         html = page.content()
         links = re.findall(r'href="(http://127\.0\.0\.1:8080/events/[^"]+)"', html)
-        link = links[0].replace("&amp;", "&")
+        link = links[1 if len(links) > 1 else 0].replace("&amp;", "&")  # newest may still be saving
         ctx.close()
 
+        # phone-size screenshots (not in the video)
+        ph = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, color_scheme="dark")
+        pp = ph.new_page()
+        pp.goto(link)
+        pp.wait_for_timeout(1500)
+        pp.screenshot(path=str(shots / "7_phone_link.png"))
+        ph.close()
+
         # ---- part 2: a phone that is NOT logged in opens the link
-        ctx2 = browser.new_context(viewport=SIZE, record_video_dir=str(vids / "2"), record_video_size=SIZE)
+        ctx2 = browser.new_context(viewport=SIZE, record_video_dir=str(vids / "2"), record_video_size=SIZE, color_scheme="dark")
         page = ctx2.new_page()
         page.goto(link)
         cap(page, "7 · Tap the link on a phone with no login: the signed link opens THIS event only", 2)

@@ -191,6 +191,15 @@ class EventReader:
         sql += " ORDER BY start_ts DESC LIMIT ? OFFSET ?"
         return [Event.from_row(r) for r in self._conn().execute(sql, (*args, limit, offset))]
 
+    def neighbors(self, ev: Event) -> tuple[str | None, str | None]:
+        """(newer id, older id) on the same camera, for prev/next navigation."""
+        c = self._conn()
+        newer = c.execute("SELECT id FROM events WHERE camera=? AND start_ts>? ORDER BY start_ts LIMIT 1",
+                          (ev.camera, ev.start_ts)).fetchone()
+        older = c.execute("SELECT id FROM events WHERE camera=? AND start_ts<? ORDER BY start_ts DESC LIMIT 1",
+                          (ev.camera, ev.start_ts)).fetchone()
+        return (newer["id"] if newer else None, older["id"] if older else None)
+
     def health(self) -> dict[str, tuple[str, float]]:
         return {r["key"]: (r["value"], r["updated_at"]) for r in self._conn().execute("SELECT * FROM health")}
 

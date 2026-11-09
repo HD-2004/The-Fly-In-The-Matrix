@@ -1,17 +1,36 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Health{% endblock %}
 {% block body %}
-<h1>Health</h1>
+<h1>System health</h1>
+<p class="sub">Is everything recording? Checked every few seconds by the service.</p>
+{% set online = h.cameras | selectattr("online") | list | length %}
+<div class="stats">
+  <div class="stat"><div class="k">{{ icon("camera") }} Cameras online</div><div class="v">{{ online }} <small>/ {{ h.cameras | length }}</small></div></div>
+  <div class="stat"><div class="k">{{ icon("disk") }} Disk free</div><div class="v">{{ h.disk_free_gb }} <small>GB of {{ h.disk_total_gb }}</small></div>
+    <div class="bar {{ 'bad' if h.disk_free_gb < h.retention.min_free_gb else ('warn' if h.disk_used_pct > 85 else '') }}"><span style="width:{{ h.disk_used_pct }}%"></span></div></div>
+  <div class="stat"><div class="k">{{ icon("events") }} Events stored</div><div class="v">{{ h.events_total }}</div></div>
+  <div class="stat"><div class="k">{{ icon("bell") }} Last alert</div><div class="v" style="font-size:20px">{{ h.last_notification_age_s | ago }}</div></div>
+</div>
+
+<h2>Cameras</h2>
 <table>
-  <tr><th>Camera</th><th>Status</th><th>Last frame</th><th>State</th><th>Worker restarts</th></tr>
+  <tr><th>Camera</th><th>Status</th><th>Last frame</th><th>Mode</th><th>Restarts</th></tr>
   {% for c in h.cameras %}
-  <tr><td>{{ c.name }}</td>
-      <td class="{{ 'ok' if c.online else 'bad' }}">{{ "online" if c.online else "offline" }}</td>
-      <td>{% if c.last_frame_age_s is not none %}{{ "%.0f"|format(c.last_frame_age_s) }} s ago{% else %}never{% endif %}</td>
-      <td>{{ c.state }}</td><td>{{ c.restarts }}</td></tr>
+  <tr><td><strong>{{ c.name }}</strong></td>
+      <td><span class="pill {{ 'ok' if c.online else 'bad' }}">{{ "online" if c.online else "offline" }}</span></td>
+      <td>{{ c.last_frame_age_s | ago }}</td>
+      <td><span class="pill mute">{{ "recording event" if c.state == "ACTIVE" else ("idle" if c.state == "IDLE" else c.state) }}</span></td>
+      <td>{{ c.restarts }}</td></tr>
   {% endfor %}
 </table>
-<p>Disk free: <strong>{{ h.disk_free_gb }} GB</strong> of {{ h.disk_total_gb }} GB (keep at least {{ h.retention.min_free_gb }} GB)</p>
-<p>Retention: events {{ h.retention.events_days }} days, idle tier {{ h.retention.idle_days }} days, main ring {{ h.retention.ring_s }} s</p>
-<p>Last notification: {{ h.last_notification or "none" }}</p>
+
+<h2>Storage plan</h2>
+<table>
+  <tr><th>What</th><th>Kept for</th></tr>
+  <tr><td>Event clips (full quality)</td><td>{{ h.retention.events_days | int }} days</td></tr>
+  <tr><td>Everyday recording (low quality)</td><td>{{ h.retention.idle_days | int }} days</td></tr>
+  <tr><td>Full-quality buffer for pre-roll</td><td>{{ h.retention.ring_s }} seconds</td></tr>
+  <tr><td>Oldest footage deleted below</td><td>{{ h.retention.min_free_gb }} GB free</td></tr>
+</table>
 {% endblock %}
