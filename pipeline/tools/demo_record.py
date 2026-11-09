@@ -105,6 +105,18 @@ def main() -> int:
         except Exception:
             play(page, 2, seek_to=12)
         page.screenshot(path=str(shots / "4_event.png"))
+        # theme switch: Auto -> Dark -> Pastel
+        page.goto(BASE + "/")
+        page.click("[data-theme-toggle]")
+        page.click("[data-theme-toggle]")
+        cap(page, "   Theme button: Auto · Dark · Pastel (remembered in this browser)", 3)
+        page.screenshot(path=str(shots / "p1_events.png"))
+        page.goto(f"{BASE}/events/{ready}")
+        page.wait_for_timeout(1500)
+        page.screenshot(path=str(shots / "p4_event.png"))
+        page.goto(BASE + "/health")
+        page.wait_for_timeout(800)
+        page.screenshot(path=str(shots / "p3_health.png"))
         page.goto(INBOX)
         cap(page, "6 · The alert: snapshot + signed link, as the Zalo bot sends it (local fake inbox)", 5)
         page.screenshot(path=str(shots / "5_zalo.png"))
@@ -119,6 +131,10 @@ def main() -> int:
         pp.goto(link)
         pp.wait_for_timeout(1500)
         pp.screenshot(path=str(shots / "7_phone_link.png"))
+        pp.evaluate("() => localStorage.setItem('cw-theme', 'pastel')")
+        pp.reload()
+        pp.wait_for_timeout(1500)
+        pp.screenshot(path=str(shots / "p7_phone_link.png"))
         ph.close()
 
         # ---- part 2: a phone that is NOT logged in opens the link

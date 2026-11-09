@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#070b16">
 <title>{% block title %}camwatch{% endblock %} · camwatch</title>
 <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<script src="/static/theme.js"></script>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -21,10 +22,12 @@
   </nav>
   <div class="spacer"></div>
   <div class="camstat">{% for c, ok in (status or {}).items() %}<span><span class="dot {{ 'ok' if ok }}"></span> {{ c }}</span>{% endfor %}</div>
+  <button type="button" class="btn ghost theme-btn" data-theme-toggle title="Theme: Auto / Dark / Pastel">{{ icon("theme") }}<span class="lbl">Auto</span></button>
   <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn ghost" title="Log out">{{ icon("logout") }}</button></form>
 </header>
 {% else %}
-<header class="top"><span class="brand"><img src="/static/icon.svg" alt="">camwatch</span></header>
+<header class="top"><span class="brand"><img src="/static/icon.svg" alt="">camwatch</span><span class="spacer"></span>
+  <button type="button" class="btn ghost theme-btn" data-theme-toggle title="Theme: Auto / Dark / Pastel">{{ icon("theme") }}<span class="lbl">Auto</span></button></header>
 {% endif %}
 <main>{% block body %}{% endblock %}</main>
 {% if logged_in %}

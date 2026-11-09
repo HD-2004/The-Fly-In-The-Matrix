@@ -61,6 +61,19 @@
       });
     });
   });
+  // theme switch: auto -> dark -> pastel -> auto (saved in this browser only)
+  var order = ['auto', 'dark', 'pastel'], names = { auto: 'Auto', dark: 'Dark', pastel: 'Pastel' };
+  document.querySelectorAll('[data-theme-toggle]').forEach(function (b) {
+    var lbl = b.querySelector('.lbl');
+    var cur = function () { return document.documentElement.getAttribute('data-theme') || 'auto'; };
+    if (lbl) lbl.textContent = names[cur()];
+    b.addEventListener('click', function () {
+      var next = order[(order.indexOf(cur()) + 1) % order.length];
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('cw-theme', next); } catch (e) {}
+      if (lbl) lbl.textContent = names[next];
+    });
+  });
   // keyboard: left/right = older/newer event
   document.addEventListener('keydown', function (e) {
     if (e.target.tagName === 'INPUT') return;

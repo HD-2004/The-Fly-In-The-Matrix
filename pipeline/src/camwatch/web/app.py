@@ -183,7 +183,8 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
     # -- routes ---------------------------------------------------------------
     @app.get("/static/{name}")
     def static(name: str):
-        types = {"app.js": "application/javascript", "app.css": "text/css", "icon.svg": "image/svg+xml"}
+        types = {"app.js": "application/javascript", "theme.js": "application/javascript", "app.css": "text/css",
+                 "icon.svg": "image/svg+xml"}
         if name not in types:  # fixed allow-list: no client path reaches the filesystem
             raise HTTPException(404)
         return Response((STATIC / name).read_bytes(), media_type=types[name],
