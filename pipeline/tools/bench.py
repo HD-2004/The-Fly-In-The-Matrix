@@ -116,6 +116,34 @@ def _augment(img: np.ndarray, ts: float, kind: str | None) -> np.ndarray:
         elif k.startswith("jpeg"):
             ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, int(k[4:])])
             img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
+        elif k.startswith("dim"):  # darker scene: brightness x pct/100, 8-bit quantisation kept
+            img = cv2.convertScaleAbs(img, alpha=float(k[3:]) / 100.0)
+        elif k.startswith("lowcon"):  # haze / fog: contrast x pct/100 around mid-grey
+            img = np.clip(128 + (img.astype(np.float32) - 128) * float(k[6:]) / 100.0, 0, 255).astype(np.uint8)
+        elif k == "ramp":  # slow sun / cloud drift: +-35 % brightness over a 40 s cycle
+            img = np.clip(img.astype(np.float32) * (1 + 0.35 * np.sin(2 * np.pi * ts / 40.0)), 0, 255).astype(np.uint8)
+        elif k.startswith("flicker"):  # mains-light flicker: random +-pct % gain per frame
+            g = 1 + np.random.default_rng(int(ts * 1000) + 7).uniform(-1, 1) * float(k[7:]) / 100.0
+            img = np.clip(img.astype(np.float32) * g, 0, 255).astype(np.uint8)
+        elif k.startswith("shake"):  # camera shake: random whole-pixel shift up to +-N px per frame
+            n = int(k[5:])
+            dx, dy = np.random.default_rng(int(ts * 1000) + 11).integers(-n, n + 1, 2)
+            m = np.float32([[1, 0, dx], [0, 1, dy]])
+            img = cv2.warpAffine(img, m, (img.shape[1], img.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+        elif k == "cloudshadow":  # soft dark patch (35 %) drifting across the whole scene
+            h, w = img.shape
+            cx = (ts * 18.0) % (w + 240) - 120
+            xx = np.arange(w, dtype=np.float32)[None, :]
+            yy = np.arange(h, dtype=np.float32)[:, None]
+            blob = np.exp(-(((xx - cx) / (0.28 * w)) ** 2 + ((yy - 0.5 * h) / (0.6 * h)) ** 2))
+            img = np.clip(img.astype(np.float32) * (1 - 0.35 * blob), 0, 255).astype(np.uint8)
+        elif k == "rain":  # 120 short bright streaks per frame, new positions every frame
+            rng = np.random.default_rng(int(ts * 1000) + 13)
+            h, w = img.shape
+            img = img.copy()
+            for _ in range(120):
+                x, y = int(rng.integers(0, w)), int(rng.integers(0, h))
+                cv2.line(img, (x, y), (x - 2, y + 9), 200, 1)
     return img
 
 
@@ -131,7 +159,9 @@ def run_clip(spec: dict, detect: DetectConfig, record: RecordConfig, state: Stat
              names: list[str], factories: dict | None = None, frames: list | None = None) -> ClipResult:
     """`factories` maps a name to a zero-argument detector factory (for parameter
     sweeps); `frames` is a preloaded `load_frames()` list."""
-    fps = float(spec.get("fps", 25.0))
+    base_fps = float(spec.get("fps", 25.0))
+    sub = int(spec.get("subsample", 1))  # keep every sub-th frame: a slower camera, same footage
+    fps = base_fps / sub
     augment = spec.get("augment")
     dets = {n: (factories[n]() if factories and n in factories else make_detector(n, detect)) for n in names}
     sms = {n: CameraStateMachine(record, state) for n in names}
@@ -144,12 +174,14 @@ def run_clip(spec: dict, detect: DetectConfig, record: RecordConfig, state: Stat
     if frames is not None:
         it = iter(frames)
     elif "cdnet" in spec:
-        it = _cdnet_frames(Path(spec["cdnet"]), fps, augment)
+        it = _cdnet_frames(Path(spec["cdnet"]), base_fps, augment)
     else:
         it = _video_frames(Path(spec["video"]), spec.get("events", []))
     min_gt_pct = detect.min_area_pct / 100.0
     last_ts = 0.0
-    for ts, img, gt, evaluated in it:
+    for k, (ts, img, gt, evaluated) in enumerate(it):
+        if sub > 1 and k % sub:
+            continue
         img = _augment(img, ts, augment)
         if gt is None:
             gt_flag = None

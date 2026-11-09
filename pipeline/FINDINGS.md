@@ -429,3 +429,56 @@ Summary tables with sources: `research_notes/Camera event pipeline v1/flybrain_e
 - Not fly-specific: the stopped-object fix is a classic slow background; stabilisation helps running_avg most on PTZ recall.
 - Not testable here: FPGA/neuromorphic power (edge 7), a trained connectome backbone (edge 8, needs training).
 - `running_avg` stays the default. All new variants are experimental and off by default.
+
+## Where does reichardt beat running_avg? Scenario sweep (2026-11-09)
+
+Question from the owner: run many scenarios, find where `reichardt` has an edge over the classic `running_avg`, and report where it does not.
+
+### Rule for "edge" (written before any scenario was run)
+
+- Both detectors use the thresholds picked by the earlier equal-budget tuning on clean clips (`running_avg` threshold 45, `reichardt` 0.016). Same frames, gate, debounce, state machine, metrics.
+- Per scenario, the quantity is the paired difference (reichardt minus running_avg), bootstrap over clips (1000 resamples, 95 % interval), for frame F1, event F1 and false alarms per camera-hour.
+- **Edge** = the interval for frame F1 or event F1 is above 0 (or the false-alarm interval below 0), the effect is at least 0.03 F1 or 1 false alarm/h, and reichardt wins on at least 2/3 of the clips.
+- **Classic edge** = the same, reversed. **No difference** = anything else.
+- Robustness check: both detectors also get the best of 7 threshold values chosen on the scenario itself (an upper bound for each, not a fair deployment setting). An edge that only exists at the fixed thresholds is reported as a threshold effect.
+- Real footage: 10 CDnet clips not used for tuning (highway, office, PETS2006, bungalows, peopleInShade, backdoor, winterStreet, bridgeEntry, fountain01, fountain02; 16.7 k frames), each scenario applies one perturbation to every frame. Synthetic objects: an empty-street frame with sensor noise, 6 seeds x 4 passes per scenario.
+
+### Results (28 scenarios; `tools/scenarios.py run` then `report`; raw: `bench/scenarios/*.json`, `bench/scenarios_summary.json`)
+
+Δ = reichardt minus running_avg at the fixed tuned thresholds. "Best-case Δ" = frame F1 when each detector gets the best of 7 thresholds chosen on that scenario.
+
+| Verdict | Scenario | Fixed Δ frame F1 [95 %] | Clips won | Best-case Δ | What it means |
+|---|---|---|---|---|---|
+| **Edge, survives retuning** | syn_fast (12 px/frame, 1 s crossing) | +0.17 [+0.14, +0.20] | 6/6 | +0.07 | Real but small; synthetic only |
+| **Edge only at fixed threshold** | dim30 (brightness x0.3) | +0.51 [+0.33, +0.69] | 10/10 | -0.04 | running_avg threshold 45 fails in the dark; retuned to 10 it matches |
+| | dim15 | +0.78 [+0.64, +0.90] | 10/10 | -0.05 | running_avg frame F1 0.00 at threshold 45; retuned to 6 it recovers |
+| | dim08 | +0.77 [+0.63, +0.88] | 10/10 | +0.02 | same |
+| | noise8 + dim30 | +0.52 [+0.30, +0.72] | 10/10 | -0.03 | same |
+| | haze40 (contrast x0.4) | +0.05 [+0.01, +0.10] | 7/9 | -0.04 | same |
+| | haze20 (contrast x0.2) | +0.14 [+0.06, +0.25] | 7/7 | -0.04 | same |
+| **No difference** | clean, ramp (sun drift), flicker12, light switch, cloud shadow, noise σ20, JPEG q10, shake 2 px, shake 5 px, rain, 5 fps | -0.08 to +0.02, all intervals include 0 | 2-6 of 8-10 | -0.05 to +0.03 | Tie. reichardt made one extra event on shadow/backdoor in every scenario (7.7 false alarms/h over 0.13 h; one event) |
+| | syn_normal, syn_lowcontrast (10 %), syn_small (4x8 px) | -0.01 to 0.00 | - | -0.01 to 0.00 | Tie (both miss 10 % contrast and 4x8 px at fixed thresholds; both find them retuned) |
+| **Threshold-dependent, both ways** | syn_dim | 0.00 (both 0) | - | **+0.22** | Retuned, reichardt wins |
+| | syn_flicker (±12 % gain flicker) | **-0.40** [-0.46, -0.32] | 0/6 | **+0.32** | Fixed: classic wins. Retuned: reichardt wins |
+| **Classic edge** | fps1 (1 fps) | -0.78 [-0.90, -0.61] | 0/10 | -0.81 | reichardt detects nothing. With the delay matched to the frame gap: event F1 0.87, 7.7 false alarms/h, frame F1 0.72 vs running_avg 1.00 / 0 / 0.78. Still behind |
+| | syn_verylow (5 % contrast) | 0.00 (both 0) | - | **-0.99** | Retuned running_avg finds it; reichardt cannot at any threshold |
+| | syn_stand (stands 20 s) | -0.14 [-0.15, -0.13] | 0/6 | **-0.37** | Both lose a still object; reichardt loses it faster |
+| | syn_slow (0.3 px/frame) | -0.99 | 0/6 | -0.03 | Frame level only; see caveat 1 |
+| | syn_noisy (σ14, 20 % contrast) | -0.20 [-0.27, -0.13] | 0/6 | -0.00 | Fixed threshold only |
+
+Counts: 1 edge that survives retuning (small, synthetic), 6 edges that exist only because running_avg's single threshold does not follow brightness or contrast, 14 ties, 2 threshold-dependent in both directions, 5 where the classic wins.
+
+### What to conclude
+
+- **reichardt's edge is "no retuning": the same threshold works at 100 %, 30 % and 8 % brightness** (frame F1 0.77-0.79 at every level, running_avg 0.82 → 0.27 → 0.00). The cause is the divisive normalisation in its front end. The classic detector can reach the same accuracy but needs a lower threshold (6-10 instead of 45) set per camera. No scenario showed higher peak accuracy than a tuned running_avg on real footage.
+- **A tuned running_avg is as good on every real-footage scenario** (best-case Δ between -0.06 and +0.03). That includes lighting changes, noise, compression, shake and rain, which were the places a fly-eye detector was expected to help.
+- **reichardt is clearly worse** at very low frame rates, at very low contrast (5 %), on objects that stop, and on noisy sensors at a fixed threshold.
+- Likely use: a camera whose scene brightness swings a lot (night, dusk, auto-exposure) and that nobody retunes. Cheaper alternative to test first: normalise running_avg's threshold by local mean brightness (not done here).
+
+### Caveats
+
+1. Synthetic objects appear all at once inside the frame. That onset transient fires reichardt for a few frames, so `syn_slow` shows event F1 1.00 beside frame F1 0.00: event-level numbers for reichardt are flattering there; frame-level numbers are the honest ones. Real objects enter from an edge.
+2. Only 10 real clips and about 25 events per scenario: event F1 and false alarms per hour have wide intervals. Frame F1 is the steadier measure.
+3. Dim and haze scenarios scale decoded frames; they do not add the extra sensor noise a real low-light camera has (one combined case, noise σ8 + dim30, is included and behaves the same).
+4. Thresholds were tuned on clean daytime clips. Best-case numbers pick the best of 7 values on the scenario's own data, so they favour both detectors equally and slightly overstate each.
+5. One synthetic background (empty street with σ2 noise), 6 seeds. Moving-camera (PTZ), real IR switching and real rain on a lens were not reproduced beyond the shake and streak models above.
