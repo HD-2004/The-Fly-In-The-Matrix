@@ -767,3 +767,51 @@ Conclusion:
   1. the owner's own labelled clips (KR6), which would also give real false-alarm rates;
   2. an object check (is it a person?), for example the OpenCV HOG people detector (BSD licence), run only on crossings.
 - Product change from this evidence: the tripwire now uses the R1 setting (coherent Reichardt, presence 30, k 0.1). Defaults are unchanged; tripwires stay off unless configured.
+
+## Improvement round R6: tripwire on real footage (pre-registered 2026-11-09, before any R6 code was run)
+
+Why: R1-R5 used synthetic walkers. The KR2 "secondary check" (real direction from ground-truth tracks) was never run. Real people and cars may behave unlike the synthetic blobs, so real footage is the next test that can change a conclusion. No parameter is fitted in R6: all methods use their R1 settings.
+
+Data: every CDnet 2014 clip on disk except the 4 PTZ clips (moving camera): 49 clips. Frames are the evaluated (temporalROI) range, played at 25 fps.
+
+Ground truth crossings, from the CDnet masks only:
+- The line is chosen per clip from 6 candidates: vertical at x = 0.3, 0.5, 0.7 and horizontal at y = 0.3, 0.5, 0.7, each spanning the frame. The pick is the candidate with the most GT crossings; ties go to the first.
+- A GT crossing is a centroid tripwire (half width 6, min px 6, gap 0.3 s) run on the GT foreground (value 255, nearest-neighbour resize to analysis size). It must have net move along the normal ≥ 6 analysis px and sign ≠ 0. Its direction is that sign.
+- Allowed direction: positive.
+
+Methods: coherent Reichardt, farneback and centroid, each at its R1 setting, on the real frames.
+
+Scoring (fly_kr.score_tripwire, tolerance 0.5 s):
+- direction correct (no direction counts as wrong);
+- wrong-way quiet;
+- allowed alerted;
+- spurious alerts per hour (crossings matched to no GT crossing).
+
+Bars, for Reichardt on all clips pooled (Wilson intervals):
+- direction ≥ 95 % and wrong-way quiet ≥ 95 %.
+
+Edge claim, vs the better of farneback and centroid by direction:
+- Δ direction with a 95 % bootstrap over clips, interval > 0;
+- or spurious alerts per hour lower with the interval < 0, at no worse direction (Δ direction interval upper bound > 0).
+
+Reported by CDnet category as well.
+
+### R6 results (`tools/fly_r6.py run`; data in `bench/fly_r6/`)
+
+There are 296 real ground-truth crossings in 46 of 49 clips.
+
+| Method | Direction correct [95 %] | Wrong-way quiet [95 %] (n = 141) | Allowed alerted | Spurious alerts/h |
+|---|---|---|---|---|
+| Reichardt (coherent) | 86.8 % [82.5, 90.2] | 93.6 % [88.3, 96.6] | 91.0 % | 162 |
+| Farnebäck | 88.5 % [84.4, 91.7] | 89.4 % [83.2, 93.4] | 93.5 % | 168 |
+| Centroid | 80.1 % [75.1, 84.2] | 85.1 % [78.3, 90.0] | 81.9 % | 145 |
+
+- Bar (Reichardt direction ≥ 95 %, wrong-way quiet ≥ 95 %): **FAIL**.
+- Edge vs Farnebäck: Δ direction −1.7 points [−4.3, +1.2]; Δ spurious/h −5.6 [−41.2, +25.3]. Verdict: **no**.
+
+By category:
+- Reichardt is at 95-100 % on baseline, cameraJitter, dynamicBackground and intermittentObjectMotion.
+- It is weakest on lowFramerate (55.6 %, n = 9), badWeather (73.0 %) and turbulence (77.8 %).
+- Real footage agrees with R1-R5: Reichardt and optical flow tie on direction. Reichardt is better than the centroid baseline, by 6.7 points.
+
+**End of the improvement loop.** Six pre-registered rounds, on synthetic and real data, leave no motion-only change that beats the classic methods. Reichardt stays useful for one thing: tripwire direction at about 1/4.5 of the cost of optical flow. The next steps that could change this need new inputs: the owner's labelled clips (KR6), or a person check, which is a non-motion cue.
