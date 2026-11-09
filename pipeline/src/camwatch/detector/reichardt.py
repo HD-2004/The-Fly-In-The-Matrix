@@ -31,7 +31,7 @@ from .base import Detector
 EMD_TAU_S = 0.10      # delay filter time constant
 ADAPT_TAU_S = 1.0     # photoreceptor adaptation (high-pass) time constant
 EMD_OFFSET = 2        # neighbour distance in analysis pixels (100-row frame)
-EMD_THRESHOLD = 0.004  # motion energy threshold on contrast-normalised input
+EMD_THRESHOLD = 0.016  # motion energy threshold; value picked by tools/tune.py (bench/tuned.json)
 EPS = 8.0 / 255.0     # floor of the local-mean divisor, avoids blowing up in the dark
 
 

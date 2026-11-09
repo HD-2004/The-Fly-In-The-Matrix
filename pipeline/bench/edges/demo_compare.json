@@ -1,0 +1,44 @@
+{
+ "publish_start": 1794224461.988,
+ "minutes": 14.666666666666666,
+ "truth_per_loop": [
+  [
+   0.24,
+   14.0
+  ]
+ ],
+ "cameras": {
+  "street_reichardt": {
+   "detector": "reichardt",
+   "loops": 22,
+   "truth_events": 22,
+   "events": 22,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "false_alarms": 0,
+   "false_alarms_per_hour": 0.0,
+   "latency_s_median": 0.3400012254714966,
+   "end_error_s_median": 0.3404184579849243,
+   "events_per_truth": 1.0,
+   "false_alarm_times_s": [],
+   "ms_per_frame": 0.5997959999949671
+  },
+  "street_running_avg": {
+   "detector": "running_avg",
+   "loops": 22,
+   "truth_events": 22,
+   "events": 22,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "false_alarms": 0,
+   "false_alarms_per_hour": 0.0,
+   "latency_s_median": 0.2617361545562744,
+   "end_error_s_median": 0.22109270095825195,
+   "events_per_truth": 1.0,
+   "false_alarm_times_s": [],
+   "ms_per_frame": 0.4586719999933848
+  }
+ }
+}

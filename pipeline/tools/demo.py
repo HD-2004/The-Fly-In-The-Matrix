@@ -111,7 +111,21 @@ header{{background:#0068ff;color:#fff;padding:12px 16px;font-weight:600}}
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
 
 
+def camera_block(name: str, port: int, detector: str) -> str:
+    return f"""  - name: {name}
+    main_url: rtsp://${{CAM_USER}}:${{CAM_PASS}}@127.0.0.1:{port}/main
+    sub_url: rtsp://${{CAM_USER}}:${{CAM_PASS}}@127.0.0.1:{port}/sub
+    detector: {detector}
+"""
+
+
 def main() -> int:
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--detector", default="running_avg", help="detector of the demo camera")
+    ap.add_argument("--compare", help="also add a second camera on the SAME stream with this detector")
+    args = ap.parse_args()
     DEMO.mkdir(parents=True, exist_ok=True)
     src = build_source()
     srv = MediaMTX(DEMO).start()
@@ -124,6 +138,8 @@ def main() -> int:
              "-g", str(gop), "-keyint_min", str(gop), "-sc_threshold", "0", "-pix_fmt", "yuv420p",
              "-f", "rtsp", "-rtsp_transport", "tcp", srv.url(path)],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    # loop phase for tools/demo_compare.py: the source restarts every 40 s from this moment
+    (DEMO / "publish_start.txt").write_text(f"{time.time():.3f}")
     token = "1234:demo-" + secrets.token_hex(6)
     zport = 8091
     Inbox(zport, token)
@@ -132,11 +148,11 @@ def main() -> int:
     env = dict(os.environ, CAM_USER=TEST_USER, CAM_PASS=TEST_PASS, ADMIN_PASSWORD_HASH=hash_password(PASSWORD),
                LINK_SIGNING_KEY=secrets.token_urlsafe(48), ZALO_BOT_TOKEN=token, ZALO_CHAT_ID="demo-chat")
     cfg = DEMO / "config.yaml"
+    cams = camera_block("street" if not args.compare else f"street_{args.detector}"[:32], srv.port, args.detector)
+    if args.compare:
+        cams += camera_block(f"street_{args.compare}"[:32], srv.port, args.compare)
     cfg.write_text(f"""cameras:
-  - name: street
-    main_url: rtsp://${{CAM_USER}}:${{CAM_PASS}}@127.0.0.1:{srv.port}/main
-    sub_url: rtsp://${{CAM_USER}}:${{CAM_PASS}}@127.0.0.1:{srv.port}/sub
-    detector: running_avg
+{cams.rstrip()}
 record:
   merge_window_seconds: 8
   min_free_gb: 0
