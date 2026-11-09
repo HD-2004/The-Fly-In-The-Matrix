@@ -40,7 +40,12 @@ class Tripwire:
     half_width: float = 5.0  # analysis pixels
     min_px: int = 6
     gap_s: float = 0.4
-    method: str = "reichardt"  # reichardt | centroid
+    method: str = "reichardt"  # reichardt | centroid | coherent (FINDINGS.md R1)
+    min_coherence: float = 0.0  # coherent: |sum f| / sum |f| below this -> no direction, no alert
+    bg_strength: float = 0.0  # R2: weight = 1 / (1 + s * B / median B), B = slow per-pixel background motion
+    bg_tau_s: float = 20.0
+    _bg: np.ndarray | None = field(default=None, repr=False)
+    _bg_ts: float = 0.0
     _zone: np.ndarray | None = field(default=None, repr=False)
     _proj: np.ndarray | None = field(default=None, repr=False)
     _n: tuple[float, float] = (1.0, 0.0)
@@ -49,6 +54,8 @@ class Tripwire:
     _start: float = 0.0
     _last_seen: float = 0.0
     _flow: float = 0.0
+    _wflow: float = 0.0
+    _mag: float = 0.0
     _cent: list = field(default_factory=list)
 
     def _build(self, shape):
@@ -77,15 +84,44 @@ class Tripwire:
         sel = (fg > 0) & self._zone
         present = int(sel.sum()) >= self.min_px
         out = []
+        has_flow = rh is not None and rv is not None and rh.shape == fg.shape
+        w = None
+        if self.bg_strength > 0:  # R2 background-motion map, learnt while no crossing is active
+            if self._bg is None or self._bg.shape != fg.shape:
+                self._bg = np.zeros(fg.shape, np.float32)
+                self._bg_ts = ts
+            if not self._active:
+                if self.method == "centroid":
+                    obs = (fg > 0).astype(np.float32)
+                elif has_flow:
+                    obs = np.abs(rh * self._n[0] + rv * self._n[1]).astype(np.float32)
+                else:
+                    obs = None
+                if obs is not None:
+                    a = 1 - math.exp(-max(1e-3, ts - self._bg_ts) / self.bg_tau_s)
+                    self._bg[self._zone] += a * (obs[self._zone] - self._bg[self._zone])
+            self._bg_ts = ts
+            b0 = max(float(np.median(self._bg[self._zone])), 1e-6)
+            w = 1.0 / (1.0 + self.bg_strength * self._bg / b0)
         if present:
             self._run += 1
             self._last_seen = ts
             if not self._active and self._run >= 2:
                 self._active, self._start, self._flow, self._cent = True, ts, 0.0, []
+                self._wflow = self._mag = 0.0
             if self._active:
-                if rh is not None and rv is not None and rh.shape == fg.shape:
-                    self._flow += float((rh[sel] * self._n[0] + rv[sel] * self._n[1]).sum())
-                self._cent.append((ts, float(self._proj[sel].mean())))
+                ws = w[sel] if w is not None else None
+                if has_flow:
+                    v = rh[sel] * self._n[0] + rv[sel] * self._n[1]
+                    if ws is not None:
+                        v = v * ws
+                    f, m = float(v.sum()), float(np.abs(v).sum())
+                    self._flow += f
+                    self._mag += m
+                    if m > 0:
+                        self._wflow += f * abs(f) / m  # coherent frames weigh more
+                p = self._proj[sel]
+                self._cent.append((ts, float((p * ws).sum() / max(1e-9, ws.sum())) if ws is not None else float(p.mean())))
         else:
             self._run = 0
             if self._active and ts - self._last_seen >= self.gap_s:
@@ -102,6 +138,18 @@ class Tripwire:
             else:
                 slope = 0.0
             val = slope
+        elif self.method in ("coherent", "fused"):
+            coh = abs(self._flow) / self._mag if self._mag > 0 else 0.0
+            val = self._wflow if coh >= self.min_coherence else 0.0
+            if self.method == "fused":  # R3: flow sign must agree with the centroid's path across the line
+                if len(self._cent) >= 3:
+                    t = np.array([c[0] for c in self._cent])
+                    p = np.array([c[1] for c in self._cent])
+                    slope = float(np.polyfit(t - t[0], p, 1)[0])
+                else:
+                    slope = 0.0
+                if np.sign(slope) != np.sign(val):
+                    val = 0.0
         else:
             val = self._flow
         sign = int(np.sign(val))

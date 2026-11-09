@@ -84,3 +84,61 @@ class NightMode:
         b = self.night.process(gray, ts)
         d = b if self.is_night else a
         return Detection(ts, d.motion, d.score, d.boxes, d.gated, tuple(self.night.last_direction) if b.boxes else None)
+
+
+class FlyCoherent:
+    """running_avg_local boxes kept only if their Reichardt motion is coherent (one
+    direction dominates over ~tau_s). Water, leaves and shimmer move every way and score
+    low. FINDINGS.md round R1 (Enzweiler & Wildes coherent motion energy; Tian &
+    Hampapur salient motion)."""
+
+    name = "fly_coherent"
+
+    def __init__(self, cfg: DetectConfig | None = None, mask_polygons=None, local_threshold: float = LOCAL_THRESHOLD,
+                 coherence: float = 0.3, tau_s: float = 0.5, energy_floor: float = 0.002, **_):
+        cfg = cfg or DetectConfig()
+        self.cfg = cfg
+        self.local = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
+        self.fly = ReichardtPlus(cfg, mask_polygons, threshold=energy_floor)
+        self.c, self.tau = coherence, tau_s
+        self.sh = self.sv = self.mag = None
+        self.prev_ts = None
+        self._consecutive = 0
+        self.last_coherence: list[float] = []
+
+    def _box_c(self, box) -> tuple[float, float, float]:
+        x, y, w, h = box
+        sx = float(self.sh[y:y + h, x:x + w].sum())
+        sy = float(self.sv[y:y + h, x:x + w].sum())
+        m = float(self.mag[y:y + h, x:x + w].sum())
+        return (math.hypot(sx, sy) / m if m > 1e-12 else 0.0), sx, sy
+
+    def process(self, gray, ts) -> Detection:
+        a = self.local.process(gray, ts)
+        self.fly.process(gray, ts)
+        rh, rv = self.fly.last_rh, self.fly.last_rv
+        if rh is None:
+            return Detection(ts, False, a.score, [], True)
+        if self.sh is None or self.sh.shape != rh.shape:
+            self.sh, self.sv, self.mag = np.zeros_like(rh), np.zeros_like(rh), np.zeros_like(rh)
+            al = 1.0
+        else:
+            al = 1 - math.exp(-max(1e-3, ts - self.prev_ts) / self.tau)
+        self.prev_ts = ts
+        self.sh += al * (rh - self.sh)
+        self.sv += al * (rv - self.sv)
+        self.mag += al * (np.hypot(rh, rv) - self.mag)
+        keep, best, self.last_coherence = [], None, []
+        for b in a.boxes:
+            c, sx, sy = self._box_c(b)
+            self.last_coherence.append(c)
+            if c >= self.c:
+                keep.append(b)
+                if best is None or b[2] * b[3] > best[0]:
+                    best = (b[2] * b[3], sx, sy)
+        if a.gated:
+            self._consecutive = 0
+            return Detection(ts, False, a.score, [], True)
+        self._consecutive = self._consecutive + 1 if keep else 0
+        motion = self._consecutive >= self.cfg.min_consecutive_frames
+        return Detection(ts, motion, a.score, keep, False, (best[1], best[2]) if best else None)

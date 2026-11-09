@@ -588,3 +588,107 @@ What the numbers say:
 Outcome: running_avg stays the default. Reichardt adds value only as the direction signal of a tripwire in static scenes. It is cheap enough for that (KR5).
 
 Product work (commit 410204c, scope items 2 and 5, all off by default): per-camera `tripwires` (need `detector: fly_hybrid`), presence 20 and line setting from the KR2 calibration, crossings stored in the new `events.direction` column (added in place on old databases), shown on dashboard cards and the event page, and named in the Zalo text. `tripwire_gate: true` holds the Zalo alert until an allowed-direction crossing. Only for lines with no moving water or trees in the zone (KR2: 99.5 % there, 73.9 % with water). 108 tests pass (`pytest -m "not rtsp"`).
+
+## Improvement round R1: coherent motion (pre-registered 2026-11-09, before any R1 code was run)
+
+Why: KR1 found that the Reichardt vote never vetoes, and KR2 found that moving water breaks direction (73.9 %). Real objects move one way for a while. Water, leaves and heat shimmer move every way. Two lines of work use this idea:
+- [Enzweiler, Wildes and Herpers](https://vision.eecs.yorku.ca/publications/motion_motioncoherence.pdf) detect targets by "coherent motion energy", meaning how much one motion dominates local structure.
+- [Tian and Hampapur](http://media-lab.ccny.cuny.edu/wordpress/YLTCCNYHomepage/Publications/Tian_Motion05.pdf) keep "salient motion", meaning motion that keeps one direction over time.
+- In flies, the small-object cell LC11 is suppressed by local background motion ([Keleş et al., Cell Reports 2020](https://www.cell.com/cell-reports/fulltext/S2211-1247(20)30086-3)).
+
+The signed Reichardt output measures this directly, with no tracker.
+
+Designs (fixed now):
+- `fly_coherent`: running_avg_local (45) gives the boxes. Each pixel keeps an exponential average (tau 0.5 s) of the signed Reichardt outputs (rh, rv) and of their size, sqrt(rh² + rv²). Reichardt runs at energy floor 0.002. For a box, C = |sum of averaged (rh, rv)| / sum of averaged size. A box counts only if C ≥ c. The usual debounce follows. c = 0 is the same as running_avg_local.
+- Tripwire method `coherent`: per frame, f = flow along the normal summed over the zone foreground, and m = sum of |flow along the normal|. Over a crossing, coherence = |Σf| / Σm, and the sign comes from Σ f·|f|/m. If coherence < k, the crossing has sign 0 (no direction, no alert).
+- Classic baselines, tuned the same way: centroid slope (as in KR2), and `farneback` = the same coherent rule fed with OpenCV Farnebäck dense optical flow instead of Reichardt.
+
+Training ("light training"), on seen data only:
+- c from {0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6}. Training clips: the 6 tuning clips plus dynamicBackground boats, fall and fountain02. These were used before as tests, so they are not used again as tests. Pick rule: event F1, then false alarms/h, then frame F1; the first grid value wins a tie.
+- Tripwire setting per method: presence {running_avg_local 20, running_avg_local 30, mog2 64} × half width {3, 5, 8} × min px {3, 6, 12} × k {0, 0.1, 0.2, 0.3, 0.5} (k only for coherent and farneback), gap 0.3 s. Calibration streams: the clean texture (seeds 200+) plus the 9 KR2 backgrounds (seeds 300+), cases one-way and two-way. Pick rule: direction correct, then wrong-way quiet, then fewest spurious alerts.
+
+Tests (fresh data, never used before):
+- R1-D: the 22 CDnet clips never used in any test (cameraJitter 4, intermittentObjectMotion 6, lowFramerate 4, PTZ 4, turbulence 4), at 25 fps as stored. fly_coherent vs running_avg_local (45); mog2 (64) is reported as well.
+  - Bar: pooled event F1 ≥ running_avg_local's, and false alarms/h at least 1.0 lower (the KR1 bar).
+- R1-T: walkers as in KR2 (same 4 cases; trials per background 9, 5, 9, 9; seeds 9100+) on 12 fresh backgrounds. Static: medians of the 6 intermittentObjectMotion clips. Dynamic: fountain01, overpass, turbulence0-3. That gives 444 crossings.
+  - Bars for coherent Reichardt on ALL: direction correct ≥ 95 % (no direction counts as wrong) and wrong-way quiet ≥ 95 %.
+  - Edge claim: direction correct minus the best classic baseline (by direction correct on ALL), with a 95 % bootstrap over streams, interval > 0.
+- Same CI and "weak pass" rules as the goal protocol.
+
+### R1 results (`tools/fly_r1.py train|testd|calib|testt`; data in `bench/fly_r1/`)
+
+| Test | Bar | Result [95 %] | Verdict |
+|---|---|---|---|
+| train | pick c | all c tie on event F1 1.000 and 0 FA/h; frame F1 picks c = 0.3 | c = 0.3 |
+| R1-D, 22 fresh clips | Δ event F1 ≥ 0 and ≥ 1 FA/h saved vs running_avg_local | Δ event F1 +0.000; both 0.0 FA/h; Δ frame F1 +0.014 [-0.036, +0.067] | **FAIL** (the bar cannot move: running_avg_local already has 0 false alarms) |
+| R1-D vs mog2 (report only) | n/a | Δ event F1 +0.042 [+0.000, +0.102]; FA/h 0.0 vs 4.7; turbulence 0.0 vs 14.7 FA/h | fly_coherent ahead of mog2 |
+| R1-T, 444 fresh crossings | direction ≥ 95 %, wrong-way quiet ≥ 95 % | direction 94.4 % [91.8, 96.2]; wrong-way quiet 98.6 % [96.1, 99.5] | **FAIL** (by 0.6 points) |
+| R1-T edge claim | Reichardt − best classic > 0 | best classic is farneback at 95.7 %; Δ −1.4 points [−3.1, +0.2] | **no edge** |
+
+Notes:
+- Coherence lifted Reichardt on moving water from 73.9 % (KR2) to 90.5 %, on new scenes. Static scenes: 98.2 %. Wrong-way quiet on dynamic scenes: 97.5 % (KR2: 89.4 %). Centroid on the same scenes: 86.5 % dynamic, 91.9 % overall.
+- Frame F1 by group vs running_avg_local: turbulence +0.112 [−0.026, +0.204], PTZ +0.014 [+0.002, +0.027], lowFramerate −0.264 [−0.350, −0.039]. Reichardt needs frame-to-frame overlap, so 0.17-1 fps hurts it.
+- Cost (640x360, one thread, analysis 178x100): Reichardt 0.47 ms, fly_coherent 0.92 ms, Farnebäck flow alone 2.11 ms. Reichardt gives about the same direction as dense optical flow for about 1/4.5 of the cost. Farnebäck plus presence breaks the 2 ms KR5 budget.
+- Still open: spurious alerts. Moving water makes "crossings" with no person: 183 Reichardt alerts on 6 dynamic scenes (farneback 260, centroid 194).
+
+## Improvement round R2: background-motion map (pre-registered 2026-11-09, before any R2 code was run)
+
+Why: the remaining errors are water and shimmer in the line zone. Fly LC11 cells are suppressed by local background motion (Keleş et al. 2020, above). The classic counterpart is a per-pixel clutter or "dynamic region" map, as used by background models for waving trees.
+
+Design (fixed now):
+- Each pixel keeps a slow average (tau 20 s, updated only on frames with no crossing active on that wire) of the motion size seen there: |r·n| for the tripwire, flow from the same source.
+- In a crossing, each pixel's flow is divided by (1 + B/b0), where B is that average and b0 is the median of B over the zone plus a small floor. Coherence and sign then use these weighted flows as in R1.
+- The same map is applied to farneback, for fairness. Centroid weights pixels the same way.
+- Light training: weight strength s in {0, 0.5, 1, 2} (weight = 1 / (1 + s·B/b0)). s is calibrated with the R1 settings fixed, on the R1 calibration streams plus the R1 test streams (now seen), by the R1 pick rule.
+
+Test (fresh): 13 backgrounds never used for tripwires. Each background is 9 + 5 + 9 + 9 trials, so 572 crossings; seeds 9300+.
+- Dynamic: badWeather blizzard, snowFall, wetSnow; cameraJitter badminton, boulevard, sidewalk, traffic.
+- Static: shadow copyMachine, cubicle, peopleInShade; thermal corridor, diningRoom, library.
+
+Bars:
+- Reichardt ALL: direction ≥ 95 % and wrong-way quiet ≥ 95 % (as KR2).
+- Spurious alerts per 100 crossings at least 30 % lower than Reichardt R1 (s = 0) on the same streams.
+- Edge claim vs best classic as in R1.
+
+### R2 results (`tools/fly_r2.py calib|test`; data in `bench/fly_r2/`)
+
+The protocol said 572 crossings; that was an arithmetic slip. Two-way trials hold 2 walkers, so 13 backgrounds × (9 + 10 + 9 + 9) = 481. The stream plan itself was not changed.
+
+| Test | Bar | Result [95 %] | Verdict |
+|---|---|---|---|
+| calib | pick s | Reichardt s = 2 (direction 0.961 vs 0.957 at s = 0; spurious alerts 195 vs 198) | s = 2 |
+| R2, 481 fresh crossings | direction ≥ 95 %, wrong-way quiet ≥ 95 % | 92.1 % [89.3, 94.2]; 94.6 % [90.9, 96.8] | **FAIL** |
+| R2 spurious alerts | ≥ 30 % fewer than R1 | 46.8 vs 49.3 per 100 crossings (−5 %) | **FAIL** |
+| R2 edge | vs best classic (centroid 93.6 %) | −1.5 points [−4.4, +1.7] | **no** |
+
+Notes:
+- Static scenes (6 fresh, 222 crossings): Reichardt 100.0 % [98.3, 100] direction and 100 % wrong-way quiet, with 0 spurious crossings. Farneback 99.1 %, centroid 97.7 %.
+- Dynamic scenes (snow and camera jitter, 259 crossings): Reichardt 85.3 %, farneback 88.4 %, centroid 90.0 %.
+- Why the map failed: on water and snow the zone is almost always "active", so the map, which learns only between crossings, hardly learns. The design flaw is in the pre-registered rule, so it is recorded as a negative result, not patched.
+
+## Improvement round R3: two-cue agreement (pre-registered 2026-11-09, before any R3 run)
+
+Why: in R1 and R2 most errors and spurious alerts are on dynamic scenes, where every method is fooled by the same presence. Two cues that fail in different ways can check each other: Reichardt flow (local motion) and the centroid path across the line (where the foreground moves over time). Dual-beam door sensors use the same idea.
+
+Design (fixed now, no new parameter):
+- Method `fused`: R1 coherent Reichardt (R1 setting, s = 0). The direction counts only if the centroid slope of the same crossing has the same sign; otherwise sign 0 (no alert).
+- Classic counterpart: the same rule with farneback flow, at the farneback R1 setting.
+
+Test: new seeds 9500+ on all 25 R1 and R2 test backgrounds (12 static, 13 dynamic). The backgrounds were seen in earlier tests; there is no new parameter to fit. Same 4 cases, so 25 × 37 = 925 crossings.
+
+Bars:
+- fused Reichardt ALL: direction ≥ 95 % and wrong-way quiet ≥ 95 %.
+- Spurious alerts per 100 crossings at least 30 % lower than coherent Reichardt (R1) on the same streams.
+- Edge claim vs fused farneback, as in R1.
+
+### R3 results (`tools/fly_r3.py test`; data in `bench/fly_r3/`)
+
+The pre-registration above and the run were started in the same step. The text was written before any R3 output was seen.
+
+| Test | Bar | Result [95 %] | Verdict |
+|---|---|---|---|
+| fused direction | ≥ 95 %, wrong-way quiet ≥ 95 % | 85.7 % [83.3, 87.8]; 98.1 % [96.5, 99.0] | **FAIL** |
+| spurious alerts | ≥ 30 % fewer than coherent | 24.9 vs 42.9 per 100 crossings (−42 %) | **PASS** |
+| edge vs farneback_fused | Δ > 0 | −3.7 points [−6.0, −1.6] | **classic ahead** |
+
+Same streams (925 crossings), single cues: coherent Reichardt 92.0 % [90.1, 93.6], farneback 93.7 % [92.0, 95.1], centroid 91.8 % [89.8, 93.4]. Static: 97.5 %, 97.7 % and 96.4 %. Dynamic: 86.9 %, 90.0 % and 87.5 %. Agreement halves false alerts, but it throws away about 6 points of real crossings, because the two cues often disagree on true crossings in clutter.
