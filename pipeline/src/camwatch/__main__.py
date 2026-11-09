@@ -55,8 +55,14 @@ def cmd_run(args) -> int:
     from .service import EventService
     from .supervisor import Supervisor
     from .web.app import create_app
+    from .config import load_dotenv
     from .web.live import Go2rtc
 
+    # go2rtc expands ${CAM_USER} etc. from ITS environment, so values that live only in
+    # the untracked .env must be exported to child processes (existing env wins).
+    env = dict(os.environ)
+    load_dotenv(Path(args.config).resolve().parent / ".env", env)
+    os.environ.update({k: v for k, v in env.items() if k not in os.environ})
     cfg = load_config(args.config)
     layout = Layout(Path(cfg.storage.root))
     layout.root.mkdir(parents=True, exist_ok=True)
