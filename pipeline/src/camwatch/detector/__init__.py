@@ -4,6 +4,7 @@ from ..config import DetectConfig
 from .base import Detection, Detector
 from .frame_diff import FrameDiffDetector
 from .mog2 import KnnDetector, Mog2Detector
+from .reichardt import ReichardtDetector
 from .running_avg import RunningAvgDetector
 
 DETECTORS: dict[str, type[Detector]] = {
@@ -11,6 +12,7 @@ DETECTORS: dict[str, type[Detector]] = {
     "frame_diff": FrameDiffDetector,
     "mog2": Mog2Detector,
     "knn": KnnDetector,
+    "reichardt": ReichardtDetector,  # experimental fly-motion model, not the default
 }
 
 

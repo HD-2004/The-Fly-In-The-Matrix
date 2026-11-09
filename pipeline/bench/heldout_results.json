@@ -1,0 +1,2589 @@
+{
+ "settings": {
+  "detect": {
+   "analysis_height": 100,
+   "blur_kernel": 5,
+   "threshold": 30,
+   "min_area_pct": 0.1,
+   "alpha": 0.01,
+   "global_change_gate": 0.8,
+   "min_consecutive_frames": 2
+  },
+  "merge_window_s": 30,
+  "match_tol_s": 1.0,
+  "gt_merge_gap_s": 1.0,
+  "gt_min_event_s": 0.3,
+  "bootstrap": 1000
+ },
+ "summary": {
+  "running_avg": {
+   "metrics": {
+    "event_precision": 0.9428571428571428,
+    "event_recall": 0.9693877551020408,
+    "event_f1": 0.9559384052447019,
+    "false_alarms_per_hour": 2.3236600227202313,
+    "latency_s": 0.3410526315789466,
+    "frame_precision": 0.6905036886888066,
+    "frame_recall": 0.7515841863567562,
+    "frame_f1": 0.7197503869493648,
+    "cpu_pct_one_core": 1.2443898101085555,
+    "ms_per_frame": 0.49775592404342217,
+    "pred_events": 35,
+    "gt_events": 98,
+    "hours": 0.8607111111111111
+   },
+   "ci95": {
+    "event_precision": [
+     0.8461538461538461,
+     1.0
+    ],
+    "event_recall": [
+     0.9186698516469701,
+     1.0
+    ],
+    "event_f1": [
+     0.8970230989294417,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     7.059944182937118
+    ],
+    "latency_s": [
+     -0.2949625974025989,
+     1.5081656891495592
+    ],
+    "frame_precision": [
+     0.5401373379628256,
+     0.8346884218423308
+    ],
+    "frame_recall": [
+     0.6189779805560578,
+     0.8618376200127241
+    ],
+    "frame_f1": [
+     0.6232177579852719,
+     0.8116081194991721
+    ],
+    "cpu_pct_one_core": [
+     1.1128291431864252,
+     1.3914690623727675
+    ],
+    "ms_per_frame": [
+     0.44513165727457005,
+     0.5565876249491069
+    ],
+    "pred_events": [
+     29.0,
+     43.0
+    ],
+    "gt_events": [
+     65.975,
+     136.0
+    ],
+    "hours": [
+     0.6466061111111111,
+     1.0982313888888888
+    ]
+   }
+  },
+  "frame_diff": {
+   "metrics": {
+    "event_precision": 0.9459459459459459,
+    "event_recall": 0.9183673469387755,
+    "event_f1": 0.9319526627218935,
+    "false_alarms_per_hour": 2.3236600227202313,
+    "latency_s": 2.545617977528089,
+    "frame_precision": 0.7448567229977957,
+    "frame_recall": 0.3120911259909182,
+    "frame_f1": 0.43987633562944084,
+    "cpu_pct_one_core": 1.0764115331247357,
+    "ms_per_frame": 0.4305646132498943,
+    "pred_events": 37,
+    "gt_events": 98,
+    "hours": 0.8607111111111111
+   },
+   "ci95": {
+    "event_precision": [
+     0.8717105263157895,
+     1.0
+    ],
+    "event_recall": [
+     0.8260869565217391,
+     0.9809740259740259
+    ],
+    "event_f1": [
+     0.8732616570363569,
+     0.9761842641793137
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     6.637567081229127
+    ],
+    "latency_s": [
+     0.5338366666666653,
+     6.730292063492062
+    ],
+    "frame_precision": [
+     0.6275800165908076,
+     0.8681440761438561
+    ],
+    "frame_recall": [
+     0.21612023731770477,
+     0.4279551144584439
+    ],
+    "frame_f1": [
+     0.32691073252528713,
+     0.5513825034414468
+    ],
+    "cpu_pct_one_core": [
+     0.9157318902426501,
+     1.2538245689255183
+    ],
+    "ms_per_frame": [
+     0.3662927560970601,
+     0.5015298275702071
+    ],
+    "pred_events": [
+     31.0,
+     44.0
+    ],
+    "gt_events": [
+     65.975,
+     136.0
+    ],
+    "hours": [
+     0.6466061111111111,
+     1.0982313888888888
+    ]
+   }
+  },
+  "mog2": {
+   "metrics": {
+    "event_precision": 0.9166666666666666,
+    "event_recall": 0.9897959183673469,
+    "event_f1": 0.951828724353256,
+    "false_alarms_per_hour": 3.485490034080347,
+    "latency_s": 0.3791666666666674,
+    "frame_precision": 0.7274261384287866,
+    "frame_recall": 0.71882295595064,
+    "frame_f1": 0.7230989586693679,
+    "cpu_pct_one_core": 2.1334370449538604,
+    "ms_per_frame": 0.8533748179815441,
+    "pred_events": 36,
+    "gt_events": 98,
+    "hours": 0.8607111111111111
+   },
+   "ci95": {
+    "event_precision": [
+     0.8138427464008859,
+     1.0
+    ],
+    "event_recall": [
+     0.9639612504070336,
+     1.0
+    ],
+    "event_f1": [
+     0.8910033480368236,
+     1.0
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     9.003852131830797
+    ],
+    "latency_s": [
+     -0.19621238601823673,
+     1.2498436363636363
+    ],
+    "frame_precision": [
+     0.5639206941251341,
+     0.878124957467847
+    ],
+    "frame_recall": [
+     0.623277763776643,
+     0.79662922372991
+    ],
+    "frame_f1": [
+     0.63122208409917,
+     0.8019307706659692
+    ],
+    "cpu_pct_one_core": [
+     1.9361130729517273,
+     2.3613273340727905
+    ],
+    "ms_per_frame": [
+     0.7744452291806909,
+     0.9445309336291162
+    ],
+    "pred_events": [
+     30.0,
+     44.0
+    ],
+    "gt_events": [
+     65.975,
+     136.0
+    ],
+    "hours": [
+     0.6466061111111111,
+     1.0982313888888888
+    ]
+   }
+  },
+  "knn": {
+   "metrics": {
+    "event_precision": 0.8857142857142857,
+    "event_recall": 0.9897959183673469,
+    "event_f1": 0.934867091559148,
+    "false_alarms_per_hour": 4.647320045440463,
+    "latency_s": 0.367916666666666,
+    "frame_precision": 0.713039073472865,
+    "frame_recall": 0.7944790784781549,
+    "frame_f1": 0.7515592767867977,
+    "cpu_pct_one_core": 1.9703030827300947,
+    "ms_per_frame": 0.7881212330920377,
+    "pred_events": 35,
+    "gt_events": 98,
+    "hours": 0.8607111111111111
+   },
+   "ci95": {
+    "event_precision": [
+     0.7799444444444444,
+     1.0
+    ],
+    "event_recall": [
+     0.9662825587334014,
+     1.0
+    ],
+    "event_f1": [
+     0.8722545943523083,
+     0.9918049446887911
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     10.250288615481368
+    ],
+    "latency_s": [
+     -0.22944811320754843,
+     1.272682758620688
+    ],
+    "frame_precision": [
+     0.5514892073046019,
+     0.8628450907462679
+    ],
+    "frame_recall": [
+     0.6923014201279976,
+     0.8615828924675566
+    ],
+    "frame_f1": [
+     0.6442616856078952,
+     0.8367472066689723
+    ],
+    "cpu_pct_one_core": [
+     1.796363492667998,
+     2.177538257699586
+    ],
+    "ms_per_frame": [
+     0.7185453970671993,
+     0.8710153030798343
+    ],
+    "pred_events": [
+     30.0,
+     42.0
+    ],
+    "gt_events": [
+     65.975,
+     136.0
+    ],
+    "hours": [
+     0.6466061111111111,
+     1.0982313888888888
+    ]
+   }
+  },
+  "reichardt": {
+   "metrics": {
+    "event_precision": 0.8918918918918919,
+    "event_recall": 0.9795918367346939,
+    "event_f1": 0.9336870026525199,
+    "false_alarms_per_hour": 4.647320045440463,
+    "latency_s": -0.04000000000000072,
+    "frame_precision": 0.6625863082921304,
+    "frame_recall": 0.7804202262756869,
+    "frame_f1": 0.7166921898928025,
+    "cpu_pct_one_core": 1.8902249464037428,
+    "ms_per_frame": 0.7560899785614972,
+    "pred_events": 37,
+    "gt_events": 98,
+    "hours": 0.8607111111111111
+   },
+   "ci95": {
+    "event_precision": [
+     0.7906976744186046,
+     1.0
+    ],
+    "event_recall": [
+     0.9325651174668028,
+     1.0
+    ],
+    "event_f1": [
+     0.873184820152333,
+     0.9850746268656716
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     10.411392495756884
+    ],
+    "latency_s": [
+     -0.4167860036003607,
+     0.6261606672519745
+    ],
+    "frame_precision": [
+     0.5134478745287842,
+     0.8127945492439964
+    ],
+    "frame_recall": [
+     0.6795273930074462,
+     0.8827367418844873
+    ],
+    "frame_f1": [
+     0.6220903448338522,
+     0.805270500277586
+    ],
+    "cpu_pct_one_core": [
+     1.7186717439048937,
+     2.088675076632483
+    ],
+    "ms_per_frame": [
+     0.6874686975619574,
+     0.8354700306529931
+    ],
+    "pred_events": [
+     31.975,
+     45.0
+    ],
+    "gt_events": [
+     65.975,
+     136.0
+    ],
+    "hours": [
+     0.6466061111111111,
+     1.0982313888888888
+    ]
+   }
+  },
+  "scenes": {
+   "day": {
+    "running_avg": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.0266666666666661,
+     "frame_precision": 0.9929396662387676,
+     "frame_recall": 0.8652125279642058,
+     "frame_f1": 0.9246861924686192,
+     "cpu_pct_one_core": 1.429898007126666,
+     "ms_per_frame": 0.5719592028506664,
+     "pred_events": 3,
+     "gt_events": 3,
+     "hours": 0.04014444444444444
+    },
+    "frame_diff": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 4.213333333333334,
+     "frame_precision": 0.9957907396271798,
+     "frame_recall": 0.46308724832214765,
+     "frame_f1": 0.6321817140675702,
+     "cpu_pct_one_core": 1.1816125103953083,
+     "ms_per_frame": 0.4726450041581233,
+     "pred_events": 3,
+     "gt_events": 3,
+     "hours": 0.04014444444444444
+    },
+    "mog2": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.5733333333333336,
+     "frame_precision": 0.9988198269079465,
+     "frame_recall": 0.7100111856823266,
+     "frame_f1": 0.830009807126512,
+     "cpu_pct_one_core": 2.3286820510161026,
+     "ms_per_frame": 0.931472820406441,
+     "pred_events": 3,
+     "gt_events": 3,
+     "hours": 0.04014444444444444
+    },
+    "knn": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.2666666666666669,
+     "frame_precision": 0.9956982131039047,
+     "frame_recall": 0.8414429530201343,
+     "frame_f1": 0.9120945741133678,
+     "cpu_pct_one_core": 2.1689565458624513,
+     "ms_per_frame": 0.8675826183449806,
+     "pred_events": 3,
+     "gt_events": 3,
+     "hours": 0.04014444444444444
+    },
+    "reichardt": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.01333333333333305,
+     "frame_precision": 0.9954382535027696,
+     "frame_recall": 0.8543064876957495,
+     "frame_f1": 0.9194883370955605,
+     "cpu_pct_one_core": 2.0518335178735185,
+     "ms_per_frame": 0.8207334071494075,
+     "pred_events": 3,
+     "gt_events": 3,
+     "hours": 0.04014444444444444
+    }
+   },
+   "light_switch_aug": {
+    "running_avg": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.33000000000000096,
+     "frame_precision": 0.981850376272687,
+     "frame_recall": 0.7643004824259132,
+     "frame_f1": 0.8595233481883355,
+     "cpu_pct_one_core": 1.4123717674894243,
+     "ms_per_frame": 0.5649487069957697,
+     "pred_events": 3,
+     "gt_events": 4,
+     "hours": 0.04425555555555555
+    },
+    "frame_diff": {
+     "event_precision": 0.75,
+     "event_recall": 1.0,
+     "event_f1": 0.8571428571428571,
+     "false_alarms_per_hour": 22.59603314084861,
+     "latency_s": 5.930000000000001,
+     "frame_precision": 0.9853300733496333,
+     "frame_recall": 0.1388697450034459,
+     "frame_f1": 0.2434309876170341,
+     "cpu_pct_one_core": 1.1961729851902463,
+     "ms_per_frame": 0.4784691940760985,
+     "pred_events": 4,
+     "gt_events": 4,
+     "hours": 0.04425555555555555
+    },
+    "mog2": {
+     "event_precision": 0.75,
+     "event_recall": 1.0,
+     "event_f1": 0.8571428571428571,
+     "false_alarms_per_hour": 22.59603314084861,
+     "latency_s": 0.43000000000000016,
+     "frame_precision": 0.9811320754716981,
+     "frame_recall": 0.6629910406616126,
+     "frame_f1": 0.7912811022002878,
+     "cpu_pct_one_core": 2.272217737870886,
+     "ms_per_frame": 0.9088870951483545,
+     "pred_events": 4,
+     "gt_events": 4,
+     "hours": 0.04425555555555555
+    },
+    "knn": {
+     "event_precision": 0.75,
+     "event_recall": 1.0,
+     "event_f1": 0.8571428571428571,
+     "false_alarms_per_hour": 22.59603314084861,
+     "latency_s": 0.21999999999999975,
+     "frame_precision": 0.9814569536423841,
+     "frame_recall": 0.7660234321157822,
+     "frame_f1": 0.8604606154441649,
+     "cpu_pct_one_core": 2.295010607583989,
+     "ms_per_frame": 0.9180042430335955,
+     "pred_events": 4,
+     "gt_events": 4,
+     "hours": 0.04425555555555555
+    },
+    "reichardt": {
+     "event_precision": 0.75,
+     "event_recall": 1.0,
+     "event_f1": 0.8571428571428571,
+     "false_alarms_per_hour": 22.59603314084861,
+     "latency_s": -0.25,
+     "frame_precision": 0.9785458879618594,
+     "frame_recall": 0.8487250172294969,
+     "frame_f1": 0.9090238051300978,
+     "cpu_pct_one_core": 2.1933607832800393,
+     "ms_per_frame": 0.8773443133120157,
+     "pred_events": 4,
+     "gt_events": 4,
+     "hours": 0.04425555555555555
+    }
+   },
+   "night": {
+    "running_avg": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.480000000000001,
+     "frame_precision": 0.4090152388269945,
+     "frame_recall": 0.9009873060648801,
+     "frame_f1": 0.5626211026950855,
+     "cpu_pct_one_core": 1.467263184673845,
+     "ms_per_frame": 0.5869052738695381,
+     "pred_events": 5,
+     "gt_events": 20,
+     "hours": 0.12577777777777777
+    },
+    "frame_diff": {
+     "event_precision": 1.0,
+     "event_recall": 0.9,
+     "event_f1": 0.9473684210526316,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.14888888888888888,
+     "frame_precision": 0.4992974238875878,
+     "frame_recall": 0.601410437235543,
+     "frame_f1": 0.5456174024312219,
+     "cpu_pct_one_core": 1.3188539310827803,
+     "ms_per_frame": 0.5275415724331121,
+     "pred_events": 4,
+     "gt_events": 20,
+     "hours": 0.12577777777777777
+    },
+    "mog2": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.3780000000000003,
+     "frame_precision": 0.40981100611450805,
+     "frame_recall": 0.8318758815232722,
+     "frame_f1": 0.5491108835303976,
+     "cpu_pct_one_core": 2.719771841836033,
+     "ms_per_frame": 1.0879087367344134,
+     "pred_events": 5,
+     "gt_events": 20,
+     "hours": 0.12577777777777777
+    },
+    "knn": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.48000000000000026,
+     "frame_precision": 0.41189646590343454,
+     "frame_recall": 0.9337094499294781,
+     "frame_f1": 0.5716259390380797,
+     "cpu_pct_one_core": 2.478606647545358,
+     "ms_per_frame": 0.9914426590181431,
+     "pred_events": 5,
+     "gt_events": 20,
+     "hours": 0.12577777777777777
+    },
+    "reichardt": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.25000000000000056,
+     "frame_precision": 0.4121891508826182,
+     "frame_recall": 0.9023977433004231,
+     "frame_f1": 0.5658942154608173,
+     "cpu_pct_one_core": 2.3126947879661426,
+     "ms_per_frame": 0.925077915186457,
+     "pred_events": 5,
+     "gt_events": 20,
+     "hours": 0.12577777777777777
+    }
+   },
+   "shadow": {
+    "running_avg": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.1847058823529411,
+     "frame_precision": 0.8608824720010795,
+     "frame_recall": 0.8457051961823966,
+     "frame_f1": 0.8532263457037781,
+     "cpu_pct_one_core": 1.108766686966832,
+     "ms_per_frame": 0.4435066747867328,
+     "pred_events": 6,
+     "gt_events": 34,
+     "hours": 0.14615555555555554
+    },
+    "frame_diff": {
+     "event_precision": 0.8571428571428571,
+     "event_recall": 1.0,
+     "event_f1": 0.923076923076923,
+     "false_alarms_per_hour": 6.8420252394708845,
+     "latency_s": 1.0957575757575742,
+     "frame_precision": 0.93681652490887,
+     "frame_recall": 0.5110021208907741,
+     "frame_f1": 0.6612917059782142,
+     "cpu_pct_one_core": 0.9153485251770711,
+     "ms_per_frame": 0.36613941007082845,
+     "pred_events": 7,
+     "gt_events": 34,
+     "hours": 0.14615555555555554
+    },
+    "mog2": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.43058823529411855,
+     "frame_precision": 0.9251451267949893,
+     "frame_recall": 0.8027571580063627,
+     "frame_f1": 0.8596167494677076,
+     "cpu_pct_one_core": 1.9508399346287915,
+     "ms_per_frame": 0.7803359738515167,
+     "pred_events": 6,
+     "gt_events": 34,
+     "hours": 0.14615555555555554
+    },
+    "knn": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.39058823529411824,
+     "frame_precision": 0.8629434954007884,
+     "frame_recall": 0.8704931071049841,
+     "frame_f1": 0.8667018608948132,
+     "cpu_pct_one_core": 1.8238176980021903,
+     "ms_per_frame": 0.7295270792008761,
+     "pred_events": 5,
+     "gt_events": 34,
+     "hours": 0.14615555555555554
+    },
+    "reichardt": {
+     "event_precision": 0.8571428571428571,
+     "event_recall": 1.0,
+     "event_f1": 0.923076923076923,
+     "false_alarms_per_hour": 6.8420252394708845,
+     "latency_s": -0.4364705882352951,
+     "frame_precision": 0.8631402183039463,
+     "frame_recall": 0.9538706256627784,
+     "frame_f1": 0.9062401611989169,
+     "cpu_pct_one_core": 1.6788858331577272,
+     "ms_per_frame": 0.6715543332630909,
+     "pred_events": 7,
+     "gt_events": 34,
+     "hours": 0.14615555555555554
+    }
+   },
+   "snow": {
+    "running_avg": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 1.4699999999999989,
+     "frame_precision": 0.533700583279326,
+     "frame_recall": 0.48045507584597436,
+     "frame_f1": 0.5056800736874426,
+     "cpu_pct_one_core": 1.4612581571220182,
+     "ms_per_frame": 0.5845032628488073,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "frame_diff": {
+     "event_precision": 1.0,
+     "event_recall": 0.875,
+     "event_f1": 0.9333333333333333,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 2.6514285714285726,
+     "frame_precision": 0.4275265957446808,
+     "frame_recall": 0.18757292882147025,
+     "frame_f1": 0.2607461476074615,
+     "cpu_pct_one_core": 1.4373886881649252,
+     "ms_per_frame": 0.57495547526597,
+     "pred_events": 5,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "mog2": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 0.875,
+     "event_f1": 0.7865168539325842,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 4.085714285714287,
+     "frame_precision": 0.40297812936249416,
+     "frame_recall": 0.2526254375729288,
+     "frame_f1": 0.3105612336381567,
+     "cpu_pct_one_core": 2.3215793082835936,
+     "ms_per_frame": 0.9286317233134374,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "knn": {
+     "event_precision": 0.5714285714285714,
+     "event_recall": 1.0,
+     "event_f1": 0.7272727272727273,
+     "false_alarms_per_hour": 18.239546037965276,
+     "latency_s": 4.485714285714286,
+     "frame_precision": 0.3599585062240664,
+     "frame_recall": 0.20245040840140024,
+     "frame_f1": 0.2591486183719193,
+     "cpu_pct_one_core": 2.0508510943706053,
+     "ms_per_frame": 0.8203404377482422,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    },
+    "reichardt": {
+     "event_precision": 0.7142857142857143,
+     "event_recall": 1.0,
+     "event_f1": 0.8333333333333333,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 1.9599999999999973,
+     "frame_precision": 0.467985710359989,
+     "frame_recall": 0.4967911318553092,
+     "frame_f1": 0.4819583981887646,
+     "cpu_pct_one_core": 2.034653516161564,
+     "ms_per_frame": 0.8138614064646256,
+     "pred_events": 7,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    }
+   },
+   "thermal_ir": {
+    "running_avg": {
+     "event_precision": 1.0,
+     "event_recall": 0.7272727272727273,
+     "event_f1": 0.8421052631578948,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 4.165000000000001,
+     "frame_precision": 0.9903010709234189,
+     "frame_recall": 0.660111792039868,
+     "frame_f1": 0.7921768295146888,
+     "cpu_pct_one_core": 0.902099186659099,
+     "ms_per_frame": 0.36083967466363964,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.19671111111111111
+    },
+    "frame_diff": {
+     "event_precision": 1.0,
+     "event_recall": 0.6363636363636364,
+     "event_f1": 0.7777777777777778,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 19.645714285714288,
+     "frame_precision": 0.9991039426523297,
+     "frame_recall": 0.15017846319617484,
+     "frame_f1": 0.26110883437737836,
+     "cpu_pct_one_core": 0.6663439053788179,
+     "ms_per_frame": 0.26653756215152713,
+     "pred_events": 8,
+     "gt_events": 11,
+     "hours": 0.19671111111111111
+    },
+    "mog2": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.0399999999999963,
+     "frame_precision": 0.9903020227209753,
+     "frame_recall": 0.7220688261835814,
+     "frame_f1": 0.8351768188191306,
+     "cpu_pct_one_core": 1.5588257032101192,
+     "ms_per_frame": 0.6235302812840476,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.19671111111111111
+    },
+    "knn": {
+     "event_precision": 1.0,
+     "event_recall": 0.9090909090909091,
+     "event_f1": 0.9523809523809523,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.20799999999999805,
+     "frame_precision": 0.994217299234403,
+     "frame_recall": 0.8220755606438144,
+     "frame_f1": 0.8999889409075829,
+     "cpu_pct_one_core": 1.4824337438240873,
+     "ms_per_frame": 0.592973497529635,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.19671111111111111
+    },
+    "reichardt": {
+     "event_precision": 1.0,
+     "event_recall": 0.8181818181818182,
+     "event_f1": 0.9,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 1.7466666666666653,
+     "frame_precision": 0.9944541439868543,
+     "frame_recall": 0.6520977843625834,
+     "frame_f1": 0.7876840478320996,
+     "cpu_pct_one_core": 1.3964700773524847,
+     "ms_per_frame": 0.558588030940994,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.19671111111111111
+    }
+   },
+   "wind_water": {
+    "running_avg": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.5888888888888921,
+     "frame_precision": 0.3346518987341772,
+     "frame_recall": 0.9444976076555024,
+     "frame_f1": 0.4942001168321789,
+     "cpu_pct_one_core": 1.3042453052867664,
+     "ms_per_frame": 0.5216981221147066,
+     "pred_events": 6,
+     "gt_events": 18,
+     "hours": 0.1431888888888889
+    },
+    "frame_diff": {
+     "event_precision": 1.0,
+     "event_recall": 0.9444444444444444,
+     "event_f1": 0.9714285714285714,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.037647058823525266,
+     "frame_precision": 0.5825151940158952,
+     "frame_recall": 0.3974481658692185,
+     "frame_f1": 0.4725066363291619,
+     "cpu_pct_one_core": 1.1100397105715283,
+     "ms_per_frame": 0.4440158842286114,
+     "pred_events": 6,
+     "gt_events": 18,
+     "hours": 0.1431888888888889
+    },
+    "mog2": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.1288888888888891,
+     "frame_precision": 0.40605728381526657,
+     "frame_recall": 0.9451355661881977,
+     "frame_f1": 0.5680598159509203,
+     "cpu_pct_one_core": 2.280425331745164,
+     "ms_per_frame": 0.9121701326980656,
+     "pred_events": 6,
+     "gt_events": 18,
+     "hours": 0.1431888888888889
+    },
+    "knn": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.1955555555555589,
+     "frame_precision": 0.35672937771345875,
+     "frame_recall": 0.9435406698564593,
+     "frame_f1": 0.5177211866631662,
+     "cpu_pct_one_core": 2.0949801932204544,
+     "ms_per_frame": 0.8379920772881818,
+     "pred_events": 6,
+     "gt_events": 18,
+     "hours": 0.1431888888888889
+    },
+    "reichardt": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.7977777777777774,
+     "frame_precision": 0.2876232605289835,
+     "frame_recall": 0.9955342902711324,
+     "frame_f1": 0.4463034463034463,
+     "cpu_pct_one_core": 2.1082566345942912,
+     "ms_per_frame": 0.8433026538377165,
+     "pred_events": 6,
+     "gt_events": 18,
+     "hours": 0.1431888888888889
+    }
+   }
+  }
+ },
+ "clips": [
+  {
+   "name": "baseline/highway",
+   "scene": "day",
+   "seconds": 49.23999999999999,
+   "frames": 1231,
+   "gt_events": [
+    [
+     18.76,
+     67.96
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.32,
+      67.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      2.52,
+      67.96
+     ]
+    ],
+    "mog2": [
+     [
+      0.8,
+      67.96
+     ]
+    ],
+    "knn": [
+     [
+      0.2,
+      67.96
+     ]
+    ],
+    "reichardt": [
+     [
+      0.28,
+      67.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baseline/office",
+   "scene": "day",
+   "seconds": 59.23999999999999,
+   "frames": 1481,
+   "gt_events": [
+    [
+     23.36,
+     81.48
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      23.28,
+      81.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      23.28,
+      81.64
+     ]
+    ],
+    "mog2": [
+     [
+      23.32,
+      81.56
+     ]
+    ],
+    "knn": [
+     [
+      23.32,
+      81.96
+     ]
+    ],
+    "reichardt": [
+     [
+      23.32,
+      81.88
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baseline/PETS2006",
+   "scene": "day",
+   "seconds": 36.04,
+   "frames": 901,
+   "gt_events": [
+    [
+     11.96,
+     47.96
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.28,
+      47.68
+     ]
+    ],
+    "frame_diff": [
+     [
+      0.28,
+      47.64
+     ]
+    ],
+    "mog2": [
+     [
+      0.32,
+      47.6
+     ]
+    ],
+    "knn": [
+     [
+      0.32,
+      47.6
+     ]
+    ],
+    "reichardt": [
+     [
+      0.32,
+      47.84
+     ]
+    ]
+   }
+  },
+  {
+   "name": "badWeather/blizzard",
+   "scene": "snow",
+   "seconds": 244.03999999999996,
+   "frames": 6101,
+   "gt_events": [
+    [
+     35.96,
+     87.0
+    ],
+    [
+     121.8,
+     143.36
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      47.44,
+      82.04
+     ],
+     [
+      121.84,
+      255.24
+     ]
+    ],
+    "frame_diff": [
+     [
+      47.4,
+      81.12
+     ],
+     [
+      121.84,
+      255.76
+     ]
+    ],
+    "mog2": [
+     [
+      59.72,
+      69.8
+     ],
+     [
+      125.2,
+      131.4
+     ],
+     [
+      183.08,
+      183.36
+     ],
+     [
+      218.04,
+      251.88
+     ]
+    ],
+    "knn": [
+     [
+      61.8,
+      69.72
+     ],
+     [
+      125.2,
+      125.6
+     ],
+     [
+      183.08,
+      183.32
+     ],
+     [
+      218.04,
+      251.16
+     ]
+    ],
+    "reichardt": [
+     [
+      5.92,
+      83.84
+     ],
+     [
+      121.88,
+      256.84
+     ]
+    ]
+   }
+  },
+  {
+   "name": "badWeather/snowFall",
+   "scene": "snow",
+   "seconds": 228.03999999999996,
+   "frames": 5701,
+   "gt_events": [
+    [
+     31.96,
+     44.6
+    ],
+    [
+     48.16,
+     58.32
+    ],
+    [
+     109.36,
+     118.48
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      31.0,
+      58.32
+     ],
+     [
+      109.4,
+      113.16
+     ],
+     [
+      152.12,
+      172.28
+     ],
+     [
+      211.84,
+      259.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      4.4,
+      259.36
+     ]
+    ],
+    "mog2": [
+     [
+      4.36,
+      259.96
+     ]
+    ],
+    "knn": [
+     [
+      4.4,
+      178.12
+     ],
+     [
+      211.88,
+      259.48
+     ]
+    ],
+    "reichardt": [
+     [
+      31.0,
+      58.44
+     ],
+     [
+      109.44,
+      113.64
+     ],
+     [
+      152.12,
+      172.8
+     ],
+     [
+      211.88,
+      259.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "badWeather/wetSnow",
+   "scene": "snow",
+   "seconds": 120.04,
+   "frames": 3001,
+   "gt_events": [
+    [
+     19.96,
+     40.52
+    ],
+    [
+     66.4,
+     71.08
+    ],
+    [
+     72.12,
+     79.92
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.64,
+      133.36
+     ]
+    ],
+    "frame_diff": [
+     [
+      7.96,
+      31.64
+     ],
+     [
+      74.28,
+      130.84
+     ]
+    ],
+    "mog2": [
+     [
+      4.44,
+      41.56
+     ],
+     [
+      74.04,
+      130.6
+     ]
+    ],
+    "knn": [
+     [
+      0.72,
+      135.32
+     ]
+    ],
+    "reichardt": [
+     [
+      0.48,
+      136.4
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/bridgeEntry",
+   "scene": "night",
+   "seconds": 60.03999999999999,
+   "frames": 1501,
+   "gt_events": [
+    [
+     39.96,
+     48.64
+    ],
+    [
+     50.72,
+     69.92
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.4,
+      99.96
+     ]
+    ],
+    "frame_diff": [],
+    "mog2": [
+     [
+      0.4,
+      98.64
+     ]
+    ],
+    "knn": [
+     [
+      0.4,
+      99.96
+     ]
+    ],
+    "reichardt": [
+     [
+      0.64,
+      99.8
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/busyBoulvard",
+   "scene": "night",
+   "seconds": 81.24000000000001,
+   "frames": 2031,
+   "gt_events": [
+    [
+     29.64,
+     39.68
+    ],
+    [
+     45.6,
+     51.04
+    ],
+    [
+     53.8,
+     55.16
+    ],
+    [
+     61.68,
+     69.72
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.28,
+      110.36
+     ]
+    ],
+    "frame_diff": [
+     [
+      1.08,
+      110.36
+     ]
+    ],
+    "mog2": [
+     [
+      0.2,
+      110.36
+     ]
+    ],
+    "knn": [
+     [
+      0.2,
+      110.36
+     ]
+    ],
+    "reichardt": [
+     [
+      0.44,
+      110.36
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/streetCornerAtNight",
+   "scene": "night",
+   "seconds": 176.04,
+   "frames": 4401,
+   "gt_events": [
+    [
+     34.32,
+     40.44
+    ],
+    [
+     44.96,
+     46.68
+    ],
+    [
+     48.72,
+     54.6
+    ],
+    [
+     59.8,
+     61.84
+    ],
+    [
+     66.0,
+     67.52
+    ],
+    [
+     70.48,
+     71.88
+    ],
+    [
+     97.4,
+     104.92
+    ],
+    [
+     106.36,
+     107.6
+    ],
+    [
+     109.68,
+     119.92
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      2.16,
+      200.92
+     ]
+    ],
+    "frame_diff": [
+     [
+      2.2,
+      200.96
+     ]
+    ],
+    "mog2": [
+     [
+      2.04,
+      200.92
+     ]
+    ],
+    "knn": [
+     [
+      2.08,
+      200.84
+     ]
+    ],
+    "reichardt": [
+     [
+      2.2,
+      200.92
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/tramStation",
+   "scene": "night",
+   "seconds": 100.04,
+   "frames": 2501,
+   "gt_events": [
+    [
+     19.96,
+     20.88
+    ],
+    [
+     23.16,
+     31.32
+    ],
+    [
+     34.36,
+     69.92
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.2,
+      119.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      0.44,
+      119.96
+     ]
+    ],
+    "mog2": [
+     [
+      0.2,
+      119.96
+     ]
+    ],
+    "knn": [
+     [
+      0.2,
+      119.96
+     ]
+    ],
+    "reichardt": [
+     [
+      0.24,
+      119.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/winterStreet",
+   "scene": "night",
+   "seconds": 35.44,
+   "frames": 886,
+   "gt_events": [
+    [
+     35.96,
+     43.24
+    ],
+    [
+     45.24,
+     53.52
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.12,
+      71.36
+     ]
+    ],
+    "frame_diff": [
+     [
+      0.12,
+      71.04
+     ]
+    ],
+    "mog2": [
+     [
+      0.12,
+      71.36
+     ]
+    ],
+    "knn": [
+     [
+      0.12,
+      71.36
+     ]
+    ],
+    "reichardt": [
+     [
+      0.16,
+      71.36
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/backdoor",
+   "scene": "shadow",
+   "seconds": 64.03999999999999,
+   "frames": 1601,
+   "gt_events": [
+    [
+     54.64,
+     62.16
+    ],
+    [
+     65.24,
+     79.52
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      1.24,
+      79.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      1.2,
+      19.76
+     ],
+     [
+      54.64,
+      79.24
+     ]
+    ],
+    "mog2": [
+     [
+      1.24,
+      79.64
+     ]
+    ],
+    "knn": [
+     [
+      1.24,
+      79.96
+     ]
+    ],
+    "reichardt": [
+     [
+      1.24,
+      19.48
+     ],
+     [
+      52.72,
+      79.72
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/bungalows",
+   "scene": "shadow",
+   "seconds": 56.03999999999999,
+   "frames": 1401,
+   "gt_events": [
+    [
+     13.92,
+     16.24
+    ],
+    [
+     18.2,
+     19.64
+    ],
+    [
+     25.48,
+     26.68
+    ],
+    [
+     28.16,
+     29.28
+    ],
+    [
+     33.16,
+     34.52
+    ],
+    [
+     36.08,
+     38.12
+    ],
+    [
+     41.2,
+     44.6
+    ],
+    [
+     46.04,
+     48.72
+    ],
+    [
+     53.0,
+     54.48
+    ],
+    [
+     56.56,
+     57.92
+    ],
+    [
+     60.4,
+     61.92
+    ],
+    [
+     66.0,
+     67.28
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.84,
+      67.76
+     ]
+    ],
+    "frame_diff": [
+     [
+      0.8,
+      67.8
+     ]
+    ],
+    "mog2": [
+     [
+      0.84,
+      67.76
+     ]
+    ],
+    "knn": [
+     [
+      0.84,
+      67.76
+     ]
+    ],
+    "reichardt": [
+     [
+      0.84,
+      67.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/copyMachine",
+   "scene": "shadow",
+   "seconds": 116.04,
+   "frames": 2901,
+   "gt_events": [
+    [
+     19.96,
+     55.56
+    ],
+    [
+     57.36,
+     114.4
+    ],
+    [
+     116.16,
+     135.96
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      2.76,
+      135.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      41.08,
+      135.96
+     ]
+    ],
+    "mog2": [
+     [
+      0.56,
+      135.96
+     ]
+    ],
+    "knn": [
+     [
+      2.72,
+      135.96
+     ]
+    ],
+    "reichardt": [
+     [
+      2.76,
+      135.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/cubicle",
+   "scene": "shadow",
+   "seconds": 252.03999999999996,
+   "frames": 6301,
+   "gt_events": [
+    [
+     45.24,
+     55.84
+    ],
+    [
+     62.36,
+     72.08
+    ],
+    [
+     78.24,
+     87.04
+    ],
+    [
+     92.08,
+     102.12
+    ],
+    [
+     109.72,
+     119.48
+    ],
+    [
+     130.72,
+     132.0
+    ],
+    [
+     134.32,
+     146.36
+    ],
+    [
+     198.28,
+     207.4
+    ],
+    [
+     215.12,
+     231.16
+    ],
+    [
+     236.08,
+     248.72
+    ],
+    [
+     252.8,
+     265.36
+    ],
+    [
+     277.16,
+     287.0
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      45.28,
+      146.44
+     ],
+     [
+      177.72,
+      288.56
+     ]
+    ],
+    "frame_diff": [
+     [
+      45.28,
+      144.88
+     ],
+     [
+      198.32,
+      287.08
+     ]
+    ],
+    "mog2": [
+     [
+      45.32,
+      146.48
+     ],
+     [
+      178.68,
+      287.0
+     ]
+    ],
+    "knn": [
+     [
+      45.32,
+      287.0
+     ]
+    ],
+    "reichardt": [
+     [
+      45.32,
+      149.12
+     ],
+     [
+      188.4,
+      291.08
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/peopleInShade",
+   "scene": "shadow",
+   "seconds": 38.0,
+   "frames": 950,
+   "gt_events": [
+    [
+     11.4,
+     14.68
+    ],
+    [
+     17.48,
+     20.28
+    ],
+    [
+     22.96,
+     32.24
+    ],
+    [
+     33.28,
+     39.08
+    ],
+    [
+     42.24,
+     44.72
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      10.72,
+      45.36
+     ]
+    ],
+    "frame_diff": [
+     [
+      10.88,
+      45.4
+     ]
+    ],
+    "mog2": [
+     [
+      10.72,
+      45.36
+     ]
+    ],
+    "knn": [
+     [
+      10.8,
+      45.36
+     ]
+    ],
+    "reichardt": [
+     [
+      0.6,
+      45.6
+     ]
+    ]
+   }
+  },
+  {
+   "name": "thermal/corridor",
+   "scene": "thermal_ir",
+   "seconds": 196.04,
+   "frames": 4901,
+   "gt_events": [
+    [
+     22.76,
+     82.76
+    ],
+    [
+     93.24,
+     104.6
+    ],
+    [
+     119.12,
+     142.24
+    ],
+    [
+     170.04,
+     171.24
+    ],
+    [
+     182.2,
+     192.56
+    ],
+    [
+     196.12,
+     202.88
+    ],
+    [
+     208.56,
+     215.96
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      22.8,
+      142.48
+     ],
+     [
+      182.24,
+      202.52
+     ]
+    ],
+    "frame_diff": [
+     [
+      22.8,
+      32.32
+     ],
+     [
+      64.8,
+      103.96
+     ],
+     [
+      182.24,
+      202.32
+     ]
+    ],
+    "mog2": [
+     [
+      22.76,
+      141.44
+     ],
+     [
+      172.0,
+      212.96
+     ]
+    ],
+    "knn": [
+     [
+      22.8,
+      141.44
+     ],
+     [
+      172.48,
+      211.16
+     ]
+    ],
+    "reichardt": [
+     [
+      22.8,
+      141.88
+     ],
+     [
+      182.28,
+      202.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "thermal/diningRoom",
+   "scene": "thermal_ir",
+   "seconds": 120.04,
+   "frames": 3001,
+   "gt_events": [
+    [
+     28.84,
+     147.96
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      29.08,
+      136.36
+     ]
+    ],
+    "frame_diff": [
+     [
+      29.12,
+      136.4
+     ]
+    ],
+    "mog2": [
+     [
+      28.44,
+      136.4
+     ]
+    ],
+    "knn": [
+     [
+      28.96,
+      136.4
+     ]
+    ],
+    "reichardt": [
+     [
+      28.36,
+      137.36
+     ]
+    ]
+   }
+  },
+  {
+   "name": "thermal/lakeSide",
+   "scene": "thermal_ir",
+   "seconds": 220.03999999999996,
+   "frames": 5501,
+   "gt_events": [
+    [
+     43.24,
+     221.4
+    ],
+    [
+     228.4,
+     259.96
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      76.32,
+      216.2
+     ]
+    ],
+    "frame_diff": [
+     [
+      169.36,
+      192.48
+     ]
+    ],
+    "mog2": [
+     [
+      13.68,
+      259.44
+     ]
+    ],
+    "knn": [
+     [
+      14.48,
+      259.0
+     ]
+    ],
+    "reichardt": [
+     [
+      28.56,
+      256.68
+     ]
+    ]
+   }
+  },
+  {
+   "name": "thermal/library",
+   "scene": "thermal_ir",
+   "seconds": 172.04,
+   "frames": 4301,
+   "gt_events": [
+    [
+     34.28,
+     179.32
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      34.36,
+      181.52
+     ]
+    ],
+    "frame_diff": [
+     [
+      34.36,
+      86.76
+     ],
+     [
+      124.84,
+      124.84
+     ],
+     [
+      163.0,
+      179.36
+     ]
+    ],
+    "mog2": [
+     [
+      34.32,
+      179.36
+     ]
+    ],
+    "knn": [
+     [
+      34.36,
+      179.96
+     ]
+    ],
+    "reichardt": [
+     [
+      34.36,
+      179.52
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/boats",
+   "scene": "wind_water",
+   "seconds": 244.00000000000003,
+   "frames": 6100,
+   "gt_events": [
+    [
+     77.28,
+     81.36
+    ],
+    [
+     278.04,
+     319.52
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.2,
+      300.2
+     ],
+     [
+      300.2,
+      318.88
+     ]
+    ],
+    "frame_diff": [
+     [
+      0.4,
+      306.64
+     ],
+     [
+      306.64,
+      317.16
+     ]
+    ],
+    "mog2": [
+     [
+      0.16,
+      300.16
+     ],
+     [
+      300.16,
+      318.8
+     ]
+    ],
+    "knn": [
+     [
+      0.2,
+      300.2
+     ],
+     [
+      300.2,
+      319.92
+     ]
+    ],
+    "reichardt": [
+     [
+      0.2,
+      300.2
+     ],
+     [
+      300.2,
+      319.92
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/fall",
+   "scene": "wind_water",
+   "seconds": 120.04,
+   "frames": 3001,
+   "gt_events": [
+    [
+     58.6,
+     61.96
+    ],
+    [
+     73.04,
+     76.56
+    ],
+    [
+     78.8,
+     80.12
+    ],
+    [
+     81.52,
+     83.04
+    ],
+    [
+     90.48,
+     92.68
+    ],
+    [
+     95.6,
+     98.16
+    ],
+    [
+     100.4,
+     107.0
+    ],
+    [
+     110.76,
+     129.6
+    ],
+    [
+     140.96,
+     143.4
+    ],
+    [
+     158.88,
+     159.96
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.48,
+      159.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      9.92,
+      159.96
+     ]
+    ],
+    "mog2": [
+     [
+      0.4,
+      159.96
+     ]
+    ],
+    "knn": [
+     [
+      0.44,
+      159.96
+     ]
+    ],
+    "reichardt": [
+     [
+      0.48,
+      159.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/fountain01",
+   "scene": "wind_water",
+   "seconds": 31.4,
+   "frames": 785,
+   "gt_events": [
+    [
+     27.2,
+     30.52
+    ],
+    [
+     44.08,
+     46.76
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.44,
+      47.24
+     ]
+    ],
+    "frame_diff": [
+     [
+      0.32,
+      47.04
+     ]
+    ],
+    "mog2": [
+     [
+      0.32,
+      47.0
+     ]
+    ],
+    "knn": [
+     [
+      0.36,
+      47.0
+     ]
+    ],
+    "reichardt": [
+     [
+      0.4,
+      47.32
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/fountain02",
+   "scene": "wind_water",
+   "seconds": 40.0,
+   "frames": 1000,
+   "gt_events": [
+    [
+     26.28,
+     31.12
+    ],
+    [
+     48.92,
+     51.76
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      10.16,
+      51.76
+     ]
+    ],
+    "frame_diff": [
+     [
+      26.32,
+      51.84
+     ]
+    ],
+    "mog2": [
+     [
+      0.44,
+      51.64
+     ]
+    ],
+    "knn": [
+     [
+      8.44,
+      51.64
+     ]
+    ],
+    "reichardt": [
+     [
+      12.32,
+      54.44
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/overpass",
+   "scene": "wind_water",
+   "seconds": 80.04,
+   "frames": 2001,
+   "gt_events": [
+    [
+     93.28,
+     113.32
+    ],
+    [
+     114.44,
+     118.28
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.56,
+      117.4
+     ]
+    ],
+    "frame_diff": [
+     [
+      93.32,
+      107.68
+     ]
+    ],
+    "mog2": [
+     [
+      0.44,
+      118.64
+     ]
+    ],
+    "knn": [
+     [
+      0.56,
+      118.52
+     ]
+    ],
+    "reichardt": [
+     [
+      0.36,
+      119.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baseline/office+light_switch",
+   "scene": "light_switch_aug",
+   "seconds": 59.23999999999999,
+   "frames": 1481,
+   "gt_events": [
+    [
+     23.36,
+     81.48
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      20.04,
+      81.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      26.56,
+      81.64
+     ]
+    ],
+    "mog2": [
+     [
+      23.32,
+      81.92
+     ]
+    ],
+    "knn": [
+     [
+      23.32,
+      81.96
+     ]
+    ],
+    "reichardt": [
+     [
+      20.04,
+      81.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baseline/PETS2006+light_switch",
+   "scene": "light_switch_aug",
+   "seconds": 36.04,
+   "frames": 901,
+   "gt_events": [
+    [
+     11.96,
+     47.96
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      0.28,
+      47.96
+     ]
+    ],
+    "frame_diff": [
+     [
+      0.28,
+      47.64
+     ]
+    ],
+    "mog2": [
+     [
+      0.32,
+      47.6
+     ]
+    ],
+    "knn": [
+     [
+      0.32,
+      47.96
+     ]
+    ],
+    "reichardt": [
+     [
+      0.32,
+      47.84
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/backdoor+light_switch",
+   "scene": "light_switch_aug",
+   "seconds": 64.03999999999999,
+   "frames": 1601,
+   "gt_events": [
+    [
+     54.64,
+     62.16
+    ],
+    [
+     65.24,
+     79.52
+    ]
+   ],
+   "pred": {
+    "running_avg": [
+     [
+      1.24,
+      79.36
+     ]
+    ],
+    "frame_diff": [
+     [
+      1.2,
+      19.76
+     ],
+     [
+      54.64,
+      73.64
+     ]
+    ],
+    "mog2": [
+     [
+      1.24,
+      19.96
+     ],
+     [
+      54.64,
+      79.6
+     ]
+    ],
+    "knn": [
+     [
+      1.24,
+      19.96
+     ],
+     [
+      52.76,
+      79.56
+     ]
+    ],
+    "reichardt": [
+     [
+      1.24,
+      19.48
+     ],
+     [
+      52.72,
+      79.8
+     ]
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,1128 @@
+{
+ "model": "flow/0000/000",
+ "device": "cuda",
+ "ms_per_frame_all_clips": 2.9068917207262497,
+ "grid": [
+  0.051314085721969604,
+  0.10262817144393921,
+  0.20525634288787842,
+  0.41051268577575684,
+  0.8210253715515137,
+  1.6420507431030273
+ ],
+ "tuning": [
+  {
+   "thr": 0.051314085721969604,
+   "event_precision": 1.0,
+   "event_recall": 1.0,
+   "event_f1": 1.0,
+   "false_alarms_per_hour": 0.0,
+   "latency_s": -0.5384615384615384,
+   "frame_precision": 0.5095881798176674,
+   "frame_recall": 0.9984601170311056,
+   "frame_f1": 0.6747840566135914,
+   "cpu_pct_one_core": 7.724214079719138,
+   "ms_per_frame": 3.0896856318876553,
+   "pred_events": 6,
+   "gt_events": 13,
+   "hours": 0.07286666666666668
+  },
+  {
+   "thr": 0.10262817144393921,
+   "event_precision": 1.0,
+   "event_recall": 1.0,
+   "event_f1": 1.0,
+   "false_alarms_per_hour": 0.0,
+   "latency_s": -0.3476923076923063,
+   "frame_precision": 0.6156992598363848,
+   "frame_recall": 0.9735140129350169,
+   "frame_f1": 0.7543252595155708,
+   "cpu_pct_one_core": 7.724214079719138,
+   "ms_per_frame": 3.0896856318876553,
+   "pred_events": 6,
+   "gt_events": 13,
+   "hours": 0.07286666666666668
+  },
+  {
+   "thr": 0.20525634288787842,
+   "event_precision": 1.0,
+   "event_recall": 1.0,
+   "event_f1": 1.0,
+   "false_alarms_per_hour": 0.0,
+   "latency_s": -0.030769230769229158,
+   "frame_precision": 0.6991043330912612,
+   "frame_recall": 0.8894364028333847,
+   "frame_f1": 0.782867985904039,
+   "cpu_pct_one_core": 7.724214079719138,
+   "ms_per_frame": 3.0896856318876553,
+   "pred_events": 6,
+   "gt_events": 13,
+   "hours": 0.07286666666666668
+  },
+  {
+   "thr": 0.41051268577575684,
+   "event_precision": 1.0,
+   "event_recall": 1.0,
+   "event_f1": 1.0,
+   "false_alarms_per_hour": 0.0,
+   "latency_s": 0.5600000000000009,
+   "frame_precision": 0.7316332726168792,
+   "frame_recall": 0.7422235910070835,
+   "frame_f1": 0.736890383733374,
+   "cpu_pct_one_core": 7.724214079719138,
+   "ms_per_frame": 3.0896856318876553,
+   "pred_events": 6,
+   "gt_events": 13,
+   "hours": 0.07286666666666668
+  },
+  {
+   "thr": 0.8210253715515137,
+   "event_precision": 1.0,
+   "event_recall": 0.8461538461538461,
+   "event_f1": 0.9166666666666666,
+   "false_alarms_per_hour": 0.0,
+   "latency_s": 1.5563636363636368,
+   "frame_precision": 0.6870748299319728,
+   "frame_recall": 0.3732676316599938,
+   "frame_f1": 0.48373578128118144,
+   "cpu_pct_one_core": 7.724214079719138,
+   "ms_per_frame": 3.0896856318876553,
+   "pred_events": 5,
+   "gt_events": 13,
+   "hours": 0.07286666666666668
+  },
+  {
+   "thr": 1.6420507431030273,
+   "event_precision": 1.0,
+   "event_recall": 0.38461538461538464,
+   "event_f1": 0.5555555555555556,
+   "false_alarms_per_hour": 0.0,
+   "latency_s": 4.84,
+   "frame_precision": 0.6708860759493671,
+   "frame_recall": 0.01632275947028026,
+   "frame_f1": 0.03187011425135297,
+   "cpu_pct_one_core": 7.724214079719138,
+   "ms_per_frame": 3.0896856318876553,
+   "pred_events": 3,
+   "gt_events": 13,
+   "hours": 0.07286666666666668
+  }
+ ],
+ "best_threshold": 0.20525634288787842,
+ "summary": {
+  "flyvis": {
+   "metrics": {
+    "event_precision": 0.918918918918919,
+    "event_recall": 0.9591836734693877,
+    "event_f1": 0.9386196769456682,
+    "false_alarms_per_hour": 3.485490034080347,
+    "latency_s": 0.6718279569892475,
+    "frame_precision": 0.6896193861401552,
+    "frame_recall": 0.6819056414992688,
+    "frame_f1": 0.6857408219602177,
+    "cpu_pct_one_core": 7.23788073811603,
+    "ms_per_frame": 2.8951522952464117,
+    "pred_events": 37,
+    "gt_events": 98,
+    "hours": 0.8607111111111111
+   },
+   "ci95": {
+    "event_precision": [
+     0.813953488372093,
+     1.0
+    ],
+    "event_recall": [
+     0.9042489361702128,
+     1.0
+    ],
+    "event_f1": [
+     0.8778653631218604,
+     0.9860180142438206
+    ],
+    "false_alarms_per_hour": [
+     0.0,
+     8.949712754209044
+    ],
+    "latency_s": [
+     -0.08187257466753836,
+     1.9547659063625442
+    ],
+    "frame_precision": [
+     0.5345326347053531,
+     0.8455871802647915
+    ],
+    "frame_recall": [
+     0.5551704409077267,
+     0.7900807588056465
+    ],
+    "frame_f1": [
+     0.5925352912531409,
+     0.7783713395176588
+    ],
+    "cpu_pct_one_core": [
+     6.798757392977453,
+     7.72699530040903
+    ],
+    "ms_per_frame": [
+     2.719502957190981,
+     3.090798120163612
+    ],
+    "pred_events": [
+     31.0,
+     45.0
+    ],
+    "gt_events": [
+     65.975,
+     136.0
+    ],
+    "hours": [
+     0.6466061111111111,
+     1.0982313888888888
+    ]
+   }
+  },
+  "scenes": {
+   "day": {
+    "flyvis": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.7999999999999995,
+     "frame_precision": 0.9958777052559258,
+     "frame_recall": 0.810682326621924,
+     "frame_f1": 0.8937875751503005,
+     "cpu_pct_one_core": 7.5965610736257085,
+     "ms_per_frame": 3.0386244294502833,
+     "pred_events": 3,
+     "gt_events": 3,
+     "hours": 0.04014444444444444
+    }
+   },
+   "light_switch_aug": {
+    "flyvis": {
+     "event_precision": 0.75,
+     "event_recall": 1.0,
+     "event_f1": 0.8571428571428571,
+     "false_alarms_per_hour": 22.59603314084861,
+     "latency_s": 0.25000000000000266,
+     "frame_precision": 0.9918509895227008,
+     "frame_recall": 0.5871812543073742,
+     "frame_f1": 0.7376623376623376,
+     "cpu_pct_one_core": 7.240644290526692,
+     "ms_per_frame": 2.8962577162106764,
+     "pred_events": 4,
+     "gt_events": 4,
+     "hours": 0.04425555555555555
+    }
+   },
+   "night": {
+    "flyvis": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.08600000000000083,
+     "frame_precision": 0.43517458500286205,
+     "frame_recall": 0.8578279266572637,
+     "frame_f1": 0.5774233361815247,
+     "cpu_pct_one_core": 7.215915533193675,
+     "ms_per_frame": 2.8863662132774697,
+     "pred_events": 5,
+     "gt_events": 20,
+     "hours": 0.12577777777777777
+    }
+   },
+   "shadow": {
+    "flyvis": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 0.5164705882352943,
+     "frame_precision": 0.9120239219389361,
+     "frame_recall": 0.7681601272534464,
+     "frame_f1": 0.8339329399913656,
+     "cpu_pct_one_core": 7.014615781425322,
+     "ms_per_frame": 2.8058463125701287,
+     "pred_events": 6,
+     "gt_events": 34,
+     "hours": 0.14615555555555554
+    }
+   },
+   "snow": {
+    "flyvis": {
+     "event_precision": 0.75,
+     "event_recall": 0.875,
+     "event_f1": 0.8076923076923077,
+     "false_alarms_per_hour": 12.159697358643518,
+     "latency_s": 2.8800000000000012,
+     "frame_precision": 0.4742713206189277,
+     "frame_recall": 0.38448074679113187,
+     "frame_f1": 0.424681810858708,
+     "cpu_pct_one_core": 8.59699206791655,
+     "ms_per_frame": 3.4387968271666205,
+     "pred_events": 8,
+     "gt_events": 8,
+     "hours": 0.16447777777777778
+    }
+   },
+   "thermal_ir": {
+    "flyvis": {
+     "event_precision": 1.0,
+     "event_recall": 0.7272727272727273,
+     "event_f1": 0.8421052631578948,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": 4.335000000000001,
+     "frame_precision": 0.9961188733643823,
+     "frame_recall": 0.6049565627314971,
+     "frame_f1": 0.7527548497926007,
+     "cpu_pct_one_core": 6.429786796080732,
+     "ms_per_frame": 2.571914718432293,
+     "pred_events": 5,
+     "gt_events": 11,
+     "hours": 0.19671111111111111
+    }
+   },
+   "wind_water": {
+    "flyvis": {
+     "event_precision": 1.0,
+     "event_recall": 1.0,
+     "event_f1": 1.0,
+     "false_alarms_per_hour": 0.0,
+     "latency_s": -0.4844444444444444,
+     "frame_precision": 0.32364672364672364,
+     "frame_recall": 0.9059011164274322,
+     "frame_f1": 0.4769101595298069,
+     "cpu_pct_one_core": 6.932621501159271,
+     "ms_per_frame": 2.7730486004637087,
+     "pred_events": 6,
+     "gt_events": 18,
+     "hours": 0.1431888888888889
+    }
+   }
+  }
+ },
+ "clips": [
+  {
+   "name": "baseline/highway",
+   "scene": "day",
+   "gt_events": [
+    [
+     18.76,
+     67.96
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.4,
+      67.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baseline/office",
+   "scene": "day",
+   "gt_events": [
+    [
+     23.36,
+     81.48
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      23.36,
+      81.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baseline/PETS2006",
+   "scene": "day",
+   "gt_events": [
+    [
+     11.96,
+     47.96
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      1.56,
+      46.4
+     ]
+    ]
+   }
+  },
+  {
+   "name": "badWeather/blizzard",
+   "scene": "snow",
+   "gt_events": [
+    [
+     35.96,
+     87.0
+    ],
+    [
+     121.8,
+     143.36
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      6.96,
+      85.4
+     ],
+     [
+      122.44,
+      256.84
+     ]
+    ]
+   }
+  },
+  {
+   "name": "badWeather/snowFall",
+   "scene": "snow",
+   "gt_events": [
+    [
+     31.96,
+     44.6
+    ],
+    [
+     48.16,
+     58.32
+    ],
+    [
+     109.36,
+     118.48
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      31.56,
+      57.96
+     ],
+     [
+      109.84,
+      113.4
+     ],
+     [
+      152.52,
+      172.56
+     ],
+     [
+      212.24,
+      259.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "badWeather/wetSnow",
+   "scene": "snow",
+   "gt_events": [
+    [
+     19.96,
+     40.52
+    ],
+    [
+     66.4,
+     71.08
+    ],
+    [
+     72.12,
+     79.92
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      4.48,
+      41.92
+     ],
+     [
+      80.0,
+      135.36
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/bridgeEntry",
+   "scene": "night",
+   "gt_events": [
+    [
+     39.96,
+     48.64
+    ],
+    [
+     50.72,
+     69.92
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.44,
+      99.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/busyBoulvard",
+   "scene": "night",
+   "gt_events": [
+    [
+     29.64,
+     39.68
+    ],
+    [
+     45.6,
+     51.04
+    ],
+    [
+     53.8,
+     55.16
+    ],
+    [
+     61.68,
+     69.72
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.28,
+      110.36
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/streetCornerAtNight",
+   "scene": "night",
+   "gt_events": [
+    [
+     34.32,
+     40.44
+    ],
+    [
+     44.96,
+     46.68
+    ],
+    [
+     48.72,
+     54.6
+    ],
+    [
+     59.8,
+     61.84
+    ],
+    [
+     66.0,
+     67.52
+    ],
+    [
+     70.48,
+     71.88
+    ],
+    [
+     97.4,
+     104.92
+    ],
+    [
+     106.36,
+     107.6
+    ],
+    [
+     109.68,
+     119.92
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      2.28,
+      201.0
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/tramStation",
+   "scene": "night",
+   "gt_events": [
+    [
+     19.96,
+     20.88
+    ],
+    [
+     23.16,
+     31.32
+    ],
+    [
+     34.36,
+     69.92
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.2,
+      119.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "nightVideos/winterStreet",
+   "scene": "night",
+   "gt_events": [
+    [
+     35.96,
+     43.24
+    ],
+    [
+     45.24,
+     53.52
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.2,
+      71.36
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/backdoor",
+   "scene": "shadow",
+   "gt_events": [
+    [
+     54.64,
+     62.16
+    ],
+    [
+     65.24,
+     79.52
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      1.28,
+      79.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/bungalows",
+   "scene": "shadow",
+   "gt_events": [
+    [
+     13.92,
+     16.24
+    ],
+    [
+     18.2,
+     19.64
+    ],
+    [
+     25.48,
+     26.68
+    ],
+    [
+     28.16,
+     29.28
+    ],
+    [
+     33.16,
+     34.52
+    ],
+    [
+     36.08,
+     38.12
+    ],
+    [
+     41.2,
+     44.6
+    ],
+    [
+     46.04,
+     48.72
+    ],
+    [
+     53.0,
+     54.48
+    ],
+    [
+     56.56,
+     57.92
+    ],
+    [
+     60.4,
+     61.92
+    ],
+    [
+     66.0,
+     67.28
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.84,
+      67.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/copyMachine",
+   "scene": "shadow",
+   "gt_events": [
+    [
+     19.96,
+     55.56
+    ],
+    [
+     57.36,
+     114.4
+    ],
+    [
+     116.16,
+     135.96
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      3.16,
+      135.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/cubicle",
+   "scene": "shadow",
+   "gt_events": [
+    [
+     45.24,
+     55.84
+    ],
+    [
+     62.36,
+     72.08
+    ],
+    [
+     78.24,
+     87.04
+    ],
+    [
+     92.08,
+     102.12
+    ],
+    [
+     109.72,
+     119.48
+    ],
+    [
+     130.72,
+     132.0
+    ],
+    [
+     134.32,
+     146.36
+    ],
+    [
+     198.28,
+     207.4
+    ],
+    [
+     215.12,
+     231.16
+    ],
+    [
+     236.08,
+     248.72
+    ],
+    [
+     252.8,
+     265.36
+    ],
+    [
+     277.16,
+     287.0
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      45.32,
+      146.52
+     ],
+     [
+      198.36,
+      288.56
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/peopleInShade",
+   "scene": "shadow",
+   "gt_events": [
+    [
+     11.4,
+     14.68
+    ],
+    [
+     17.48,
+     20.28
+    ],
+    [
+     22.96,
+     32.24
+    ],
+    [
+     33.28,
+     39.08
+    ],
+    [
+     42.24,
+     44.72
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      11.28,
+      45.48
+     ]
+    ]
+   }
+  },
+  {
+   "name": "thermal/corridor",
+   "scene": "thermal_ir",
+   "gt_events": [
+    [
+     22.76,
+     82.76
+    ],
+    [
+     93.24,
+     104.6
+    ],
+    [
+     119.12,
+     142.24
+    ],
+    [
+     170.04,
+     171.24
+    ],
+    [
+     182.2,
+     192.56
+    ],
+    [
+     196.12,
+     202.88
+    ],
+    [
+     208.56,
+     215.96
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      22.8,
+      141.64
+     ],
+     [
+      182.28,
+      202.8
+     ]
+    ]
+   }
+  },
+  {
+   "name": "thermal/diningRoom",
+   "scene": "thermal_ir",
+   "gt_events": [
+    [
+     28.84,
+     147.96
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      29.08,
+      136.44
+     ]
+    ]
+   }
+  },
+  {
+   "name": "thermal/lakeSide",
+   "scene": "thermal_ir",
+   "gt_events": [
+    [
+     43.24,
+     221.4
+    ],
+    [
+     228.4,
+     259.96
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      76.72,
+      216.8
+     ]
+    ]
+   }
+  },
+  {
+   "name": "thermal/library",
+   "scene": "thermal_ir",
+   "gt_events": [
+    [
+     34.28,
+     179.32
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      34.64,
+      180.04
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/boats",
+   "scene": "wind_water",
+   "gt_events": [
+    [
+     77.28,
+     81.36
+    ],
+    [
+     278.04,
+     319.52
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.24,
+      300.24
+     ],
+     [
+      300.24,
+      319.92
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/fall",
+   "scene": "wind_water",
+   "gt_events": [
+    [
+     58.6,
+     61.96
+    ],
+    [
+     73.04,
+     76.56
+    ],
+    [
+     78.8,
+     80.12
+    ],
+    [
+     81.52,
+     83.04
+    ],
+    [
+     90.48,
+     92.68
+    ],
+    [
+     95.6,
+     98.16
+    ],
+    [
+     100.4,
+     107.0
+    ],
+    [
+     110.76,
+     129.6
+    ],
+    [
+     140.96,
+     143.4
+    ],
+    [
+     158.88,
+     159.96
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.64,
+      159.84
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/fountain01",
+   "scene": "wind_water",
+   "gt_events": [
+    [
+     27.2,
+     30.52
+    ],
+    [
+     44.08,
+     46.76
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.48,
+      47.32
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/fountain02",
+   "scene": "wind_water",
+   "gt_events": [
+    [
+     26.28,
+     31.12
+    ],
+    [
+     48.92,
+     51.76
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      26.4,
+      51.92
+     ]
+    ]
+   }
+  },
+  {
+   "name": "dynamicBackground/overpass",
+   "scene": "wind_water",
+   "gt_events": [
+    [
+     93.28,
+     113.32
+    ],
+    [
+     114.44,
+     118.28
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      0.6,
+      117.8
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baseline/office+light_switch",
+   "scene": "light_switch_aug",
+   "gt_events": [
+    [
+     23.36,
+     81.48
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      20.04,
+      81.96
+     ]
+    ]
+   }
+  },
+  {
+   "name": "baseline/PETS2006+light_switch",
+   "scene": "light_switch_aug",
+   "gt_events": [
+    [
+     11.96,
+     47.96
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      1.56,
+      46.4
+     ]
+    ]
+   }
+  },
+  {
+   "name": "shadow/backdoor+light_switch",
+   "scene": "light_switch_aug",
+   "gt_events": [
+    [
+     54.64,
+     62.16
+    ],
+    [
+     65.24,
+     79.52
+    ]
+   ],
+   "pred": {
+    "flyvis": [
+     [
+      1.28,
+      19.52
+     ],
+     [
+      54.68,
+      79.52
+     ]
+    ]
+   }
+  }
+ ]
+}

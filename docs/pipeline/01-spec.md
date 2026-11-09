@@ -98,6 +98,7 @@ All detectors implement one interface (`process(gray_frame, ts) -> score/bool`) 
 - `running_avg` (default, Frigate-style): downscale to gray, Gaussian blur, `cv2.absdiff` against a running-average background, threshold, dilate once, keep contours above min area. If the changed fraction exceeds `global_change_gate`, recalibrate and emit no event. Frigate's internal constants (10-frame gate, 0.05, 0.2) are **unverified**: read `frigate/motion/improved_motion.py` before copying them.
 - `frame_diff`: plain absolute difference between consecutive gray frames.
 - `mog2`, `knn`: OpenCV background subtractors (MOG2 `varThreshold` 16 and KNN `dist2Threshold` 400 are OpenCV defaults; MOG2 shadow pixels are 127, threshold the mask at 255).
+- `reichardt` (added after v1 at the owner's request, experimental, not the default): Hassenstein-Reichardt correlator with a lamina-like high-pass and divisive normalisation. The flyvis connectome model was benchmarked offline only (`tools/flyvis_bench.py`, separate venv). Neither beat the classic detectors; see FINDINGS.md, "Fly-brain comparison".
 
 `tools/bench.py` runs each detector over a labeled clip set and reports event precision/recall, false alarms per camera-hour, detection latency and CPU per stream, with bootstrap confidence intervals. Clip set: 10-20 labeled clips from the real cameras (day, night/IR, rain, shadows, lights switching), plus a CDnet 2014 subset if time allows. The default detector is whichever wins on the user's own clips; the result goes in `FINDINGS.md`.
 

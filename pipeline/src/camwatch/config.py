@@ -20,7 +20,7 @@ from . import redact
 
 _ENV_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
-DetectorName = Literal["running_avg", "frame_diff", "mog2", "knn"]
+DetectorName = Literal["running_avg", "frame_diff", "mog2", "knn", "reichardt"]
 
 
 class ConfigError(ValueError):

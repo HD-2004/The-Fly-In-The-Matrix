@@ -285,3 +285,84 @@ Storage estimate (from the spec's formula, 1 Mbit/s = 10.8 GB/day) cannot be rec
 4. **NVENC:** update the NVIDIA driver to ≥ 610 if H.265 cameras are bought and CPU transcode becomes a problem (it costs about 5 s of all cores per 30 s 1440p clip now).
 5. **Detector tuning:** sweep `threshold` and `min_area_pct` with `bench.py` on the owner's clips; snow caused all running_avg false alarms here.
 6. **Frigate re-check** (M0) once cameras exist.
+
+## Fly-brain comparison (added 2026-11-09, after v1)
+
+Requested by the owner after the v1 build. Fly-brain models were out of scope for v1; this section tests them against the four classic detectors on the same data and code path.
+
+### Pass bar (written before any fly-model result was seen)
+
+A fly model "does better" only if, on the HELD-OUT clips, both hold:
+1. event F1 at least 0.02 above the best classic detector, **or** fewer false alarms per camera-hour with event recall no more than 0.02 below it; and
+2. CPU per stream at most 3x that of `running_avg`.
+
+Otherwise it stays off. Ties count as "not better".
+
+### Protocol
+
+- Models: `reichardt` (Hassenstein-Reichardt correlator with a lamina-like front end, numpy, in `src/camwatch/detector/reichardt.py`) and `flyvis` (Lappalainen et al. 2024 pretrained connectome model, offline probe only, see below).
+- Equal tuning budget: every detector gets 6 values of its main knob (`tools/tune.py`), scored on 6 tuning clips (one per category: pedestrians, skating, fluidHighway, busStation, park, canoe). Those clips and their light-switch copies are excluded from the report.
+- Report: `tools/bench.py --tuned` on the 28 remaining runs, same metrics and bootstrap as M2.
+
+### Tuning (tuning clips only)
+
+`.venv\Scripts\python tools\tune.py bench\cdnet_manifest.json --out bench\tuned.json`: every classic and Reichardt setting reached event F1 1.00 on the 6 tuning clips, so frame F1 decided:
+
+| Detector | knob | chosen | tuning frame F1 |
+|---|---|---|---|
+| running_avg | threshold | 45 (top of grid) | 0.80 |
+| frame_diff | threshold | 25 | 0.68 |
+| mog2 | varThreshold | 64 (top of grid) | 0.76 |
+| knn | dist2Threshold | 600 | 0.81 |
+| reichardt | emd_threshold | 0.016 | 0.80 |
+| flyvis | T4/T5 energy threshold | 0.205 | 0.78 |
+
+flyvis grid: the first grid (0.5x to 16x of the 99th percentile of quiet-frame energy) only detected at its lowest value (event F1 0.92, then 0.56, then nothing). It was moved to 1/32x to 1x before any held-out clip was scored (`runtime/flyvis_grid1.err`). Two picks sit at the top of their grid; a wider grid could change them.
+
+### Held-out result (28 runs, 0.76 h, never used for tuning)
+
+Classic + Reichardt: `.venv\Scripts\python tools\bench.py bench\cdnet_manifest.json --tuned bench\tuned.json --out bench\heldout_results.json`. flyvis: `.venv-flyvis\Scripts\python tools\flyvis_bench.py bench\cdnet_manifest.json --out bench\flyvis_results.json`.
+
+| Detector | Event P | Event R | Event F1 | False alarms / cam-hour | Latency s | Frame F1 | Compute per frame |
+|---|---|---|---|---|---|---|---|
+| running_avg | 0.94 [0.85, 1.00] | 0.97 [0.92, 1.00] | **0.96** [0.90, 1.00] | **2.3** [0.0, 7.1] | 0.34 | 0.72 | 0.50 ms CPU, 1 thread |
+| mog2 | 0.92 [0.81, 1.00] | 0.99 [0.96, 1.00] | 0.95 [0.89, 1.00] | 3.5 [0.0, 9.0] | 0.38 | 0.72 | 0.85 ms CPU |
+| **flyvis** | 0.92 [0.81, 1.00] | 0.96 [0.90, 1.00] | 0.94 [0.88, 0.99] | 3.5 [0.0, 8.9] | 0.67 | 0.69 | 2.9 ms **GPU** (RTX 4060); 31.9 ms CPU on 12 threads |
+| frame_diff | 0.95 [0.87, 1.00] | 0.92 [0.83, 0.98] | 0.93 [0.87, 0.98] | 2.3 [0.0, 6.6] | 2.55 | 0.44 | 0.43 ms CPU |
+| knn | 0.89 [0.78, 1.00] | 0.99 [0.97, 1.00] | 0.93 [0.87, 0.99] | 4.6 [0.0, 10.3] | 0.37 | 0.75 | 0.79 ms CPU |
+| **reichardt** | 0.89 [0.79, 1.00] | 0.98 [0.93, 1.00] | 0.93 [0.87, 0.99] | 4.6 [0.0, 10.4] | -0.04 | 0.72 | 0.76 ms CPU |
+
+Per scene, event F1 / false alarms per cam-hour / frame F1:
+
+| Scene | running_avg | mog2 | knn | frame_diff | reichardt | flyvis |
+|---|---|---|---|---|---|---|
+| day | 1.00 / 0 / 0.92 | 1.00 / 0 / 0.83 | 1.00 / 0 / 0.91 | 1.00 / 0 / 0.63 | 1.00 / 0 / 0.92 | 1.00 / 0 / 0.89 |
+| light_switch_aug | 1.00 / 0 / 0.86 | 0.86 / 23 / 0.79 | 0.86 / 23 / 0.86 | 0.86 / 23 / 0.24 | 0.86 / 23 / **0.91** | 0.86 / 23 / 0.74 |
+| night | 1.00 / 0 / 0.56 | 1.00 / 0 / 0.55 | 1.00 / 0 / 0.57 | 0.95 / 0 / 0.55 | 1.00 / 0 / 0.57 | 1.00 / 0 / 0.58 |
+| shadow | 1.00 / 0 / 0.85 | 1.00 / 0 / 0.86 | 1.00 / 0 / 0.87 | 0.92 / 7 / 0.66 | 0.92 / 7 / **0.91** | 1.00 / 0 / 0.83 |
+| snow | 0.83 / 12 / 0.51 | 0.79 / 12 / 0.31 | 0.73 / 18 / 0.26 | 0.93 / 0 / 0.26 | 0.83 / 12 / 0.48 | 0.81 / 12 / 0.42 |
+| thermal_ir | 0.84 / 0 / 0.79 | 1.00 / 0 / 0.84 | 0.95 / 0 / 0.90 | 0.78 / 0 / 0.26 | 0.90 / 0 / 0.79 | 0.84 / 0 / 0.75 |
+| wind_water | 1.00 / 0 / 0.49 | 1.00 / 0 / 0.57 | 1.00 / 0 / 0.52 | 0.97 / 0 / 0.47 | 1.00 / 0 / 0.45 | 1.00 / 0 / 0.48 |
+
+### Verdict against the pass bar
+
+| Model | Event F1 vs best (0.96) | False alarms vs best (2.3/h) | Compute vs running_avg | Bar |
+|---|---|---|---|---|
+| reichardt | -0.03 | 4.6/h (more) | 1.5x CPU | **fail** |
+| flyvis | -0.02 | 3.5/h (more) | GPU needed; on CPU ~64x wall time, on 12 threads | **fail** |
+
+**Neither fly model beats the classic detectors.** Both are in the same range: every confidence interval overlaps running_avg's. Where they differ, they are worse: more false alarms, and flyvis reacts 0.3 s later. flyvis also needs a GPU to run in real time; on CPU alone one stream already uses 80 % of the 40 ms frame budget across 12 threads. `running_avg` stays the default; `reichardt` stays available as an experimental option; flyvis stays an offline probe outside the camwatch dependencies.
+
+Where the fly models did something useful:
+- Reichardt had the best pixel accuracy (frame F1 0.91) under light switching and shadows. Its event-level false alarms there (23/h, 7/h) come from one or two extra events in very short clips, the same count as most other detectors.
+- flyvis needs no camera-specific tuning beyond one threshold, and its motion energy separates moving from still frames by about 10x (1.01 vs 0.10 on pedestrians).
+- Both give motion direction for free (Reichardt `last_direction`; flyvis T4/T5 a-d are direction-tuned). No v1 feature uses direction. A tripwire or wrong-way rule would be the place to retest them.
+
+Fairness notes and limits:
+- Same frames, gate, debounce, state machine and metrics for all six. Same 6-value tuning budget. Held-out clips never used for tuning.
+- flyvis sees a 721-column hexagonal eye (about 31 columns across the frame); small or distant objects are below its resolution. Higher resolution would mean tiling the eye, which multiplies the cost.
+- flyvis uses one pretrained network (`flow/0000/000`, best of 50 on its training task), trained on natural movies for optic flow, not on surveillance video. No retraining (out of scope: no model training).
+- The held-out classic run shared the CPU with the flyvis run part of the time; its CPU numbers are slightly high (running_avg 0.50 ms/frame here vs 0.63 ms in M2, which shared the CPU with the stream test).
+- 0.76 h of held-out video, CDnet only, no rain, no real IR switching. Re-run on the owner's clips (Proposals, item 1).
+
+Windows note: flyvis 1.2.0 (tested upstream on Linux only) failed on Windows building its connectome cache: `datamate` deletes an HDF5 file it still holds open (`PermissionError: [WinError 32]`). `tools/flyvis_bench.py` patches that function at import (close, then delete); no site-packages file is changed. torch 2.14.1+cu126 runs on the RTX 4060 with driver 573.22. Licenses: flyvis MIT, torch BSD-3-Clause; pretrained weights come from the authors' Google Drive and their license was not checked. Neither is a camwatch dependency.

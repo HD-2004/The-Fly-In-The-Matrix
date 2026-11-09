@@ -111,11 +111,21 @@ def _augment(img: np.ndarray, ts: float, kind: str | None) -> np.ndarray:
     return img
 
 
+def load_frames(spec: dict) -> list:
+    """Decode a clip once: list of (ts, gray, gt, evaluated). Used by tune tools."""
+    fps = float(spec.get("fps", 25.0))
+    if "cdnet" in spec:
+        return list(_cdnet_frames(Path(spec["cdnet"]), fps, spec.get("augment")))
+    return list(_video_frames(Path(spec["video"]), spec.get("events", [])))
+
+
 def run_clip(spec: dict, detect: DetectConfig, record: RecordConfig, state: StateConfig,
-             names: list[str]) -> ClipResult:
+             names: list[str], factories: dict | None = None, frames: list | None = None) -> ClipResult:
+    """`factories` maps a name to a zero-argument detector factory (for parameter
+    sweeps); `frames` is a preloaded `load_frames()` list."""
     fps = float(spec.get("fps", 25.0))
     augment = spec.get("augment")
-    dets = {n: make_detector(n, detect) for n in names}
+    dets = {n: (factories[n]() if factories and n in factories else make_detector(n, detect)) for n in names}
     sms = {n: CameraStateMachine(record, state) for n in names}
     res = ClipResult(spec["name"], spec["scene"], 0.0, [], fps=fps)
     for n in names:
@@ -123,7 +133,9 @@ def run_clip(spec: dict, detect: DetectConfig, record: RecordConfig, state: Stat
         res.frame_tp[n] = res.frame_fp[n] = res.frame_fn[n] = 0
         res.cpu_s[n] = 0.0
     ts_list, gt_flags = [], []
-    if "cdnet" in spec:
+    if frames is not None:
+        it = iter(frames)
+    elif "cdnet" in spec:
         it = _cdnet_frames(Path(spec["cdnet"]), fps, augment)
     else:
         it = _video_frames(Path(spec["video"]), spec.get("events", []))
@@ -258,9 +270,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", help="write JSON results here")
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--detectors", default=",".join(DETECTORS))
+    ap.add_argument("--tuned", help="tuned.json from tools/tune.py: use the tuned values and skip tuning clips")
     args = ap.parse_args(argv)
     names = args.detectors.split(",")
     specs = json.loads(Path(args.manifest).read_text())
+    factories = None
+    if args.tuned:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from tune import is_tuning, make_factory
+
+        best = json.loads(Path(args.tuned).read_text())["best"]
+        specs = [s for s in specs if not is_tuning(s)]
+        factories = {n: make_factory(n, best[n]["value"]) for n in names if n in best}
     base = Path(args.manifest).resolve().parent
     detect, record, state = DetectConfig(), RecordConfig(), StateConfig()
     results = []
@@ -269,7 +290,7 @@ def main(argv: list[str] | None = None) -> int:
             if key in spec and not Path(spec[key]).is_absolute():
                 spec[key] = str(base / spec[key])
         t0 = time.time()
-        r = run_clip(spec, detect, record, state, names)
+        r = run_clip(spec, detect, record, state, names, factories=factories)
         results.append(r)
         print(f"{r.name:32s} {r.scene:10s} {r.frames:6d} fr  gt={len(r.gt_events):3d}  "
               + "  ".join(f"{n}={len(r.pred[n])}" for n in names) + f"  ({time.time() - t0:.0f} s)",

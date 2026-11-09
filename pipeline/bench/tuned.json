@@ -1,0 +1,42 @@
+{
+ "tuning_clips": [
+  "badWeather/skating",
+  "baseline/pedestrians",
+  "dynamicBackground/canoe",
+  "nightVideos/fluidHighway",
+  "shadow/busStation",
+  "thermal/park"
+ ],
+ "best": {
+  "running_avg": {
+   "knob": "threshold",
+   "value": 45,
+   "tuning_event_f1": 1.0,
+   "tuning_frame_f1": 0.7986507524649715
+  },
+  "frame_diff": {
+   "knob": "threshold",
+   "value": 25,
+   "tuning_event_f1": 1.0,
+   "tuning_frame_f1": 0.6758332087879241
+  },
+  "mog2": {
+   "knob": "varThreshold",
+   "value": 64,
+   "tuning_event_f1": 1.0,
+   "tuning_frame_f1": 0.7604180447149094
+  },
+  "knn": {
+   "knob": "dist2Threshold",
+   "value": 600,
+   "tuning_event_f1": 1.0,
+   "tuning_frame_f1": 0.8120220045619215
+  },
+  "reichardt": {
+   "knob": "emd_threshold",
+   "value": 0.016,
+   "tuning_event_f1": 1.0,
+   "tuning_frame_f1": 0.804069919123402
+  }
+ }
+}
