@@ -261,10 +261,26 @@ def clip_counts(r: ClipResult, n: str) -> dict[str, float]:
             hits = motion[(motion >= g[0] - tol) & (motion <= g[1])]
             if hits.size:
                 lat.append(float(hits[0] - g[0]))
+    # Timing detail (FINDINGS.md "Timing score"): for each ground-truth event, the best overlapping
+    # prediction's temporal IoU and its onset error. Reported only; no verdict uses it.
+    ious, onsets = [], []
+    for g in gt:
+        best = None
+        for p in pred:
+            if overlaps(p, g, tol):
+                inter = min(p[1], g[1]) - max(p[0], g[0])
+                union = max(p[1], g[1]) - min(p[0], g[0])
+                iou = max(0.0, inter) / max(union, 1e-9)
+                if best is None or iou > best[0]:
+                    best = (iou, abs(p[0] - g[0]))
+        if best is not None:
+            ious.append(best[0])
+            onsets.append(best[1])
     return {"pred": len(pred), "gt": len(gt), "tp_pred": matched_pred, "tp_gt": matched_gt,
             "fa": len(pred) - matched_pred, "hours": r.seconds / 3600.0, "lat_sum": sum(lat),
             "lat_n": len(lat), "ftp": r.frame_tp[n], "ffp": r.frame_fp[n], "ffn": r.frame_fn[n],
-            "cpu_s": r.cpu_s[n], "frames": r.frames, "fps": r.fps}
+            "cpu_s": r.cpu_s[n], "frames": r.frames, "fps": r.fps,
+            "iou_sum": sum(ious), "iou_n": len(ious), "onset_sum": sum(onsets)}
 
 
 def pooled(rows: list[dict[str, float]]) -> dict[str, float]:
@@ -283,6 +299,8 @@ def pooled(rows: list[dict[str, float]]) -> dict[str, float]:
         "frame_f1": 2 * fp * fr / (fp + fr) if fp + fr else 0.0,
         "cpu_pct_one_core": 100.0 * s["cpu_s"] / s["frames"] * fps if s["frames"] else float("nan"),
         "ms_per_frame": 1000.0 * s["cpu_s"] / s["frames"] if s["frames"] else float("nan"),
+        "mean_iou": s["iou_sum"] / s["iou_n"] if s.get("iou_n") else float("nan"),
+        "onset_error_s": s["onset_sum"] / s["iou_n"] if s.get("iou_n") else float("nan"),
         "pred_events": s["pred"], "gt_events": s["gt"], "hours": s["hours"],
     }
 

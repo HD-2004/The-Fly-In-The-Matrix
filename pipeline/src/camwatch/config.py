@@ -187,7 +187,18 @@ class StorageConfig(_Model):
 
 class AppConfig(_Model):
     cameras: list[CameraConfig] = Field(min_length=1, max_length=4)
-    detect: DetectConfig = DetectConfig()
+    # Product default: 200 analysis rows + min area 0.02 % (FINDINGS.md N3, N5). The DetectConfig class
+    # default stays at 100 rows, so the research tools keep the settings their results were run with.
+    detect: DetectConfig = DetectConfig(analysis_height=200, min_area_pct=0.02)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _detect_product_defaults(cls, data):
+        # A detect section that leaves these two out gets the same product defaults as no section.
+        if isinstance(data, dict) and isinstance(data.get("detect"), dict):
+            d = {"analysis_height": 200, "min_area_pct": 0.02, **data["detect"]}
+            data = {**data, "detect": d}
+        return data
     record: RecordConfig = RecordConfig()
     state: StateConfig = StateConfig()
     live: LiveConfig = LiveConfig()

@@ -1137,3 +1137,48 @@ Planned for 24 h. All processes stopped together at 13:19, after 5.7 h. There wa
 | Dashboard failures | 0 | |
 
 All 5 checks: **pass**. This is a 5.7 h result, not 24 h. Total memory grew by about 16 MB/h. That is too little time to call it a leak; a longer run would be needed.
+
+### N7 results (`tools/fly_n7.py run`; data in `bench/fly_n7/`)
+
+Defaults are unchanged: `tools/fly_equiv.py check` gives identical outputs.
+
+| Test | Main result [95 %] | Cost | Verdict |
+|---|---|---|---|
+| A: coherence on MOG2, Reichardt at 100 rows, 1 s hold | night vs mog2 +0.001 [+0.000, +0.002] (needed +0.03); other sets within bars | 2.27 ms (limit 2) | **FAIL** |
+| B: fly_coherent with Reichardt at 100 rows, 1 s hold, vs fly_coherent@200s | night −0.061 [−0.073, −0.048]; real night −0.012; LASIESTA +0.019; held-out +0.006 | 1.69 ms (limit 1.7) | **FAIL** |
+
+Why: the night gain needs the Reichardt map at full size. On a 100-row map, small bright blobs blur into the people next to them. The 1 s hold also keeps nuisance boxes that touch a recent coherent box. Both fixes remove the one thing the filter was good at.
+
+Outcome: N5 stands. For a night camera, use `detector: fly_coherent` at 200 rows and min area 0.02 %, about 2.0 ms per frame. The N7 options (`fly_height`, `hold_s`) stay in the code, off by default.
+
+## Changes requested 2026-11-11 ("do all of it except the labelled clips")
+
+These steps came from the list of open ideas. No existing test, pass bar or result was changed.
+
+1. **Product default: 200 rows + min area 0.02 %.** Set in `AppConfig` (`src/camwatch/config.py`) and filled in for any `detect:` section that omits these two keys. The class default `DetectConfig()` is unchanged (100 rows, 0.1 %), so the research tools and their recorded results are unaffected. Basis: N3 (held-out event F1 0.956 → 0.970, no extra false alarms, 0.76 ms) and N5 (fly side ties on every real set). The detector name default stays `running_avg`, so running_avg remains the default detector.
+
+2. **Speed-up for fly_coherent at 200 rows: not reached.** Profile (400 frames, 640x360): two Gaussian blurs and one resize take most of the time. Both blurs run on every frame, and the picture must shrink on every frame, so no skip or cache keeps the output identical. An approximate blur would change the output and would need its own pre-registered test. Not done. Current cost remains about 2.0 ms.
+
+3. **Stricter timing score.** Added to `tools/bench.py` (report only): for each ground-truth event, the temporal IoU and onset error of the best overlapping prediction. Pre-registered question: on S1 and S2 (N5 data and seeds), do detectors that tie on event F1 separate on mean IoU, with 95 % bootstrap intervals not overlapping? Event F1 must match the N5 table, as a cross-check that the same data is used.
+
+4. **Example config for night cameras.** Added to `config.example.yaml`, commented out.
+
+### Timing score results (`tools/fly_timing.py`; data in `bench/fly_timing/`, report only)
+
+Cross-check: event F1 matches the N5 table (fly_hybrid 0.945 vs 0.95; running_avg_local 0.968 vs 0.97), so the same data was used.
+
+| Set | Detector | Event F1 | Mean IoU [95 %] | Onset error s [95 %] |
+|---|---|---|---|---|
+| S1 bird+ball | running_avg_local | 0.968 | 0.760 [0.626, 0.870] | 0.136 [0.082, 0.205] |
+| S1 bird+ball | fly_hybrid | 0.945 | 0.639 [0.522, 0.744] | 0.289 [0.214, 0.364] |
+| S1 bird+ball | fly_coherent | 0.909 | 0.599 [0.504, 0.675] | 0.208 [0.159, 0.260] |
+| S1 bird+ball | running_avg | 0.857 | 0.713 [0.574, 0.825] | 0.144 [0.086, 0.221] |
+| S2 night | mog2 | 1.000 | 0.281 [0.177, 0.387] | 12.05 [6.74, 17.41] |
+| S2 night | fly_coherent | 1.000 | 0.199 [0.114, 0.307] | 17.59 [12.65, 22.22] |
+| S2 night | running_avg_local | 1.000 | 0.193 [0.111, 0.299] | 17.59 [12.65, 22.22] |
+| S2 night | running_avg | 1.000 | 0.000 [0.000, 0.000] | 7.36 [7.23, 7.50] |
+
+Reading:
+- On the night set, event F1 is 1.00 for all, so it cannot separate them. The timing score separates running_avg (0.000) from the others. It does not separate fly_coherent from running_avg_local, because their intervals overlap.
+- The score is strict by design. A match counts within 1 s, so a near miss gives an IoU of 0. This is why running_avg and mog2 show 0 on some events.
+- No verdict changed. The score is for reading only.

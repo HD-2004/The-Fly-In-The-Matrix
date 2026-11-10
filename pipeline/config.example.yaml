@@ -7,6 +7,8 @@ cameras:
     detector: running_avg        # running_avg | frame_diff | mog2 | knn | reichardt | running_avg_local | fly_hybrid | night_mode
     mask: []                     # polygons in normalized coords, e.g. [[[0,0],[0.3,0],[0.3,0.1],[0,0.1]]]
     # camera_gain: true          # night_mode switches to reichardt only when false and the scene is dark
+    # Night camera (FINDINGS.md N5, about 2.0 ms per frame): set "detector: fly_coherent" above.
+    # Its direction-free presence part is running_avg_local at the 200-row detect default below.
     # Direction lines (experimental, need detector: fly_hybrid). Tested only where no water or
     # trees move across the line (FINDINGS.md R1-R5: 97-100 % right direction there, about 87 % with
     # water, snow or camera shake, where about 1 false "crossing" alert comes per 2 real crossings).
@@ -15,10 +17,10 @@ cameras:
     #   - {name: door, p1: [0.5, 0.0], p2: [0.5, 1.0], allowed: positive}   # positive | negative | both
     # tripwire_gate: false       # true: send the Zalo alert only after an allowed-direction crossing
 detect:                          # suggestions; tune with tools/bench.py
-  analysis_height: 100
+  analysis_height: 200           # product default (FINDINGS.md N3, N5)
   blur_kernel: 5
   threshold: 30
-  min_area_pct: 0.1              # percent of the frame
+  min_area_pct: 0.02             # percent of the frame (product default)
   alpha: 0.01
   global_change_gate: 0.8
   min_consecutive_frames: 2
