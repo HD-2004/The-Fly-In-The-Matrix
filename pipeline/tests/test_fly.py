@@ -166,3 +166,17 @@ def test_runner_reports_crossing_from_fly_hybrid():
     out += runner.flush(ts)
     assert out and all(c.sign == 1 and c.alert for _, c in out)
     assert out[0][0].arrow(out[0][1].sign) == "→"
+
+
+def test_fly_coherent_small_fly_picture_and_hold():
+    from camwatch.detector.fly import FlyCoherent, _boxes_touch
+
+    cfg = DetectConfig().model_copy(update={"analysis_height": 200, "min_area_pct": 0.02})
+    det = FlyCoherent(cfg, fly_height=100, hold_s=1.0)
+    moved = False
+    for ts, img in _block_frames(+1):
+        d = det.process(img, ts)
+        moved |= d.motion
+    assert det.fly._size[1] == 100 and det.local._size[1] == 200
+    assert moved
+    assert _boxes_touch((0, 0, 10, 10), (5, 5, 10, 10)) and not _boxes_touch((0, 0, 4, 4), (5, 5, 2, 2))

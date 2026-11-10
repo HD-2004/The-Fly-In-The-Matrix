@@ -102,7 +102,7 @@ class FlyCoherent:
 
     def __init__(self, cfg: DetectConfig | None = None, mask_polygons=None, local_threshold: float = LOCAL_THRESHOLD,
                  coherence: float = 0.3, tau_s: float = 0.5, energy_floor: float = 0.002, presence: str = "local",
-                 mog2_var: float = MOG2_VAR, **_):
+                 mog2_var: float = MOG2_VAR, fly_height: int | None = None, hold_s: float = 0.0, **_):
         cfg = cfg or DetectConfig()
         self.cfg = cfg
         if presence == "mog2":  # N6: MOG2 handles repeating backgrounds (fans, roads), coherence handles lights
@@ -113,8 +113,14 @@ class FlyCoherent:
             self.local = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
         else:
             raise ValueError("presence must be 'local' or 'mog2'")
-        self.fly = ReichardtPlus(cfg, mask_polygons, threshold=energy_floor)
-        self.fly.share_preprocess_from = self.local
+        if fly_height and fly_height < cfg.analysis_height:  # N7: Reichardt on a smaller picture, boxes scaled to it
+            self.fly = ReichardtPlus(cfg.model_copy(update={"analysis_height": int(fly_height)}), mask_polygons,
+                                     threshold=energy_floor)
+        else:
+            self.fly = ReichardtPlus(cfg, mask_polygons, threshold=energy_floor)
+            self.fly.share_preprocess_from = self.local
+        self.hold_s = hold_s  # N7: keep a box that overlaps a coherent box from the last hold_s seconds
+        self._recent: list[tuple[float, tuple]] = []
         self.c, self.tau = coherence, tau_s
         self.sh = self.sv = self.mag = None
         self.prev_ts = None
@@ -123,6 +129,11 @@ class FlyCoherent:
 
     def _box_c(self, box) -> tuple[float, float, float]:
         x, y, w, h = box
+        pw, ph = self.local._size or (self.sh.shape[1], self.sh.shape[0])
+        if (pw, ph) != (self.sh.shape[1], self.sh.shape[0]):  # presence and Reichardt pictures differ in size
+            kx, ky = self.sh.shape[1] / pw, self.sh.shape[0] / ph
+            x0, y0 = int(x * kx), int(y * ky)
+            x, y, w, h = x0, y0, max(1, math.ceil((box[0] + w) * kx) - x0), max(1, math.ceil((box[1] + h) * ky) - y0)
         sx = float(self.sh[y:y + h, x:x + w].sum())
         sy = float(self.sv[y:y + h, x:x + w].sum())
         m = float(self.mag[y:y + h, x:x + w].sum())
@@ -144,16 +155,28 @@ class FlyCoherent:
         cv2.accumulateWeighted(rv, self.sv, al)
         cv2.accumulateWeighted(cv2.magnitude(rh, rv), self.mag, al)
         keep, best, self.last_coherence = [], None, []
+        if self.hold_s > 0:
+            self._recent = [(t, rb) for t, rb in self._recent if ts - t <= self.hold_s]
+        coherent_now = []
         for b in a.boxes:
             c, sx, sy = self._box_c(b)
             self.last_coherence.append(c)
             if c >= self.c:
                 keep.append(b)
+                coherent_now.append(b)
                 if best is None or b[2] * b[3] > best[0]:
                     best = (b[2] * b[3], sx, sy)
+            elif self.hold_s > 0 and any(_boxes_touch(b, rb) for _, rb in self._recent):
+                keep.append(b)  # held: same thing that was coherent a moment ago (held boxes do not refresh)
+        if self.hold_s > 0:
+            self._recent += [(ts, b) for b in coherent_now]
         if a.gated:
             self._consecutive = 0
             return Detection(ts, False, a.score, [], True)
         self._consecutive = self._consecutive + 1 if keep else 0
         motion = self._consecutive >= self.cfg.min_consecutive_frames
         return Detection(ts, motion, a.score, keep, False, (best[1], best[2]) if best else None)
+
+
+def _boxes_touch(a, b) -> bool:
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
