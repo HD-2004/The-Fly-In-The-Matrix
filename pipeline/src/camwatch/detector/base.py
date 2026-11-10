@@ -95,6 +95,7 @@ class Detector(ABC):
             self._mask = rasterize_mask(self.mask_polygons, (h, w))
         if (gray.shape[1], gray.shape[0]) != self._size:
             gray = cv2.resize(gray, self._size, interpolation=cv2.INTER_AREA)
+        self._resized = gray  # before blur and mask; fly_stmd reuses it instead of resizing again
         k = self.cfg.blur_kernel
         if k > 1:
             gray = cv2.GaussianBlur(gray, (k, k), 0)

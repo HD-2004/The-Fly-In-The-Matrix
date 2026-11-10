@@ -116,6 +116,16 @@
    "phase 1 test (cases 13, 1, 0, 21, 24)"
   ],
   [
+   7200,
+   7220,
+   "phase 3 calibration (bird 34, ball 35)"
+  ],
+  [
+   7300,
+   7330,
+   "phase 3 test (34, 35, 0, 13)"
+  ],
+  [
    7600,
    7700,
    "phase 2 calibration (direction streams, night)"

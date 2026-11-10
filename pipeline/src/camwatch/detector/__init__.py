@@ -5,7 +5,7 @@ from .base import Detection, Detector
 from .frame_diff import FrameDiffDetector
 from .mog2 import KnnDetector, Mog2Detector
 from .experimental import RunningAvgLocal
-from .fly import FlyCoherent, FlyHybrid, NightMode
+from .fly import FlyCoherent, FlyHybrid, FlyStmd, NightMode
 from .reichardt import ReichardtDetector
 from .running_avg import RunningAvgDetector
 
@@ -19,6 +19,7 @@ DETECTORS: dict[str, type] = {
     "fly_hybrid": FlyHybrid,  # running_avg_local + Reichardt vote and direction
     "night_mode": NightMode,  # running_avg_local by day, Reichardt when dark and no camera gain
     "fly_coherent": FlyCoherent,  # running_avg_local boxes kept only if Reichardt motion is one-way (N2: night lights)
+    "fly_stmd": FlyStmd,  # running_avg_local OR fly small-target (ESTMD) hits (plan phase 3: birds, thrown objects)
 }
 
 

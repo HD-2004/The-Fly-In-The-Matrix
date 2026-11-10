@@ -204,3 +204,47 @@ class _BoxLocalAvg(RunningAvgLocal):
         local = cv2.blur(self.avg, (21, 21))
         rel = delta * (128.0 / np.maximum(local, 8.0))
         return (rel > self.cfg.threshold).astype(np.uint8) * 255
+
+
+class FlyStmd:
+    """Plan phase 3: running_avg_local presence OR fly small-target (ESTMD) hits.
+
+    ESTMD (Wiederman et al. 2008, `experimental.ESTMD`) answers to small dark or bright targets
+    that move, and its surround inhibition suppresses large blobs. It runs on the frame resized to
+    the analysis size, without the 5x5 pre-blur, so 1-3 px targets survive. Off by default."""
+
+    name = "fly_stmd"
+
+    def __init__(self, cfg: DetectConfig | None = None, mask_polygons=None, local_threshold: float = LOCAL_THRESHOLD,
+                 stmd_threshold: float = 3e-6, fps: float = 25.0, **_):  # 3e-6: plan phase 3 calibration
+        from .experimental import ESTMD
+
+        cfg = cfg or DetectConfig()
+        self.cfg = cfg
+        self.local = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
+        self.estmd = ESTMD(fps=fps)
+        self.t = float(stmd_threshold)
+        self._consecutive = 0
+        self.last_hits = 0
+
+    def process(self, gray, ts) -> Detection:
+        a = self.local.process(gray, ts)
+        size = self.local._size
+        if size is None:
+            return a
+        small = getattr(self.local, "_resized", None)  # same resize the presence half just did (speed fix)
+        if small is None or (small.shape[1], small.shape[0]) != size:
+            small = gray if (gray.shape[1], gray.shape[0]) == size else cv2.resize(gray, size, interpolation=cv2.INTER_AREA)
+        hit = self.estmd.process(small, ts) > self.t
+        if self.local._mask is not None:
+            hit &= ~self.local._mask
+        self.last_hits = int(hit.sum())
+        boxes = list(a.boxes)
+        if self.last_hits:
+            ys, xs = np.nonzero(hit)
+            boxes.append((int(xs.min()), int(ys.min()), int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1)))
+        if a.gated:
+            self._consecutive = 0
+            return Detection(ts, False, a.score, [], True)
+        self._consecutive = self._consecutive + 1 if boxes else 0
+        return Detection(ts, self._consecutive >= self.cfg.min_consecutive_frames, a.score, boxes, False)

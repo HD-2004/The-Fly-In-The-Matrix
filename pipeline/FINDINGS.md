@@ -1400,3 +1400,51 @@ Calibration: alert recall was 0.25 for N = 1, 2 and 4. Only the first walker in 
 - Trade-offs seen, on calibration data only and not confirmed: V4 gains direction (+0.012); V3 gains night F1 (+0.020) but loses direction (−0.018).
 - The ON/OFF split costs about 0.75 ms extra in numpy; it would need a faster build to be tested.
 - `tau_from_dt` was not run. CDnet stores its lowFramerate clips at a nominal 25 fps, so the measured frame interval is always 0.04 s and the option cannot act. It needs real time stamps.
+
+## Plan phase 3: small targets with ESTMD (pre-registered 2026-11-11, before any phase-3 run)
+
+Detector `FlyStmd` (in code, not registered as a product detector): running_avg_local (45) presence OR ESTMD hits above a threshold T. Both at 200 rows, min area 0.02 %. ESTMD runs on the resized frame without the pre-blur.
+
+Characterisation (task 3.3): ESTMD peak vs background 99.9th percentile, for synthetic dark squares of 3-24 px at 2-6 px/frame. Report only.
+
+Calibration of T over {1e-6, 3e-6, 1e-5, 3e-5, 1e-4}:
+- Data: bird (case 34) and ball (case 35), seeds 7200-7219 (claimed); and the 6 CDnet tuning clips (seen) for false alarms.
+- Pick: the T with the highest bird+ball frame F1, among those whose tuning-clip FA/h is no more than 1.0 above running_avg_local's.
+
+Test vs running_avg_local, both at 200s:
+- Data: seeds 7300-7329 (claimed): bird 34, ball 35, control 0, insects 13; plus the 28 held-out CDnet runs.
+- (a) bird+ball pooled: frame F1 Δ ≥ +0.03, with the 95 % interval over units above 0;
+- (b) control: frame F1 Δ ≥ −0.02 (point);
+- (c) insects: frame F1 Δ ≥ −0.02 (point);
+- (d) held-out CDnet: event F1 Δ ≥ −0.01 and FA/h Δ ≤ +1.0 (point);
+- (e) cost ≤ 2.0 ms per 640x360 frame.
+Pass = a candidate option, with no default change.
+
+### Phase 3 results (`tools/fly_p3.py char|calib|test`; data in `bench/fly_p3/`)
+
+Characterisation: ESTMD peaks for 2-6 px targets at 3-6 px/frame, 104-395 times above background. It is weaker for slow targets (1 px/frame: 8-60×), very fast small ones (12 px/frame: 3-7×) and large blobs (24 px: 4-8×). This matches its size selectivity. ESTMD alone costs 0.62 ms at 267x200.
+
+Calibration: T = 3e-6 was picked. Bird+ball frame F1 was 0.946 vs 0.731 for running_avg_local, with 0 FA/h on the tuning clips.
+
+Test (seeds 7300-7329, plus 28 held-out CDnet runs):
+
+| Set | running_avg_local frame F1 | fly_stmd frame F1 | Event F1 (ral / stmd) | FA/h (ral / stmd) |
+|---|---|---|---|---|
+| bird | 0.517 | **0.923** | 0.979 / 1.000 | 0 / 0 |
+| ball | 0.842 | **0.949** | 1.000 / 1.000 | 0 / 0 |
+| control | 0.964 | 0.977 | 0.979 / 1.000 | 0 / 0 |
+| insects | 0.654 | 0.653 | 1.000 / 1.000 | 0 / 0 |
+| CDnet held-out | 0.759 | 0.732 | 0.984 / 1.000 | 1.2 / 0.0 |
+
+Bars:
+- (a) bird+ball Δ frame F1 +0.207 [+0.132, +0.294]: ok.
+- (b) control +0.012: ok.
+- (c) insects −0.001: ok.
+- (d) CDnet event F1 +0.016, FA/h −1.2: ok.
+- (e) cost **2.23 ms on the first run: FAIL**.
+
+Speed fix after the run, with no change to outputs: `FlyStmd` reuses the presence half's resized frame (`Detector._resized`) instead of resizing again. The rerun is identical on 6 test units (0 field differences), and `fly_equiv check` is EQUIVALENT. Cost is now **1.82 ms** against the unchanged bar (≤ 2.0 ms).
+- Verdict: **PASS after a speed fix**. The first run failed (e) only, and the fix changes no output. The bar was not moved.
+- This is the first fly circuit in the project to beat the classic default on a pre-registered fresh test by a wide margin (+0.21 frame F1 on small fast targets). It also had fewer false alarms on real CDnet.
+- Caveats: real CDnet frame F1 is 0.027 lower; no real bird clips were tested; the margin is from synthetic targets.
+- Product: `detector: fly_stmd` is now selectable. It is off by default.

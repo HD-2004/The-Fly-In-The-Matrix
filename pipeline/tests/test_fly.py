@@ -234,3 +234,19 @@ def test_reichardt_variants_keep_direction_and_mixed1_equals_classic():
     for kw in ({"mixed_w": 0.0}, {"arm3_k": 4.0}, {"offsets": (1, 2, 4)}, {"tau_from_dt": True}, {"adapt_s": 2.0}):
         acc, _ = _mean_rh(**kw)
         assert sum(acc) > 0, kw
+
+
+def test_fly_stmd_sees_a_small_fast_target():
+    cfg = DetectConfig().model_copy(update={"analysis_height": 200, "min_area_pct": 0.02})
+    stmd = make_detector("fly_stmd", cfg)
+    ral = make_detector("running_avg_local", cfg.model_copy(update={"threshold": 45}))
+    rng = np.random.default_rng(4)
+    base = np.clip(120 + rng.normal(0, 8, (240, 320)), 0, 255).astype(np.uint8)
+    hits_s = hits_r = 0
+    for f in range(60):
+        img = base.copy()
+        x = 10 + 4 * f
+        img[100:103, x:x + 3] = 60  # a 3x3 dark dot, like a far bird
+        hits_s += stmd.process(img, f / 25.0).motion
+        hits_r += ral.process(img, f / 25.0).motion
+    assert hits_s > hits_r and hits_s >= 20
