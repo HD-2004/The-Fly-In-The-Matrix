@@ -978,3 +978,46 @@ Notes:
 - Bird (34) and thrown ball (35): no detector finds them. They are below the minimum area at 100 analysis rows.
 - Loom (28): LGMD AUC 0.576 vs area growth 0.597. Tie. Its classic side uses threshold 45 at ±30 % contrast, so it may be handicapped too. The result is a tie either way.
 - First-run syn verdicts (v1, 9 "fly") were withdrawn by the control check. They came from walker contrast below the classic threshold, not from the nuisances.
+
+## Follow-up tests N1-N4 (pre-registered 2026-11-10, before any N-run)
+
+Runner: `tools/fly_next.py`. The ideas came from the 42 cases, so each test uses **new seeds** (5200+) or data the idea never saw. Same settings, bootstrap and verdict wording as the 42-case rule unless stated.
+
+N1, MOG2 for busy scenes (mog2 64 vs running_avg 45 and running_avg_local 45):
+- Data: cases 21 fan, 24 road and 33 pet (v2 generator, walker contrast 0.6), and control case 0. 6 backgrounds each, seeds 5200+.
+- Pass: mog2 Δ frame F1 vs running_avg ≥ +0.05, interval > 0, on all three busy cases pooled. FA/h no higher. On the control, Δ frame F1 ≥ −0.02 (point).
+
+N2, fly filter for night (fly_coherent vs the best of running_avg, running_avg_local and mog2):
+- Data: cases 1 headlights and 13 insects (seeds 5300+), plus the 6 real CDnet night clips (whole temporalROI, no effect). fly_coherent was never run on those clips.
+- Pass: on synthetic night pooled, Δ frame F1 ≥ +0.03 with interval > 0. On the real night clips, Δ frame F1 ≥ −0.02 (point) and FA/h no more than +1.0 higher.
+
+N3, larger analysis picture for small, fast things:
+- Variants: running_avg at 100 rows (today); at 200 rows; at 200 rows with min_area_pct 0.02. mog2 at 200 rows with min_area_pct 0.02 is reported too.
+- Data: cases 34 bird and 35 ball (seeds 5400+), control case 0 (seeds 5450+), and the 28 held-out CDnet runs (real false alarms).
+- Pass for the best 200-row variant vs today: event recall on bird+ball pooled ≥ +0.30 with interval > 0; control Δ frame F1 ≥ −0.02; held-out FA/h no more than +1.0 higher; ≤ 2 ms per 640x360 frame.
+
+N4, zoomed person check:
+- Same as R7, but each check frame is cut into square tiles along a band of 30 % of the frame around the line, 25 % overlap. Each tile is enlarged to 416 for NanoDet. Up to 2 frames per crossing.
+- w0 is picked on the R7 calibration clips by the R7 rule, from {0.1, 0.2, 0.3, 0.4, 0.5}.
+- Test: the R7 test clips, plus all 20 static LASIESTA sequences as fresh data for the person check.
+- Pass, as R7: spurious alerts/h ≤ half; allowed-alerted ≥ −5 points; ≤ 300 ms per crossing. Checked on the R7 test clips and on LASIESTA separately; both must pass.
+
+### N1-N4 results (`tools/fly_next.py n1|n2|n3|n4`; data in `bench/fly_next/`)
+
+| Test | Main result [95 %] | Other bars | Verdict |
+|---|---|---|---|
+| N1 MOG2, busy scenes | frame F1 0.964 vs running_avg 0.767: Δ +0.196 [+0.136, +0.260] | FA/h equal (0); control Δ +0.132 | **PASS** |
+| N2 fly filter, night | synthetic: fly_coherent 0.743 vs running_avg_local 0.683, Δ +0.059 [+0.041, +0.078] | real night clips: Δ −0.003 [−0.023, +0.015] vs running_avg, FA/h equal | **PASS** |
+| N3 200 rows + min area 0.02 % | bird+ball event recall 0.812 vs 0.146: Δ +0.667 [+0.417, +0.875] | control Δ +0.061; held-out FA/h 2.3 vs 2.3, event F1 0.970 vs 0.956; 0.76 ms/frame | **PASS** |
+| N4 zoomed person check | R7 test: allowed alerted 93.5 % vs 97.8 % (R7 unzoomed: 39.1 %) | spurious 97.8 vs 119.5/h (−18 %, needed −50 %); 911 ms per crossing; LASIESTA: −50 % spurious but −7.7 points alerted | **FAIL** |
+
+Notes:
+- N1: on the control, mog2 is also ahead of running_avg (+0.132), but not of running_avg_local (0.951 vs 0.940). Against running_avg_local, mog2 gains +0.23 on busy scenes and +0.01 on the control. So most of the busy-scene gain is real. mog2 costs about 1-3 ms/frame. It is already selectable per camera (`detector: mog2`).
+- N2: the fly side's only confirmed edge is synthetic night nuisances, by a small margin. On real night footage it ties. `fly_coherent` is not yet a selectable detector.
+- N3: raising the analysis picture to 200 rows alone does nothing (recall 0.000); the minimum area must drop with it. With both, the default detector improves on small, fast objects and on the 28 held-out CDnet runs (event F1 +0.014), with no extra false alarms, at 0.76 ms/frame. This is the first test in the project where a **settings** change beats the shipped defaults on held-out data. mog2 at 200 rows costs 2.88 ms, which breaks the 2 ms budget.
+- N4: zooming fixes the R7 miss problem, but the person model then also "finds" people in clutter, so false alerts barely drop. It is too slow on one thread.
+
+Safety review of the new dashboard pages (label and setup):
+- The label POST needs a session and a CSRF token. The label value is whitelisted and the event must exist. Shared-link users cannot label (tested).
+- The setup page needs a login. Camera names are checked against config. Config JSON is rendered with Jinja `tojson`, which escapes `<`, `>`, `&` and `'`, inside a `type="application/json"` block. The CSP keeps `script-src 'self'`. No camera URLs or secrets reach the page. setup.js writes only `textContent` and `value`.
+- labels.db has a fixed path under the storage root. Nothing to fix.

@@ -48,8 +48,11 @@ def person_score(img, line) -> float:
     return _DET.best_on_line(img, p1, p2)
 
 
-def run_clip(clip):
+def run_clip(clip, scorer=None, n_frames=3, frames_fn=None):
+    """`scorer(frame, line)`, `n_frames` (2 or 3) and `frames_fn(clip)` let N4 reuse this unchanged path."""
     cv2.setNumThreads(1)
+    scorer = scorer or person_score
+    frames_fn = frames_fn or R6.frames
     d = DetectConfig()
     emd = ReichardtPlus(d, threshold=0.002)
     ral30 = RunningAvgLocal(d.model_copy(update={"threshold": 30}))
@@ -67,13 +70,14 @@ def run_clip(clip):
         fr = [f for t, f in buf if c.start_ts - 0.1 <= t <= c.end_ts + 0.1]
         if not fr:
             return -9.0
-        pick = [fr[i] for i in sorted({0, len(fr) // 2, len(fr) - 1})]
+        idx = {0, len(fr) // 2, len(fr) - 1} if n_frames >= 3 else {len(fr) // 3, (2 * len(fr)) // 3}
+        pick = [fr[i] for i in sorted(idx)]
         t0 = time.perf_counter()
-        s = max(person_score(f, k) for f in pick)
+        s = max(scorer(f, k) for f in pick)
         hog_ms.append(1000 * (time.perf_counter() - t0))
         return s
 
-    for ts, im, g in R6.frames(clip):
+    for ts, im, g in frames_fn(clip):
         if n % 5 == 0:
             buf.append((ts, im))
         n += 1
