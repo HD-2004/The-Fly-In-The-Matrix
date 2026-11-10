@@ -166,6 +166,13 @@ h2 { font-size: 13px; margin: 34px 0 14px; color: var(--ink-2); font-weight: 700
 .badge.motion { background: rgba(251, 191, 36, .55); color: #1b1300; }
 .badge.live { background: rgba(244, 63, 94, .6); }
 .badge.pending { background: rgba(251, 191, 36, .55); color: #1b1300; }
+.badge.real { background: rgba(34, 197, 94, .65); }
+.badge.false { background: rgba(100, 116, 139, .7); }
+.setup-stage { position: relative; border-radius: var(--r-xl); overflow: hidden; background: #000; }
+.setup-stage img, .setup-stage canvas { display: block; width: 100%; height: auto; }
+.setup-stage canvas { position: absolute; inset: 0; height: 100%; cursor: crosshair; touch-action: none; }
+.setup-out { width: 100%; min-height: 160px; font: 13px/1.45 ui-monospace, Consolas, monospace; color: var(--ink);
+  background: var(--glass-1, rgba(127,127,127,.08)); border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 12px; padding: 10px; }
 .meta { padding: 12px 10px 6px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .meta .cam { font-weight: 700; display: flex; align-items: center; gap: 8px; } .meta .when { color: var(--ink-3); font-size: 13px; font-weight: 600; }
 .meta .dir { color: var(--accent); font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

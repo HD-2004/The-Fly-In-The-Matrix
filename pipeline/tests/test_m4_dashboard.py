@@ -256,3 +256,61 @@ def test_direction_arrow_on_card_and_event_page(env):
     assert '<span class="dir" title="tripwire crossing">door →</span>' in client.get("/").text
     assert "<dt>Crossing</dt><dd>door →</dd>" in client.get("/events/evA").text
     assert "Crossing" not in client.get("/events/evB").text
+
+
+def _csrf(client) -> str:
+    return re.search(r'name="csrf" value="([^"]+)"', client.get("/events/evA").text).group(1)
+
+
+def test_label_event_real_false_clear(env):
+    client, store, cfg, _ = env
+    login(client)
+    assert "Was this real?" in client.get("/events/evA").text
+    tok = _csrf(client)
+    assert client.post("/events/evA/label", data={"label": "real", "csrf": "bad"}).status_code == 403
+    assert client.post("/events/evA/label", data={"label": "maybe", "csrf": tok}).status_code == 400
+    assert client.post("/events/nope/label", data={"label": "real", "csrf": tok}).status_code == 404
+    r = client.post("/events/evA/label", data={"label": "false", "csrf": tok})
+    assert r.status_code == 303 and r.headers["location"] == "/events/evA"
+    assert '<span class="badge bl false">false alarm</span>' in client.get("/").text
+    client.post("/events/evA/label", data={"label": "real", "csrf": tok})
+    from camwatch.labels import LabelStore
+    assert LabelStore(Path(cfg.storage.root) / "labels.db").get("evA") == "real"
+    client.post("/events/evA/label", data={"label": "clear", "csrf": tok})
+    assert LabelStore(Path(cfg.storage.root) / "labels.db").get("evA") is None
+
+
+def test_shared_link_cannot_label(env):
+    client, store, cfg, _ = env
+    ev = store.get("evA")
+    tok = Signer(KEY).event_token("evA", ev.link_nonce, 3600)
+    page = client.get(f"/events/evA?t={tok}")
+    assert page.status_code == 200 and "Was this real?" not in page.text
+    r = client.post("/events/evA/label", data={"label": "real", "csrf": "x"})
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_setup_page_needs_login_and_shows_current_config(env):
+    client, *_ = env
+    assert client.get("/setup/front").status_code == 303
+    login(client)
+    assert client.get("/setup/nope").status_code == 404
+    page = client.get("/setup/front").text
+    assert 'id="current"' in page and '"detector": "running_avg"' in page and "/static/setup.js" in page
+    assert client.get("/static/setup.js").status_code == 200
+
+
+def test_labels_export_lists_labelled_clips(env):
+    import sys as _sys
+    _sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+    import labels_export
+    from camwatch.labels import LabelStore
+
+    client, store, cfg, _ = env
+    root = Path(cfg.storage.root)
+    assert labels_export.export(root) == []
+    ls = LabelStore(root / "labels.db")
+    ls.set("evA", "real")
+    ls.set("evB", "false")  # no clip yet: skipped
+    rows = labels_export.export(root)
+    assert [(r["event_id"], r["label"]) for r in rows] == [("evA", "real")] and rows[0]["clip"].endswith("clip.mp4")

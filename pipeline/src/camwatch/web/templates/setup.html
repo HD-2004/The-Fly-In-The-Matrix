@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Setup {{ camera }}{% endblock %}
+{% block body %}
+<div class="row" style="justify-content:space-between;margin-bottom:12px">
+  <div><h1>Setup · {{ camera }}</h1>
+  <p class="sub" style="margin:0">Draw on the live picture. Copy the text into <code>config.yaml</code> under this camera, then restart camwatch.</p></div>
+  <div class="row">{% for c in cameras %}<a class="btn {{ 'primary' if c == camera }}" href="/setup/{{ c }}">{{ c }}</a>{% endfor %}</div>
+</div>
+
+<div class="event">
+  <div>
+    <div class="setup-stage" id="stage">
+      <img id="frame" src="/live/{{ camera }}/frame.jpg" alt="live frame">
+      <canvas id="draw"></canvas>
+    </div>
+    <p class="sub" style="margin-top:10px" id="hint"></p>
+  </div>
+  <aside class="panel">
+    <h3>Tool</h3>
+    <div class="row">
+      <button type="button" data-tool="mask" class="primary">Mask area</button>
+      <button type="button" data-tool="wire">Tripwire</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" data-act="close">Finish area</button>
+      <button type="button" data-act="flip">Flip last line</button>
+      <button type="button" data-act="undo">Undo</button>
+      <button type="button" data-act="reset">Clear all</button>
+      <button type="button" data-act="reload">New picture</button>
+    </div>
+    <label class="sub" style="display:block;margin-top:10px">Tripwire alerts for
+      <select id="allowed"><option value="positive">arrow way only</option><option value="negative">other way only</option><option value="both">both ways</option></select>
+    </label>
+    <h3 style="margin-top:18px">Paste into config.yaml</h3>
+    <textarea class="setup-out" id="out" readonly></textarea>
+    <div class="row" style="margin-top:8px"><button type="button" data-act="copy">Copy</button></div>
+    <p class="sub" style="margin:10px 0 0">Tripwires need <code>detector: fly_hybrid</code>. They work best where no water or trees move across the line.</p>
+  </aside>
+</div>
+<script id="current" type="application/json">{{ current | tojson }}</script>
+<script src="/static/setup.js"></script>
+{% endblock %}

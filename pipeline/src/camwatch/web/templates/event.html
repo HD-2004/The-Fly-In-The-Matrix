@@ -60,6 +60,16 @@
       {% endif %}
       {% if token_access %}<button data-copy>{{ icon("link") }}Copy link</button>{% endif %}
     </div>
+    {% if not token_access %}
+    <h3 style="margin-top:18px">Was this real?</h3>
+    <form method="post" action="/events/{{ ev.id }}/label" class="row labelform">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button name="label" value="real" class="{{ 'primary' if label == 'real' }}" title="Someone or something really moved">Real</button>
+      <button name="label" value="false" class="{{ 'primary' if label == 'false' }}" title="Nothing worth an alert">False alarm</button>
+      {% if label %}<button name="label" value="clear" class="btn ghost">Clear</button>{% endif %}
+    </form>
+    <p class="sub" style="margin:8px 0 0">Labels help test detectors on your own cameras.</p>
+    {% endif %}
     {% if ev.parent_id and not token_access %}<p class="sub" style="margin:14px 0 0">Long event: <a href="/events/{{ ev.parent_id }}" style="color:var(--accent)">previous part</a></p>{% endif %}
   </aside>
 </div>

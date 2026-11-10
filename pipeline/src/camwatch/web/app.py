@@ -5,7 +5,10 @@ Access rules
   also accept `?t=<token>` signed for that one event (the Zalo link).
 * Media is looked up by event id in the database and resolved under the
   storage root; the client never supplies a path.
-* State-changing requests (login, logout, revoke) need a CSRF token.
+* State-changing requests (login, logout, revoke, label) need a CSRF token.
+* Labels ("real" / "false alarm") go to labels.db, owned by this process; events.db
+  stays read-only here. `/setup/{camera}` draws masks and tripwires on a live frame
+  and prints YAML to paste into the config; it never writes the config itself.
 """
 
 from __future__ import annotations
@@ -24,6 +27,7 @@ from jinja2 import Environment, PackageLoader, select_autoescape
 
 from ..config import AppConfig
 from ..events import EventReader, Layout, UnsafePath, safe_path
+from ..labels import LabelStore
 from .auth import RateLimiter, Signer, verify_password
 from .live import stream_name
 
@@ -98,6 +102,14 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
     login_limit = RateLimiter([(5, 60), (20, 3600)])
     viewers = Viewers(cfg.live.max_viewers_per_camera)
     cameras = [c.name for c in cfg.cameras]
+    cam_cfg = {c.name: c for c in cfg.cameras}
+    _labels: list[LabelStore] = []
+
+    def labels() -> LabelStore:
+        if not _labels:
+            _labels.append(LabelStore(layout.root / "labels.db"))
+        return _labels[0]
+
     go2rtc = go2rtc_url or f"http://127.0.0.1:{cfg.live.go2rtc.api_port}"
     env = Environment(loader=PackageLoader("camwatch.web", "templates"), autoescape=select_autoescape())
     env.filters["dt"] = lambda ts: datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S") if ts else "-"
@@ -184,7 +196,7 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
     @app.get("/static/{name}")
     def static(name: str):
         types = {"app.js": "application/javascript", "theme.js": "application/javascript", "app.css": "text/css",
-                 "icon.svg": "image/svg+xml"}
+                 "icon.svg": "image/svg+xml", "setup.js": "application/javascript"}
         if name not in types:  # fixed allow-list: no client path reaches the filesystem
             raise HTTPException(404)
         return Response((STATIC / name).read_bytes(), media_type=types[name],
@@ -237,7 +249,8 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
         midnight = datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
         today = len(reader.list(since=midnight, limit=10000))
         return render("list.html", request, events=events, groups=group_by_day(events, now), camera=camera or "",
-                      date=date or "", page=page, today_count=today, active="events")
+                      date=date or "", page=page, today_count=today, active="events",
+                      labels=labels().many([e.id for e in events]))
 
     @app.get("/events/{event_id}", response_class=HTMLResponse)
     def event_page(request: Request, event_id: str):
@@ -249,6 +262,7 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
             ctx["expires"] = datetime.fromtimestamp(float(data.get("x", 0))).strftime("%H:%M, %d %b %Y")
         else:
             ctx["newer"], ctx["older"] = reader.neighbors(ev)
+            ctx["label"] = labels().get(ev.id)
         # timeline: where the motion sits inside the clip (percent of clip length)
         if ev.clip_start_ts and ev.clip_end_ts and ev.clip_end_ts > ev.clip_start_ts:
             span = ev.clip_end_ts - ev.clip_start_ts
@@ -257,6 +271,29 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
             ctx["tl"] = {"left": round(100 * a, 1), "width": round(max(1.0, 100 * (b - a)), 1),
                          "seek": round(max(0.0, ev.start_ts - ev.clip_start_ts - 1), 1), "span": round(span, 1)}
         return render("event.html", request, **ctx)
+
+    @app.post("/events/{event_id}/label")
+    def event_label(request: Request, event_id: str, label: str = Form(...), csrf: str = Form(...)):
+        require_login(request)  # shared links can view, never label
+        check_csrf(request, csrf)
+        if reader.get(event_id) is None:
+            raise HTTPException(404)
+        if label not in ("real", "false", "clear"):
+            raise HTTPException(400, "label must be real, false or clear")
+        labels().set(event_id, None if label == "clear" else label)
+        return RedirectResponse(f"/events/{event_id}", status_code=303)
+
+    @app.get("/setup/{camera}", response_class=HTMLResponse)
+    def setup(request: Request, camera: str):
+        require_login(request)
+        if camera not in cameras:
+            raise HTTPException(404)
+        c = cam_cfg[camera]
+        current = {"mask": [[list(p) for p in poly] for poly in c.mask],
+                   "tripwires": [{"name": t.name, "p1": list(t.p1), "p2": list(t.p2), "allowed": t.allowed}
+                                 for t in c.tripwires],
+                   "detector": c.detector}
+        return render("setup.html", request, camera=camera, current=current, active="setup")
 
     @app.get("/events/{event_id}/clip.mp4")
     def event_clip(request: Request, event_id: str):

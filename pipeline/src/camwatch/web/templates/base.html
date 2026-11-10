@@ -19,6 +19,7 @@
     <a href="/" class="{{ 'on' if active == 'events' }}">{{ icon("events") }}Events</a>
     <a href="/live" class="{{ 'on' if active == 'live' }}">{{ icon("live") }}Live</a>
     <a href="/health" class="{{ 'on' if active == 'health' }}">{{ icon("health") }}Health</a>
+    {% if cameras %}<a href="/setup/{{ cameras[0] }}" class="{{ 'on' if active == 'setup' }}">{{ icon("theme") }}Setup</a>{% endif %}
   </nav>
   <div class="spacer"></div>
   <div class="camstat">{% for c, ok in (status or {}).items() %}<span><span class="dot {{ 'ok' if ok }}"></span> {{ c }}</span>{% endfor %}</div>

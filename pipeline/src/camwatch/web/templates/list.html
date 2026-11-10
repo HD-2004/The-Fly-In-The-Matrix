@@ -37,7 +37,10 @@
       {% if ev.status == "open" %}<span class="badge tr live">● recording</span>
       {% elif ev.clip_status != "ready" %}<span class="badge tr pending">{{ ev.clip_status }}</span>{% endif %}
       <span class="badge br">{{ ev.duration_s | dur }}</span>
-      <span class="badge bl motion">motion</span>
+      {% set lb = (labels or {}).get(ev.id) %}
+      {% if lb == "real" %}<span class="badge bl real">real</span>
+      {% elif lb == "false" %}<span class="badge bl false">false alarm</span>
+      {% else %}<span class="badge bl motion">motion</span>{% endif %}
     </div>
     <div class="meta"><span class="cam">{{ ev.camera }}</span>{% if ev.direction %}<span class="dir" title="tripwire crossing">{{ ev.direction }}</span>{% endif %}<span class="when">score {{ "%.3f" | format(ev.score) }}</span></div>
   </a>

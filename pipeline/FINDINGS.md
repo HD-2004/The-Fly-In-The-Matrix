@@ -815,3 +815,97 @@ By category:
 - Real footage agrees with R1-R5: Reichardt and optical flow tie on direction. Reichardt is better than the centroid baseline, by 6.7 points.
 
 **End of the improvement loop.** Six pre-registered rounds, on synthetic and real data, leave no motion-only change that beats the classic methods. Reichardt stays useful for one thing: tripwire direction at about 1/4.5 of the cost of optical flow. The next steps that could change this need new inputs: the owner's labelled clips (KR6), or a person check, which is a non-motion cue.
+
+## Round R7: person check on tripwire crossings (pre-registered 2026-11-10, before any R7 code was run)
+
+Why: R1-R6 showed that the errors left are "what is it" errors (water, snow, shimmer), not motion errors. A people detector answers "what is it". OpenCV's built-in HOG people detector (Dalal & Triggs 2005; BSD licence, ships with OpenCV, no download) is the cheapest standard choice.
+
+Design (fixed now):
+- On each coherent-Reichardt crossing (R6 setup and settings, real CDnet footage), take up to 3 frames spread over the crossing time. Frames come from a 5 fps buffer of the original-resolution frames.
+- Each frame is cropped to a band of 30 % of the frame around the line, upscaled ×2 if under 360 rows. HOG is run with stride 8, padding 8 and scale 1.05.
+- The crossing score is the highest HOG weight of a box that overlaps the line.
+- The crossing alerts only if its direction is allowed and score ≥ w0.
+
+Scope: "person cameras" only. These 20 clips were chosen from the CDnet scene descriptions before any run:
+- baseline office, pedestrians, PETS2006;
+- badWeather skating;
+- cameraJitter badminton, sidewalk;
+- dynamicBackground overpass;
+- intermittentObjectMotion sofa, tramstop;
+- nightVideos tramStation;
+- shadow backdoor, busStation, copyMachine, cubicle, peopleInShade;
+- thermal corridor, diningRoom, lakeSide, library, park.
+
+Split: sort the 20 by full name. Even positions (0, 2, ...) are calibration, odd positions are test, so 10 and 10.
+
+Training: w0 from {−0.5, 0, 0.25, 0.5, 1.0}. The pick is the largest w0 that keeps allowed-alerted on the calibration clips ≥ the unchecked rate − 5 points.
+
+Bars, on the 10 test clips, person check vs coherent Reichardt alone:
+- (a) spurious alerts per hour at most half;
+- (b) allowed-alerted at least the unchecked rate − 5 points;
+- (c) mean HOG time per crossing ≤ 300 ms on one thread.
+
+Reported but not judged: the same check on the 29 non-person clips, where it is expected to drop real car crossings.
+
+R7 amendment (2026-11-10, before any R7 run): OpenCV 5.0 (the pinned `opencv-python-headless==5.0.0.93`) no longer has `cv2.HOGDescriptor`, so the HOG design cannot run. It is replaced by the NanoDet-Plus-m-1.5x 416 detector from the OpenCV model zoo. It is Apache 2.0, a 3.8 MB ONNX file run by `cv2.dnn`, SHA-256 recorded in `src/camwatch/objcheck.py`, and takes about 35 ms per frame on one thread.
+- The whole frame is checked. A box counts if the tripwire segment passes through it.
+- Score = highest "person" confidence.
+- The w0 grid becomes {0.1, 0.2, 0.3, 0.4, 0.5}.
+- Everything else is unchanged: clips, split, pick rule and bars.
+
+### R7 results (`tools/fly_r7.py run`; data in `bench/fly_r7/`)
+
+| Test clips (10 person scenes) | Allowed alerted [95 %] | Spurious alerts/h |
+|---|---|---|
+| no check | 97.8 % [88.7, 99.6] | 119.5 |
+| person ≥ 0.1 | 39.1 % [26.4, 53.5] | 39.8 |
+
+- Bars: (a) spurious ≤ half: ok (−67 %). (b) allowed-alerted ≥ −5 points: **no** (−58.7 points). (c) 227 ms per crossing: ok. Verdict: **FAIL**.
+- No w0 in the grid kept calibration recall within 5 points; the rule then falls back to the lowest value, 0.1.
+- Non-person clips (not judged): real alerts drop from 89.2 % to 28.0 %, as expected.
+- Why: CDnet people are small (often 15-40 px tall at 320x240), seen from above, in the dark, or in thermal images. NanoDet finds a person at the line in under half of real crossings. A small COCO detector at CDnet resolution is too weak to gate alerts. Not added to the product; `src/camwatch/objcheck.py` stays an unused helper.
+
+## Round R8: fresh public data, LASIESTA (pre-registered 2026-11-10, before any R8 code was run)
+
+Data: LASIESTA ([Cuevas, Yáñez and García, CVIU 2016](https://mx.gti.ssr.upm.es/data/lasiesta_database)), CC BY-SA 4.0. It is used for local testing only and not shipped (`data/` is git-ignored). It has never been used in this project.
+- The 20 static-camera sequences: I_SI/CA/OC/IL/MB/BS 01-02 and O_CL/RA/SN/SU 01-02. The SM (simulated camera motion) and MC (moving camera) sets are left out.
+- Frames 352x288, played at 25 fps.
+- Ground truth: red, green and yellow pixels are moving objects 1-3, white is a moving object at rest, grey is uncertain.
+
+R8-D, detection at fixed settings, no fitting:
+- Detectors: fly_coherent (c 0.3), fly_hybrid (vote 0.002), running_avg_local (45), running_avg (45), mog2 (64).
+- A frame is positive if red, green, yellow or white pixels cover ≥ 0.1 % of it (the bench rule).
+- Scores: frame F1 and event F1, pooled over sequences, 95 % bootstrap over sequences.
+- Edge claim: fly_coherent minus the best classic (running_avg_local, running_avg or mog2, best by frame F1), Δ frame F1 interval > 0.
+
+R8-T, tripwire direction, no fitting:
+- Line choice and ground-truth crossing rule as in R6, but per object: each object colour has its own GT centroid tripwire, and GT crossings are the union.
+- Methods: coherent Reichardt, farneback and centroid at R1 settings.
+- Bars as in R6: Reichardt direction ≥ 95 % and wrong-way quiet ≥ 95 %.
+- Edge claim vs the better classic, as in R6.
+
+### R8 results (`tools/fly_r8.py detect|wire`; data in `bench/fly_r8/`)
+
+R8-D (20 sequences, fixed settings):
+
+| Detector | Frame F1 [95 %] | Event F1 | FA/h |
+|---|---|---|---|
+| running_avg_local | 0.940 [0.908, 0.970] | 1.000 | 0 |
+| fly_hybrid | 0.939 [0.898, 0.973] | 1.000 | 0 |
+| running_avg | 0.929 [0.892, 0.962] | 1.000 | 0 |
+| mog2 | 0.903 [0.844, 0.955] | 1.000 | 0 |
+| fly_coherent | 0.900 [0.851, 0.944] | 1.000 | 0 |
+
+Edge (fly_coherent − running_avg_local): Δ frame F1 −0.039 [−0.084, −0.009]. Verdict: **classic ahead**. The coherence filter drops frames where people turn or stop.
+
+R8-T (28 GT crossings in 19 sequences):
+
+| Method | Direction correct [95 %] | Wrong-way quiet | Spurious alerts/h |
+|---|---|---|---|
+| Reichardt | 85.7 % [68.5, 94.3] | 100 % (n = 15) | 21 |
+| Farnebäck | 89.3 % [72.8, 96.3] | 80 % | 10.5 |
+| Centroid | 78.6 % [60.5, 89.8] | 80 % | 0 |
+
+- Bar: **FAIL**.
+- Edge vs Farnebäck: Δ −3.6 points [−11.1, 0.0]. Verdict: **no**.
+- Fresh public data agrees with CDnet: Reichardt ties optical flow on direction and is not better than running_avg_local for detection.

@@ -109,8 +109,8 @@ def cmd_run(args):
     print(report())
 
 
-def report():
-    p = OUT / "raw.json"
+def report(p: Path | None = None, title: str = "R6 tripwire on real CDnet footage (49 clips, no fitting)"):
+    p = p or OUT / "raw.json"
     if not p.is_file():
         return "R6: not run"
     res = [r for r in json.loads(p.read_text())]
@@ -130,7 +130,7 @@ def report():
     groups = {"ALL": res}
     for r in res:
         groups.setdefault(r["clip"].split("/")[0], []).append(r)
-    lines = ["### R6 tripwire on real CDnet footage (49 clips, no fitting)", "",
+    lines = [f"### {title}", "",
              "| set | clips | method | GT crossings | direction correct [95 %] | wrong-way quiet [95 %] | allowed alerted | spurious alerts / h |",
              "|---|---|---|---|---|---|---|---|"]
     S = {}
@@ -158,7 +158,7 @@ def report():
                                                ("classic ahead" if hi[0] < 0 else "no"))
     used = sum(1 for r in res if r["gts"])
     lines += ["", f"Clips with ≥ 1 GT crossing: {used} of {len(res)}. Lines: " +
-              ", ".join(f"{r['clip'].split('/')[1]} {r['line'][0]}{r['line'][1]}" for r in res if r["gts"]),
+              ", ".join(f"{r['clip'].split('/')[-1]} {r['line'][0]}{r['line'][1]}" for r in res if r["gts"]),
               "", f"Bar (reichardt, ALL): direction {s['acc'][0] * 100:.1f} %, wrong-way quiet {s['wrong_quiet'][0] * 100:.1f} % → **{v}**",
               f"Edge vs {classic}: Δ direction {point[0] * 100:+.1f} pts [{lo[0] * 100:+.1f}, {hi[0] * 100:+.1f}]; "
               f"Δ spurious/h {point[1]:+.1f} [{lo[1]:+.1f}, {hi[1]:+.1f}] → **{edge}**"]

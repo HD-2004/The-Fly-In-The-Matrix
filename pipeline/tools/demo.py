@@ -85,6 +85,13 @@ class Inbox:
                 self.wfile.write(out)
 
             def do_GET(self):
+                if self.path == "/api/messages":  # message list, for tools/soak.py
+                    data = json.dumps([{"t": m["t"], "method": m["method"]} for m in inbox.messages]).encode()
+                    self.send_response(200)
+                    self.send_header("content-type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
                 rows = []
                 for m in reversed(inbox.messages):
                     text = m.get("caption") or m.get("text") or ""
