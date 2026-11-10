@@ -1384,3 +1384,19 @@ Calibration: alert recall was 0.25 for N = 1, 2 and 4. Only the first walker in 
 - mog2 already solves the fan and road cases (alert recall 1.00), because it learns repeating backgrounds. Nothing fixes the insects case yet.
 - Untested idea for later: a higher cut-off (about 0.7) may separate insects from walkers (0.48 vs 0.84 median). It would need a new pre-registered test with fresh seeds. It cannot help with the fan.
 - The CDnet "alert recall" column is not meaningful. CDnet ground-truth events are long and frame-based, so it is left out of the verdict, as planned.
+
+### Phase 2 results (`tools/fly_p2.py speed|calib`; data in `bench/fly_p2/`)
+
+| Variant | ms/frame (200 rows) | Calib direction | Calib night F1 | Score |
+|---|---|---|---|---|
+| V0 baseline | 1.11 | 0.940 | 0.764 | 0.852 |
+| V1 two-quadrant ON/OFF | 1.85 | dropped (speed) | | |
+| V2 ON/OFF, mixed 0.5 | 1.86 | dropped (speed) | | |
+| V3 three-arm (k 4) | 1.49 | 0.922 | 0.784 | 0.853 |
+| V4 multi-offset (1, 2, 4) | 1.49 | 0.952 | 0.759 | 0.855 |
+| V5 adaptation (2 s) | 1.22 | 0.937 | 0.763 | 0.850 |
+
+- Pick rule: beat V0 by at least 0.01. No variant does (the best is V4, +0.003). Verdict: **no variant**. Phase 2 ends at calibration, and confirmation is not run.
+- Trade-offs seen, on calibration data only and not confirmed: V4 gains direction (+0.012); V3 gains night F1 (+0.020) but loses direction (−0.018).
+- The ON/OFF split costs about 0.75 ms extra in numpy; it would need a faster build to be tested.
+- `tau_from_dt` was not run. CDnet stores its lowFramerate clips at a nominal 25 fps, so the measured frame interval is always 0.04 s and the option cannot act. It needs real time stamps.
