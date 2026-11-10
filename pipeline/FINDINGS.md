@@ -909,3 +909,72 @@ R8-T (28 GT crossings in 19 sequences):
 - Bar: **FAIL**.
 - Edge vs Farnebäck: Δ −3.6 points [−11.1, 0.0]. Verdict: **no**.
 - Fresh public data agrees with CDnet: Reichardt ties optical flow on direction and is not better than running_avg_local for detection.
+
+## 42 pain-point cases (pre-registered 2026-11-10, before any case was generated or run)
+
+Runner: `tools/fly42.py`. No fitting: every detector uses the fixed setting it already has.
+- Classic: running_avg 45, running_avg_local 45, mog2 64. running_avg_stab is added for camera-motion cases 15-18 and 41.
+- Fly: reichardt 0.016, fly_hybrid (vote 0.002), fly_coherent (c 0.3), reichardt_ego (ReichardtPlus ego=True, 0.016).
+
+Kinds of case:
+- **real**: an effect is added to 6 CDnet clips with people and real masks (baseline pedestrians, office, PETS2006; shadow backdoor, peopleInShade; thermal corridor). At most the first 1500 frames of each clip. Unit = clip.
+- **syn**: walkers made on the PC (as in edge8) on the 6 static CDnet medians, with the nuisance drawn in. 4 passes per background with 8 s gaps. GT = the target named in the case. Unit = background.
+- **las**: unused LASIESTA camera-motion sequences. Unit = sequence.
+- **wire**: tripwire direction as in R1. Coherent Reichardt is the fly side; farneback and centroid are the classic side. Unit = stream.
+- **loom**: approach vs not, threshold-free AUC. Fly side: LGMD peak rise. Classic side: slope of the running_avg_local foreground area. Unit = trial.
+
+Verdict per case:
+- Each side's best detector is picked by event F1, then FA/h, then frame F1 (point estimates).
+- Δ = fly best − classic best, with a 95 % bootstrap over units (1000 resamples).
+- **fly** if any of these holds with the interval on the fly side of 0, and none holds the other way: Δ event F1 ≥ +0.03; Δ FA/h ≤ −1.0; Δ frame F1 ≥ +0.03. For las, frame F1 is checked first, because sequences are 10-17 s long.
+- **classic** for the mirror case. **mixed** if both hold. **tie** otherwise.
+- wire: Δ direction correct, margin 0.03. loom: Δ AUC, margin 0.05.
+
+Cases (GT = what should alert):
+- Light (real unless noted): 1 headlight sweeps at night (syn, dark, bright blob, GT walkers); 2 tree-shadow dapple; 3 sun glints; 4 TV screen; 5 rolling lamp bands; 6 lightning; 7 local street light on/off; 8 night walker with flashlight (syn); 9 day/night IR switch; 10 drifting window light.
+- Weather and lens: 11 raindrops on lens; 12 fog drifting; 13 insects near the lens (syn, night); 14 waving spider web; 15 small shake (las SM 04-09); 16 strong shake (las SM 10-12); 17 slow pan (las SM 01-03); 18 handheld (las MC); 19 autofocus blur pulses; 20 veiling glare and dirt.
+- Moving background: 21 ceiling fan (syn); 22 flapping flag; 23 swaying branch at a tripwire (wire); 24 busy road behind a yard (syn, GT people only); 25 moving clouds (syn).
+- People and objects (syn unless noted): 26 walking toward the camera; 27 walking away; 28 approach vs pass (loom); 29 creeping at 0.1 px/frame; 30 walker behind fence bars; 31 crowd of 3 in one lane (wire); 32 two people passing in one lane (wire); 33 pet (GT person only); 34 bird, small and fast (GT bird); 35 thrown ball (GT ball); 36 door swings open (GT door); 37 car arriving at night with glare (GT car).
+- Camera and stream (real unless noted): 38 dropped frames; 39 changing frame rate; 40 temporal noise-reduction smear; 41 rolling-shutter wobble; 42 fisheye (syn).
+
+### 42 cases, first run: control check (added after the run, before any reading of the syn verdicts)
+
+A control case 0 (the same synthetic walkers, no nuisance) was run after the 42 cases. Result: fly reichardt frame F1 0.95 vs running_avg 0.43, a Δ of +0.525 [+0.277, +0.817]. Verdict: "fly". So in this generator the fly side wins with no nuisance at all.
+- Cause: the walkers have ±30 % contrast, about 30 grey levels, which is below the classic fixed threshold of 45. Brightness-normalised Reichardt still sees them. This is the threshold-placement effect already found in edge8, not a nuisance effect.
+- The 16 syn verdicts of the first run are therefore **not valid** as nuisance tests. They are kept in `bench/fly42/` and not counted.
+
+**Syn rerun (v2), pre-registered now:**
+- Walker contrast is ±60 % for day scenes; night cases keep their own contrast. Everything else is unchanged: seeds, nuisances and rule.
+- Output goes to `bench/fly42v2/`.
+- A syn case counts only if control case 0 is a **tie** in v2. Each syn Δ is also reported minus the control's Δ.
+
+### 42 cases: results (`tools/fly42.py run` and `run --v2`; data in `bench/fly42/` and `bench/fly42v2/`)
+
+The v2 control (case 0) is a **tie**: Δ frame F1 −0.000 [−0.008, +0.010], so the v2 syn cases count. The final verdicts use v1 for real, las, wire and loom cases (26) and v2 for syn cases (16).
+
+**Tally of 42: fly 2, classic 9, tie 31.**
+
+| # | Case | Fly best vs classic best | Main Δ [95 %] | Verdict |
+|---|---|---|---|---|
+| 1 | headlight sweep (night) | fly_coherent vs running_avg_local | frame F1 +0.037 [+0.007, +0.070] | **fly** |
+| 13 | insects near lens (night) | fly_coherent vs running_avg_local | frame F1 +0.072 [+0.055, +0.088] | **fly** |
+| 18 | handheld camera (LASIESTA MC) | reichardt_ego vs mog2 | frame F1 −0.062 [−0.127, −0.033] | classic |
+| 20 | glare and dirt | reichardt vs running_avg | frame F1 −0.139 [−0.222, −0.024] | classic |
+| 21 | ceiling fan | reichardt_ego vs mog2 | frame F1 −0.230 [−0.280, −0.186] | classic |
+| 23 | branch at tripwire | coherent Reichardt vs farneback | direction −0.150 [−0.250, −0.067] | classic |
+| 24 | busy road | fly_coherent vs mog2 | frame F1 −0.284 [−0.305, −0.266] | classic |
+| 29 | creeping 0.1 px/frame | fly_hybrid vs mog2 | frame F1 −0.143 [−0.380, −0.004] | classic |
+| 31 | crowd in one lane | coherent Reichardt vs farneback | direction −0.056 [−0.094, −0.017] | classic |
+| 33 | pet (GT person only) | reichardt_ego vs mog2 | frame F1 −0.094 [−0.119, −0.079] | classic |
+| 37 | car at night with glare | fly_coherent vs mog2 | frame F1 −0.110 [−0.144, −0.072] | classic |
+
+Ties (31): 2-12, 14-17, 19, 22, 25-28, 30, 32, 34-36, 38-42.
+
+Notes:
+- Event F1 is 1.00 for both sides in most cases. A nuisance that never stops makes one long event, and that event overlaps the real one. Only frame F1 separates the detectors there.
+- Both fly wins are at night. The coherence filter ignores large, blurry, erratic or sweeping bright blobs better than running_avg_local. The margins are small: +0.04 and +0.07 frame F1.
+- mog2 beats every fly variant on repeating nuisances (fan, cars on a road, pet) and on very slow creeping.
+- Fly shake cancel (reichardt_ego) did not help on real shaky or handheld LASIESTA footage. Cases 15-17 are ties; case 18 favours classic.
+- Bird (34) and thrown ball (35): no detector finds them. They are below the minimum area at 100 analysis rows.
+- Loom (28): LGMD AUC 0.576 vs area growth 0.597. Tie. Its classic side uses threshold 45 at ±30 % contrast, so it may be handicapped too. The result is a tie either way.
+- First-run syn verdicts (v1, 9 "fly") were withdrawn by the control check. They came from walker contrast below the classic threshold, not from the nuisances.
