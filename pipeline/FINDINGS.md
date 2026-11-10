@@ -1121,3 +1121,19 @@ Changes to fly_coherent (options, defaults unchanged):
 Runner: `tools/fly_n7.py`. Same sets as N6 with new seeds: busy 6000+, night 6100+, control 6150+; plus R1, R2, R3.
 - Test A: fly_coherent_mog2 at 200s with fly_height 100 and hold 1 s. Pass = the N6 bars, unchanged.
 - Test B (efficiency): fly_coherent (local) at 200s with fly_height 100 and hold 1 s, vs fly_coherent@200s as in N5. Pass = Δ frame F1 ≥ −0.01 (point) on every set, FA/h no higher, and cost ≤ 1.7 ms.
+
+## Soak run (`tools/soak.py`; data in `bench/soak/`)
+
+Planned for 24 h. All processes stopped together at 13:19, after 5.7 h. There was no error in the log and no low-disk stop. The host session restarted around then. The user then asked to end the run, and it was not restarted. The checks below cover the 5.7 h only.
+
+| Measure | Hour 1 | End (5.7 h) |
+|---|---|---|
+| Processes | 15 | 15 (none died) |
+| Memory, largest process | 75.2 MB | 86.0 MB (+10.8) |
+| Memory, all | 553.6 MB | 645.8 MB (+92.2) |
+| Handles | 4370 | 4479 (+2.5 %) |
+| Events per full hour | 176-180 | |
+| Storage | 4.8 GB | 12.6 GB (about 23 MB/min, 2 cameras) |
+| Dashboard failures | 0 | |
+
+All 5 checks: **pass**. This is a 5.7 h result, not 24 h. Total memory grew by about 16 MB/h. That is too little time to call it a leak; a longer run would be needed.
