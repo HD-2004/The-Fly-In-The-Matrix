@@ -170,6 +170,14 @@ def _augment(img: np.ndarray, ts: float, kind: str | None) -> np.ndarray:
     return img
 
 
+def flag_frames(spec: dict, min_gt_pct: float = 0.1):
+    """Streaming frames with the ground truth reduced to one flag per frame (PLAN.md 0.1).
+    Same rule as run_clip: a frame is positive if >= min_gt_pct % of its pixels are 255."""
+    fps = float(spec.get("fps", 25.0))
+    for ts, img, gt, ev in _cdnet_frames(Path(spec["cdnet"]), fps, spec.get("augment")):
+        yield ts, img, (None if gt is None else bool(float((gt == 255).mean()) >= min_gt_pct / 100.0)), ev
+
+
 def load_frames(spec: dict) -> list:
     """Decode a clip once: list of (ts, gray, gt, evaluated). Used by tune tools."""
     fps = float(spec.get("fps", 25.0))
@@ -349,8 +357,9 @@ def fmt(v: float, ci: tuple[float, float] | None = None, digits: int = 2) -> str
 
 def report(results: list[ClipResult], names: list[str], boot: int) -> tuple[str, dict]:
     summary: dict = {}
-    lines = ["| Detector | Event P | Event R | Event F1 | False alarms / cam-hour | Latency s | Frame F1 | CPU % of 1 core | ms/frame |",
-             "|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| Detector | Event P | Event R | Event F1 | False alarms / cam-hour | Latency s | Frame F1 | CPU % of 1 core | ms/frame "
+             "| o2o F1 | mean IoU | onset s |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for n in names:
         rows = [clip_counts(r, n) for r in results]
         m, ci = pooled(rows), bootstrap(rows, boot)
@@ -358,7 +367,8 @@ def report(results: list[ClipResult], names: list[str], boot: int) -> tuple[str,
         lines.append(f"| {n} | {fmt(m['event_precision'], ci['event_precision'])} | {fmt(m['event_recall'], ci['event_recall'])}"
                      f" | {fmt(m['event_f1'], ci['event_f1'])} | {fmt(m['false_alarms_per_hour'], ci['false_alarms_per_hour'], 1)}"
                      f" | {fmt(m['latency_s'], ci['latency_s'])} | {fmt(m['frame_f1'], ci['frame_f1'])}"
-                     f" | {fmt(m['cpu_pct_one_core'], ci['cpu_pct_one_core'], 1)} | {fmt(m['ms_per_frame'])} |")
+                     f" | {fmt(m['cpu_pct_one_core'], ci['cpu_pct_one_core'], 1)} | {fmt(m['ms_per_frame'])}"
+                     f" | {fmt(m['o2o_f1'], ci['o2o_f1'])} | {fmt(m['mean_iou'], ci['mean_iou'])} | {fmt(m['onset_error_s'])} |")
     scenes = sorted({r.scene for r in results})
     lines += ["", "Per scene (event F1 / false alarms per cam-hour / frame F1):", "",
               "| Scene | clips | minutes | " + " | ".join(names) + " |", "|---|---|---|" + "---|" * len(names)]

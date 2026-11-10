@@ -193,3 +193,44 @@ def test_fly_coherent_box_blur_option():
     import pytest as _pt
     with _pt.raises(ValueError):
         FlyCoherent(cfg, local_blur="nope")
+
+
+def test_fly_coherent_gate_lets_events_close():
+    from camwatch.detector.fly import FlyCoherent
+
+    cfg = DetectConfig().model_copy(update={"analysis_height": 200, "min_area_pct": 0.02})
+    det = FlyCoherent(cfg, gate_s=1.0)
+    moving = [det.process(img, ts).motion for ts, img in _block_frames(+1)]
+    assert any(moving)  # a one-way walker opens the gate
+    # flicker only (no coherent motion): the gate shuts within ~1 s and nothing counts
+    rng = np.random.default_rng(3)
+    base = np.clip(120 + rng.normal(0, 20, (240, 320)), 0, 255).astype(np.uint8)
+    t0 = 80 / 25.0
+    late = []
+    for i in range(75):
+        img = base.copy()
+        img[60:120, 60:120] = 200 if i % 2 else 40  # blinking patch, no direction
+        late.append(det.process(img, t0 + i / 25.0).motion)
+    assert not any(late[40:])
+
+
+def _mean_rh(**kw):
+    from camwatch.detector.experimental import ReichardtPlus
+
+    det = ReichardtPlus(DetectConfig(), threshold=0.002, **kw)
+    acc = []
+    for ts, img in _block_frames(+1):
+        det.process(img, ts)
+        if det.last_rh is not None:
+            acc.append(float(det.last_rh.sum()))
+    return acc, det
+
+
+def test_reichardt_variants_keep_direction_and_mixed1_equals_classic():
+    base, d0 = _mean_rh()
+    same, d1 = _mean_rh(mixed_w=1.0)
+    assert np.allclose(base, same, rtol=1e-4, atol=1e-6)  # 4-quadrant split with weight 1 is the classic detector
+    assert sum(base) > 0  # left -> right motion gives positive horizontal output
+    for kw in ({"mixed_w": 0.0}, {"arm3_k": 4.0}, {"offsets": (1, 2, 4)}, {"tau_from_dt": True}, {"adapt_s": 2.0}):
+        acc, _ = _mean_rh(**kw)
+        assert sum(acc) > 0, kw

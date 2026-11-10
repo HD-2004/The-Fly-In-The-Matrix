@@ -1,0 +1,163 @@
+{
+ "ranges": [
+  [
+   8,
+   9,
+   "edge8 t8 direction rng"
+  ],
+  [
+   100,
+   140,
+   "KR2 calibration (texture)"
+  ],
+  [
+   200,
+   240,
+   "R1 calib texture"
+  ],
+  [
+   300,
+   340,
+   "R1 calib backgrounds"
+  ],
+  [
+   500,
+   520,
+   "edge8 walkers"
+  ],
+  [
+   4200,
+   4300,
+   "fly42 real/syn/las"
+  ],
+  [
+   4300,
+   4400,
+   "fly42 wire cases 23, 31, 32 (seed = 4300 + 100*case + ...)"
+  ],
+  [
+   4400,
+   4410,
+   "fly42 loom"
+  ],
+  [
+   5200,
+   5260,
+   "N1"
+  ],
+  [
+   5300,
+   5320,
+   "N2 syn"
+  ],
+  [
+   5400,
+   5420,
+   "N3 bird+ball"
+  ],
+  [
+   5450,
+   5460,
+   "N3 control"
+  ],
+  [
+   5600,
+   5620,
+   "N5 S1"
+  ],
+  [
+   5650,
+   5660,
+   "N5 S3 / merge-window control"
+  ],
+  [
+   5700,
+   5720,
+   "N5 S2 / merge-window I, H"
+  ],
+  [
+   5800,
+   5830,
+   "N6 busy"
+  ],
+  [
+   5900,
+   5920,
+   "N6 night"
+  ],
+  [
+   5950,
+   5960,
+   "N6 control"
+  ],
+  [
+   6000,
+   6030,
+   "N7 busy"
+  ],
+  [
+   6100,
+   6120,
+   "N7 night"
+  ],
+  [
+   6150,
+   6160,
+   "N7 control"
+  ],
+  [
+   7000,
+   7020,
+   "phase 1 calibration (cases 13, 21)"
+  ],
+  [
+   7100,
+   7160,
+   "phase 1 test (cases 13, 1, 0, 21, 24)"
+  ],
+  [
+   7600,
+   7700,
+   "phase 2 calibration (direction streams, night)"
+  ],
+  [
+   7700,
+   7800,
+   "phase 2 confirmation (direction streams, night)"
+  ],
+  [
+   9000,
+   9400,
+   "KR2 test (9000 + 100*case + bg)"
+  ],
+  [
+   9100,
+   9500,
+   "R1-T / R4 train (overlaps KR2 numbering; tools differ)"
+  ],
+  [
+   9300,
+   9700,
+   "R2 test / R4 train"
+  ],
+  [
+   9500,
+   9900,
+   "R3 / KR4 syn"
+  ],
+  [
+   9700,
+   10100,
+   "R4 test"
+  ],
+  [
+   9900,
+   10300,
+   "R5 test"
+  ]
+ ],
+ "data_seen": [
+  "CDnet 2014: all 53 clips (tests and tuning)",
+  "LASIESTA: all 48 sequences (R8, fly42 cases 15-18)"
+ ]
+}

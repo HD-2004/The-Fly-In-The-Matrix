@@ -241,7 +241,7 @@ def real_frames(case, clip, seed):
 
 
 # ------------------------------------------------------------------ syn cases
-def syn_frames(case, bg, seed, walk_gain=WALK_GAIN):
+def syn_frames(case, bg, seed, walk_gain=WALK_GAIN, gap=200):
     """Yields (ts, gray, gt, True). Timeline: 4 passes; a pass = target event then an 8 s gap."""
     rng = np.random.default_rng(seed)
     night = case in (1, 8, 13, 37)
@@ -366,7 +366,7 @@ def syn_frames(case, bg, seed, walk_gain=WALK_GAIN):
                     img = bars(img)
                 yield emit(img, px >= 77)
         # ---------------- 8 s gap, with the case's nuisance
-        for g in range(200):
+        for g in range(gap):  # 8 s by default; phase 1 uses 45 s
             img = frame()
             if case == 1 and g < 80:  # headlights sweep through the empty scene
                 if g == 0:

@@ -37,13 +37,54 @@ class ReichardtPlus(ReichardtDetector):
     name = "reichardt_plus"
 
     def __init__(self, cfg, mask_polygons=None, threshold=0.016, norm="local", ego=False, inhibit=False,
-                 tile=16, fps_hint=25.0, **kw):
+                 tile=16, fps_hint=25.0, mixed_w=None, arm3_k=0.0, offsets=None, tau_from_dt=False,
+                 adapt_s=0.0, **kw):
         super().__init__(cfg, mask_polygons, threshold=threshold, **kw)
         self.norm, self.ego, self.inhibit, self.tile = norm, ego, inhibit, tile
+        # Phase 2 variants (PLAN.md 2.2-2.7). All off by default; the default path is unchanged.
+        #   mixed_w: ON/OFF split (T4/T5 style); weight of the mixed ON x OFF quadrants (1 = classic, 0 = 2-quadrant)
+        #   arm3_k:  three-arm detector, null-side delayed arm divides (Barlow-Levick) with strength k
+        #   offsets: pool several pixel distances, e.g. (1, 2, 4)
+        #   tau_from_dt: delay tau follows the measured frame interval; adapt_s: motion adaptation time constant
+        self.mixed_w, self.arm3_k, self.offsets = mixed_w, float(arm3_k), tuple(offsets) if offsets else None
+        self.tau_from_dt, self.adapt_s = bool(tau_from_dt), float(adapt_s)
+        self.variant = self.mixed_w is not None or self.arm3_k > 0 or self.offsets is not None
+        self._dts: list[float] = []
+        self._adapt = None
         if fps_hint < 5:  # low frame rate: delay must be about one frame interval
             self.tau_s = 0.5 / fps_hint
             self.adapt_tau_s = max(self.adapt_tau_s, 10.0 / fps_hint)
         self.last_rh = self.last_rv = None
+
+    @staticmethod
+    def _hr_axis(d, s, o, axis, mixed_w, arm3_k):
+        """Signed motion along one axis at offset o; result has the input's shape (zeros at the edge)."""
+        if axis == 1:
+            d_, s_ = d, s
+        else:
+            d_, s_ = d.T, s.T
+        out = np.zeros_like(d_)
+        if arm3_k > 0:  # three-arm: left delayed x centre, divided by the right (null-side) delayed arm
+            dl, sc, dr = d_[:, :-2 * o], s_[:, o:-o], d_[:, 2 * o:]
+            right = dl * sc / (1.0 + arm3_k * np.abs(dr))
+            left = dr * sc / (1.0 + arm3_k * np.abs(dl))
+            out[:, o:-o] = right - left
+        elif mixed_w is not None:  # ON/OFF split: same-polarity quadrants weight 1, mixed quadrants weight mixed_w
+            dp, dn, sp, sn = np.maximum(d_, 0), np.maximum(-d_, 0), np.maximum(s_, 0), np.maximum(-s_, 0)
+
+            def q(a_d, b_s, a_s, b_d):
+                return a_d[:, :-o] * b_s[:, o:] - a_s[:, :-o] * b_d[:, o:]
+            out[:, :-o] = (q(dp, sp, sp, dp) + q(dn, sn, sn, dn)
+                           - mixed_w * (q(dp, sn, sp, dn) + q(dn, sp, sn, dp)))
+        else:
+            out[:, :-o] = d_[:, :-o] * s_[:, o:] - s_[:, :-o] * d_[:, o:]
+        return out if axis == 1 else out.T
+
+    def _variant_hr(self, d, s):
+        offs = self.offsets or (self.offset,)
+        rh = sum(self._hr_axis(d, s, o, 1, self.mixed_w, self.arm3_k) for o in offs) / len(offs)
+        rv = sum(self._hr_axis(d, s, o, 0, self.mixed_w, self.arm3_k) for o in offs) / len(offs)
+        return rh.astype(np.float32), rv.astype(np.float32)
 
     def _tile_mean(self, a: np.ndarray) -> np.ndarray:
         k = self.tile
@@ -61,12 +102,27 @@ class ReichardtPlus(ReichardtDetector):
         else:
             sig = (x - self.mean) / np.maximum(self.mean, 8 / 255)
         prev = self.delayed
-        self.delayed = prev + self._alpha(dt, self.tau_s) * (sig - prev)
+        tau = self.tau_s
+        if self.tau_from_dt:  # phase 2: delay follows the measured frame interval (median of the last 25)
+            self._dts.append(dt)
+            self._dts = self._dts[-25:]
+            tau = max(self.tau_s, 1.2 * float(np.median(self._dts)))
+        self.delayed = prev + self._alpha(dt, tau) * (sig - prev)
         d, s, o = self.delayed, sig, self.offset
-        rh = np.zeros_like(x)
-        rv = np.zeros_like(x)
-        rh[:, :-o] = d[:, :-o] * s[:, o:] - s[:, :-o] * d[:, o:]
-        rv[:-o, :] = d[:-o, :] * s[o:, :] - s[:-o, :] * d[o:, :]
+        if self.variant:
+            rh, rv = self._variant_hr(d, s)
+        else:
+            rh = np.zeros_like(x)
+            rv = np.zeros_like(x)
+            rh[:, :-o] = d[:, :-o] * s[:, o:] - s[:, :-o] * d[:, o:]
+            rv[:-o, :] = d[:-o, :] * s[o:, :] - s[:-o, :] * d[o:, :]
+        if self.adapt_s > 0:  # phase 2: motion adaptation, gain falls under steady local motion
+            e = np.abs(rh) + np.abs(rv)
+            if self._adapt is None:
+                self._adapt = np.zeros_like(e)
+            self._adapt += self._alpha(dt, self.adapt_s) * (e - self._adapt)
+            g = 1.0 / (1.0 + self._adapt / 0.01)
+            rh, rv = rh * g, rv * g
         if self.ego:  # remove the wide-field component (camera motion)
             rh = rh - np.median(rh) - 0.8 * (self._tile_mean(rh) - np.median(rh))
             rv = rv - np.median(rv) - 0.8 * (self._tile_mean(rv) - np.median(rv))

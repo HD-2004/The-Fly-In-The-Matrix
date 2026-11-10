@@ -1284,3 +1284,84 @@ Reading:
 - The "merged" count is not reliable on its own. It counts an event that reaches two walkers within the 1 s tolerance, so a long event spanning an 8 s gap is counted. One-to-one matching is the better measure.
 - The synthetic sets give nearly identical units, so their intervals collapse to a point.
 - Old results are unchanged. One-to-one scoring is added as new columns.
+
+## Plan phase 0: groundwork (2026-11-11; plan in `PLAN.md`)
+
+Done:
+- 0.1 `bench.flag_frames()` streams frames with the ground truth reduced to one flag per frame, so tests can run without holding every frame in memory. 
+- 0.2 `fly_kr.run_pool` limits workers to the plan maximum (3) and to free RAM (1.5 GB per worker, 2 GB kept free).
+- 0.3 `tools/detcache.py` saves detector outputs once and rescores them later, so no detector is rerun.
+- 0.4 `bench.report` adds one-to-one F1, mean IoU and onset error.
+- 0.6 `tests/test_tools.py` checks three things: fly detector outputs match `bench/fly_equiv/before.json` (the first 120 frames, two settings); cache rescoring equals a full run; the seed registry refuses reuse.
+- 0.7 The seed registry is `tools/seeds.py`, with the list in `bench/used_seeds.json`. Earlier ranges were added by hand from this file.
+
+0.5 rescore N2, N3, N5 with one-to-one matching (pre-registered; report only, no verdict):
+- Tool: `tools/rescore_o2o.py`. It reruns the exact N2, N3 and N5 jobs (same seeds) into `bench/rescore_o2o/`.
+- Gate: every old field (event counts, frame counts, false alarms) must equal the original JSONs, row by row. If any differs, the rescore is void and is not reported.
+- Then report o2o F1 next to event F1 for each set and detector.
+
+## Plan phase 1: alerts for people who arrive during nuisance motion (pre-registered 2026-11-11, before any phase-1 code or run)
+
+Problem (FINDINGS "Investigation: late onset"): insect motion keeps a `running_avg_local` event open. With the product's 30 s merge window, a person who arrives later inside that event opens no new event, so no new Zalo alert is sent.
+
+Candidates (presence = running_avg_local 45 at 200 rows, min area 0.02 %):
+- `fly_coherent` (existing: only coherent boxes count as motion).
+- `fly_gate(N)`: presence boxes count as motion only if a coherent box (the fly_coherent rule, c 0.3) was seen within the last N seconds, N in {1, 2, 4}.
+- Classic side: running_avg_local (the product default) and mog2 (64), both at 200 rows.
+
+Data: the synthetic generator (walker contrast 0.6) with the gap between passes set to 45 s, longer than the product merge window. Four passes per unit, six backgrounds. Product RecordConfig and StateConfig (merge window 30 s).
+- Calibration (seeds 7000-7019, claimed): case 13 insects, case 21 fan.
+- Test (seeds 7100-7159, claimed): case 13 insects, 1 headlights, 0 control, 21 fan, 24 road.
+- Held-out real: the 28 CDnet runs (seen before; no fitting on them).
+
+Measures, per walker (ground-truth event):
+- **alert recall**: a predicted event *starts* between 1 s before and 3 s after the walker appears (a new event means a new alert).
+- **false opens/h**: predicted event starts not within 1 s of any walker, per hour.
+- On CDnet: event F1 and FA/h as before.
+
+Choosing N: highest mean alert recall over the calibration sets (cases 13, 21). Ties go to the larger N.
+
+Pass bars for the chosen candidate (fly_gate(N) or fly_coherent, whichever has the higher test insect alert recall), vs running_avg_local:
+- (a) insects: alert recall at least +0.25, with the 95 % bootstrap interval (over units) above 0;
+- (b) cases 0, 1, 21, 24: alert recall no more than 0.05 below (point), and false opens/h no more than 1.0 above;
+- (c) held-out CDnet: event F1 no more than 0.01 below, FA/h no more than 1.0 above (point);
+- (d) cost at most 2.0 ms per 640x360 frame, one thread.
+
+Pass = candidate for a product option, off by default. Fail = recorded, and no product change.
+
+## Plan phase 2: fly motion detector bake-off (pre-registered 2026-11-11, before any phase-2 run)
+
+Variants of the Reichardt correlator (`ReichardtPlus` options; all off by default, default outputs unchanged — checked by `tests/test_tools.py`):
+- V0 baseline (classic Hassenstein-Reichardt, offset 2).
+- V1 ON/OFF split, two-quadrant (`mixed_w=0`: only ON×ON and OFF×OFF, like T4/T5 cells).
+- V2 ON/OFF split, mixed quadrants at half weight (`mixed_w=0.5`).
+- V3 three-arm detector (`arm3_k=4`: preferred-side product divided by the null-side delayed arm, Barlow-Levick style).
+- V4 multi-offset pooling (`offsets=(1, 2, 4)`).
+- V5 motion adaptation (`adapt_s=2`).
+- `tau_from_dt` has no effect at 25 fps (tau stays 0.1 s). It is reported only, on the 4 CDnet lowFramerate clips (seen data, no fitting).
+
+Gate 0, speed: the variant alone, 640x360 at 200 rows, one thread, at most 1.5 ms per frame. Slower variants are dropped.
+
+Calibration (seeds 7600-7699, claimed):
+- Direction: tripwire streams as in R1 (4 cases, 9 seen backgrounds), coherent tripwire at the R1 setting. Score: direction correct.
+- Night: `fly_coherent` at 200 rows with the variant inside, cases 1 and 13, 6 backgrounds. Score: frame F1.
+- Calibration score = mean of the two. The pick is the best variant that passes gate 0 and beats V0 by at least 0.01. If none does, the phase ends with "no variant".
+
+Confirmation of the pick vs V0 (seeds 7700-7799, claimed):
+- (a) direction correct, R1 test backgrounds (12) × 4 cases: Δ ≥ +0.02, with the 95 % bootstrap over streams above 0;
+- (b) night frame F1 (cases 1, 13): Δ ≥ −0.01 (point);
+- (c) real crossings (R6, 49 CDnet clips; seen, no fitting): Δ direction ≥ −0.02 (point).
+Pass = a candidate option. No default changes.
+
+### Phase 0.5 results (`tools/rescore_o2o.py`; `bench/rescore_o2o/report.md`)
+
+Gate: every old field is identical on N2 (18 rows), N3 (46) and N5 (84). The rescore is valid and the runs are deterministic.
+
+| Set | Detector | Event F1 (old) | o2o F1 [95 %] |
+|---|---|---|---|
+| N2 insects (case 13) | running_avg_local / fly_coherent | 1.000 / 1.000 | 0.400 / 0.400 |
+| N2 real night | running_avg_local / fly_coherent | 1.000 / 1.000 | 0.429 / 0.429 [0.293, 0.632] |
+| N5 S2 synthetic night | running_avg_local / fly_coherent @200s | 1.000 / 1.000 | 0.545 / 0.545 [0.400, 0.685] |
+| N5 R1 held-out CDnet | running_avg_local / fly_coherent @200s | 0.984 / 0.970 | 0.465 / 0.485 [0.379, 0.638] |
+
+Reading: one-to-one matching shows that many-to-one event F1 near 1.0 hides heavy merging, with o2o F1 of 0.40-0.55. Under o2o, fly and classic still tie. No verdict changes; the N2 and N5 frame-F1 verdicts stand. Full tables: `bench/rescore_o2o/report.md`.

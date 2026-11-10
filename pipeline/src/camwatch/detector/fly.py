@@ -103,7 +103,7 @@ class FlyCoherent:
     def __init__(self, cfg: DetectConfig | None = None, mask_polygons=None, local_threshold: float = LOCAL_THRESHOLD,
                  coherence: float = 0.3, tau_s: float = 0.5, energy_floor: float = 0.002, presence: str = "local",
                  mog2_var: float = MOG2_VAR, fly_height: int | None = None, hold_s: float = 0.0,
-                 local_blur: str = "gauss", **_):
+                 local_blur: str = "gauss", gate_s: float | None = None, fly_kw: dict | None = None, **_):
         cfg = cfg or DetectConfig()
         self.cfg = cfg
         if presence == "mog2":  # N6: MOG2 handles repeating backgrounds (fans, roads), coherence handles lights
@@ -119,11 +119,15 @@ class FlyCoherent:
             raise ValueError("presence must be 'local' or 'mog2'")
         if fly_height and fly_height < cfg.analysis_height:  # N7: Reichardt on a smaller picture, boxes scaled to it
             self.fly = ReichardtPlus(cfg.model_copy(update={"analysis_height": int(fly_height)}), mask_polygons,
-                                     threshold=energy_floor)
+                                     threshold=energy_floor, **(fly_kw or {}))
         else:
-            self.fly = ReichardtPlus(cfg, mask_polygons, threshold=energy_floor)
+            self.fly = ReichardtPlus(cfg, mask_polygons, threshold=energy_floor, **(fly_kw or {}))
             self.fly.share_preprocess_from = self.local
         self.hold_s = hold_s  # N7: keep a box that overlaps a coherent box from the last hold_s seconds
+        # Phase 1: when set, all presence boxes count as motion while a coherent box was seen within gate_s
+        # seconds; with no coherent motion for gate_s, nothing counts (insects, flicker), so events can close.
+        self.gate_s = gate_s
+        self._last_coherent = -math.inf
         self._recent: list[tuple[float, tuple]] = []
         self.c, self.tau = coherence, tau_s
         self.sh = self.sv = self.mag = None
@@ -177,6 +181,10 @@ class FlyCoherent:
         if a.gated:
             self._consecutive = 0
             return Detection(ts, False, a.score, [], True)
+        if self.gate_s is not None:
+            if coherent_now:
+                self._last_coherent = ts
+            keep = list(a.boxes) if ts - self._last_coherent <= self.gate_s else []
         self._consecutive = self._consecutive + 1 if keep else 0
         motion = self._consecutive >= self.cfg.min_consecutive_frames
         return Detection(ts, motion, a.score, keep, False, (best[1], best[2]) if best else None)

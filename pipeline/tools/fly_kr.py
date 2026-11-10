@@ -115,9 +115,43 @@ def boot_rows(rows_a, rows_b, fn, boot=BOOT, seed=0):
     return point, np.nanpercentile(bs, 2.5, axis=0), np.nanpercentile(bs, 97.5, axis=0)
 
 
+def free_ram_gb() -> float:
+    """Free physical memory in GB (Windows API; no psutil dependency). 99 if unknown."""
+    try:
+        import ctypes
+
+        class MS(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+        m = MS()
+        m.dwLength = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.ullAvailPhys / 2**30
+    except Exception:  # not Windows or API missing
+        return 99.0
+
+
+GB_PER_WORKER = 1.5  # PLAN.md 0.2: the largest held-out CDnet clips need about 1 GB per worker
+MAX_WORKERS = 3      # PLAN.md rule: at most 3 workers
+
+
+def safe_workers(requested: int, per_gb: float = GB_PER_WORKER, keep_free_gb: float = 2.0) -> int:
+    """Cap a worker count by the plan maximum and by free RAM (keep `keep_free_gb` for the OS)."""
+    by_ram = int(max(0.0, free_ram_gb() - keep_free_gb) // per_gb)
+    return max(1, min(requested, MAX_WORKERS, by_ram))
+
+
 def run_pool(fn, jobs, workers):
     out = []
     ctx = mp.get_context("spawn")
+    w = safe_workers(workers)
+    if w != workers:
+        print(f"  workers {workers} -> {w} (free RAM {free_ram_gb():.1f} GB, max {MAX_WORKERS})", flush=True)
+    workers = w
     with ProcessPoolExecutor(workers, mp_context=ctx) as ex:
         for i, r in enumerate(ex.map(fn, jobs)):
             out.append(r)
