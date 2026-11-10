@@ -1221,3 +1221,21 @@ Speed bar (≤ 1.5 ms): **FAIL**. The box blur saves about 11 %. The accuracy te
 - Unresolved: on the same night set the timing score is mixed. `running_avg_local` has the higher mean IoU (0.193 vs 0.000) and the larger onset error (17.6 s vs 7.4 s). The onset error is not explained yet.
 - Tests: 120 pass. Three default-value assertions were updated to the new defaults (`tests/test_m1_skeleton.py`, `tests/test_fly.py`, `tests/test_m4_dashboard.py`).
 - Demo clips (`storage/demo/data`, 12.29 GB) were deleted on user request. Git does not track them, so this cannot be undone.
+
+## Investigation: "late" onset on night clips (2026-11-11)
+
+Tool: `tools/diag_onset2.py` (read-only; N5 S2 frames, seeds and settings; output `bench/diag_onset2.json`).
+
+Verified:
+- Case 1 (headlights), unit 0: `running_avg_local` starts each event at the walker's entry (onset 0.00 s, IoU 0.66). `running_avg` starts about 7.2 s late. It sees none of the walker's 652 frames at threshold 45 (`tools/diag_onset.py`), and its alerts come after the walker leaves.
+- Case 13 (insects), units 0 and 1: `running_avg_local` gets one merged predicted event, 0.12 s to about 58 s, covering all four walkers. The later walkers' onset errors (14.8, 29.6, 44.4 s) are the distance to that event's start. The first alert is on time.
+- Median onset error per matched event: case 1 `running_avg` 7.14 s, `running_avg_local` 7.4 s; case 13 `running_avg` 8.08 s, `running_avg_local` 22.2 s. Case 1 `running_avg_local` was not traced event by event.
+
+Implications:
+1. The high onset error for `running_avg_local` is a merging effect, not a late alert.
+2. The scoring counts one long event as a match for every walker it covers. Event F1 stays 1.00 and hides the merging. Matching is many-to-one.
+3. Product risk: nuisance motion (insects, in this test) can merge later people into one event. The product's merge window is 30 s (`RecordConfig`). The tests used 5 s, so the risk in the product is probably larger. Not yet tested.
+
+Still open:
+- The 7 s tail after each walker for `running_avg` is not explained.
+- Not done: one-to-one event matching in the scores (needs a new pre-registered rule), and any product change for nuisance merging.

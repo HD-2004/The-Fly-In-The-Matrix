@@ -1,0 +1,16 @@
+{
+ "running_avg": {
+  "gt_events": 48,
+  "no_match": 0,
+  "onset_median_s": 7.16,
+  "onset_mean_s": 7.36,
+  "onset_over_1s": 48
+ },
+ "running_avg_local": {
+  "gt_events": 48,
+  "no_match": 0,
+  "onset_median_s": 14.840000000000002,
+  "onset_mean_s": 17.589166666666667,
+  "onset_over_1s": 30
+ }
+}
