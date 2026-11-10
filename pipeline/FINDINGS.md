@@ -1365,3 +1365,22 @@ Gate: every old field is identical on N2 (18 rows), N3 (46) and N5 (84). The res
 | N5 R1 held-out CDnet | running_avg_local / fly_coherent @200s | 0.984 / 0.970 | 0.465 / 0.485 [0.379, 0.638] |
 
 Reading: one-to-one matching shows that many-to-one event F1 near 1.0 hides heavy merging, with o2o F1 of 0.40-0.55. Under o2o, fly and classic still tie. No verdict changes; the N2 and N5 frame-F1 verdicts stand. Full tables: `bench/rescore_o2o/report.md`.
+
+### Phase 1 results (`tools/fly_p1.py calib|test`; data in `bench/fly_p1/`)
+
+Calibration: alert recall was 0.25 for N = 1, 2 and 4. Only the first walker in each clip got an alert. By the tie rule, N = 4.
+
+| Test set | running_avg_local | mog2 | fly_coherent | fly_gate4 |
+|---|---|---|---|---|
+| insects: alert recall | 0.250 | 0.250 | 0.250 | 0.250 |
+| fan | 0.250 | **1.000** | 0.250 | 0.250 |
+| road | 0.250 | **1.000** | 0.250 | 0.250 |
+| headlights | 1.000 | 0.833 | 1.000 | 1.000 |
+| control | 0.958 | 1.000 | 0.958 | 0.958 |
+| CDnet event F1 / FA/h | 0.984 / 1.2 | 0.984 / 1.2 | 0.970 / 2.3 | 0.969 / 2.3 |
+
+- Verdict, candidate fly_coherent: (a) insects Δ +0.000, so it fails; (c) CDnet FA/h 2.3 vs 1.2, so it fails. **FAIL**. Phase 1 stops here, and task 1.11 is not done.
+- Why: box coherence on frames with only insects has a median of 0.48, and 76 % are at or above the 0.3 cut-off. On walker frames the median is 0.84. For the fan, nuisance frames have a median of 0.90 (100 % ≥ 0.3), because each blade moves one way locally. The coherence filter passes these nuisances, so the event never closes.
+- mog2 already solves the fan and road cases (alert recall 1.00), because it learns repeating backgrounds. Nothing fixes the insects case yet.
+- Untested idea for later: a higher cut-off (about 0.7) may separate insects from walkers (0.48 vs 0.84 median). It would need a new pre-registered test with fresh seeds. It cannot help with the fan.
+- The CDnet "alert recall" column is not meaningful. CDnet ground-truth events are long and frame-based, so it is left out of the verdict, as planned.
