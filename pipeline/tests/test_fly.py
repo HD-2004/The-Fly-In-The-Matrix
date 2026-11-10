@@ -77,7 +77,7 @@ def _cfg(tmp_path, **cam):
 
 def test_tripwires_off_by_default_and_need_fly_hybrid(tmp_path):
     cam = _cfg(tmp_path).cameras[0]
-    assert cam.tripwires == [] and cam.tripwire_gate is False and cam.detector == "running_avg"
+    assert cam.tripwires == [] and cam.tripwire_gate is False and cam.detector == "running_avg_local"
     with pytest.raises(ValueError, match="fly_hybrid"):
         _cfg(tmp_path, tripwires=[WIRE])
     with pytest.raises(ValueError, match="needs at least one"):

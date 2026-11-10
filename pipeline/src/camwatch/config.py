@@ -60,7 +60,7 @@ class CameraConfig(_Model):
     name: str = Field(pattern=r"^[a-z0-9_-]{1,32}$")
     main_url: SecretStr
     sub_url: SecretStr
-    detector: DetectorName = "running_avg"
+    detector: DetectorName = "running_avg_local"  # product default changed 2026-11-11 by user request (FINDINGS.md)
     # polygons in normalized coordinates [[x, y], ...]; masked areas are ignored
     mask: list[list[tuple[float, float]]] = []
     fps: float | None = None  # sub-stream fps if known; used only for reporting
@@ -189,14 +189,14 @@ class AppConfig(_Model):
     cameras: list[CameraConfig] = Field(min_length=1, max_length=4)
     # Product default: 200 analysis rows + min area 0.02 % (FINDINGS.md N3, N5). The DetectConfig class
     # default stays at 100 rows, so the research tools keep the settings their results were run with.
-    detect: DetectConfig = DetectConfig(analysis_height=200, min_area_pct=0.02)
+    detect: DetectConfig = DetectConfig(analysis_height=200, min_area_pct=0.02, threshold=45)
 
     @model_validator(mode="before")
     @classmethod
     def _detect_product_defaults(cls, data):
         # A detect section that leaves these two out gets the same product defaults as no section.
         if isinstance(data, dict) and isinstance(data.get("detect"), dict):
-            d = {"analysis_height": 200, "min_area_pct": 0.02, **data["detect"]}
+            d = {"analysis_height": 200, "min_area_pct": 0.02, "threshold": 45, **data["detect"]}
             data = {**data, "detect": d}
         return data
     record: RecordConfig = RecordConfig()

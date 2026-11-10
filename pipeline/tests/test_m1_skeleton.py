@@ -44,7 +44,7 @@ def test_config_env_substitution_and_defaults(tmp_path):
     assert (r.segment_seconds, r.main_ring_seconds, r.pre_roll_seconds, r.post_roll_seconds) == (10, 30, 5, 10)
     assert (r.merge_window_seconds, r.max_clip_seconds) == (30, 300)
     assert (r.event_retention_days, r.idle_retention_days, r.emergency_free_minutes) == (30, 7, 60)
-    assert cam.detector == "running_avg"
+    assert cam.detector == "running_avg_local"  # product default, changed 2026-11-11 (FINDINGS.md)
     assert cfg.web.bind == "127.0.0.1:8080"
 
 

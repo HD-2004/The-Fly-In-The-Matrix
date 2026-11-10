@@ -296,7 +296,7 @@ def test_setup_page_needs_login_and_shows_current_config(env):
     login(client)
     assert client.get("/setup/nope").status_code == 404
     page = client.get("/setup/front").text
-    assert 'id="current"' in page and '"detector": "running_avg"' in page and "/static/setup.js" in page
+    assert 'id="current"' in page and '"detector": "running_avg_local"' in page and "/static/setup.js" in page
     assert client.get("/static/setup.js").status_code == 200
 
 

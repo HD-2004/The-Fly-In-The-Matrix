@@ -1207,3 +1207,17 @@ Tests, on the same data and seeds as N5 (sets S1, S2, S3, R1, R2, R3):
 | coh_box (21x21 box) | 1.85 |
 
 Speed bar (≤ 1.5 ms): **FAIL**. The box blur saves about 11 %. The accuracy test (a)–(c) was not run, because the pre-set rule already gives a FAIL on speed. The option `local_blur="box"` is in the code, off by default. Defaults unchanged: `fly_equiv check` gives EQUIVALENT, and 120 tests pass.
+
+## Product default changed by user request (2026-11-11)
+
+- Default detector: `running_avg` → `running_avg_local` (`CameraConfig.detector`).
+- Default threshold: 30 → 45 (`AppConfig.detect`). Analysis height 200 rows and min area 0.02 % stay as set earlier.
+- This overrides the goal rule "running_avg stays the default until KR1 and KR6 pass". The user asked for the change explicitly. KR1 failed and KR6 is blocked (no labelled clips). Nothing here counts as a pass.
+- Evidence used:
+  - `running_avg_local` at threshold 45 and 200 rows was tested in N5 (S1–S3, R1–R3). The fly detectors tied it on all real sets.
+  - Its tuned threshold is 45 (`bench/edge8/tuned.json`).
+  - `running_avg` at 45 and 200 rows was tested in N3. It passed there.
+  - On the synthetic night set (`tools/diag_onset.py`), `running_avg_local` sees the walker on 652 of 652 frames. `running_avg` sees it on 0 of 652.
+- Unresolved: on the same night set the timing score is mixed. `running_avg_local` has the higher mean IoU (0.193 vs 0.000) and the larger onset error (17.6 s vs 7.4 s). The onset error is not explained yet.
+- Tests: 120 pass. Three default-value assertions were updated to the new defaults (`tests/test_m1_skeleton.py`, `tests/test_fly.py`, `tests/test_m4_dashboard.py`).
+- Demo clips (`storage/demo/data`, 12.29 GB) were deleted on user request. Git does not track them, so this cannot be undone.

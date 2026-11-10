@@ -4,7 +4,7 @@ cameras:
   - name: front
     main_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.10:554/main
     sub_url: rtsp://${CAM_USER}:${CAM_PASS}@192.168.1.10:554/sub
-    detector: running_avg        # running_avg | frame_diff | mog2 | knn | reichardt | running_avg_local | fly_hybrid | night_mode
+    detector: running_avg_local  # product default (FINDINGS.md); also running_avg | frame_diff | mog2 | knn | reichardt | fly_hybrid | night_mode | fly_coherent
     mask: []                     # polygons in normalized coords, e.g. [[[0,0],[0.3,0],[0.3,0.1],[0,0.1]]]
     # camera_gain: true          # night_mode switches to reichardt only when false and the scene is dark
     # Night camera (FINDINGS.md N5, about 2.0 ms per frame): set "detector: fly_coherent" above.
@@ -19,7 +19,7 @@ cameras:
 detect:                          # suggestions; tune with tools/bench.py
   analysis_height: 200           # product default (FINDINGS.md N3, N5)
   blur_kernel: 5
-  threshold: 30
+  threshold: 45                  # product default (tested with running_avg and running_avg_local at 200 rows)
   min_area_pct: 0.02             # percent of the frame (product default)
   alpha: 0.01
   global_change_gate: 0.8
