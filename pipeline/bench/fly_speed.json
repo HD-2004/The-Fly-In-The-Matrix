@@ -1,0 +1,58 @@
+{
+ "running_avg@100": {
+  "mean_ms": 0.266,
+  "p95_ms": 0.369
+ },
+ "running_avg_local@100": {
+  "mean_ms": 0.416,
+  "p95_ms": 0.588
+ },
+ "mog2@100": {
+  "mean_ms": 0.554,
+  "p95_ms": 0.786
+ },
+ "reichardt@100": {
+  "mean_ms": 0.47,
+  "p95_ms": 0.786
+ },
+ "fly_hybrid@100": {
+  "mean_ms": 0.662,
+  "p95_ms": 0.953
+ },
+ "fly_coherent@100": {
+  "mean_ms": 0.712,
+  "p95_ms": 1.024
+ },
+ "night_mode@100": {
+  "mean_ms": 0.846,
+  "p95_ms": 1.235
+ },
+ "running_avg@200s": {
+  "mean_ms": 0.416,
+  "p95_ms": 0.529
+ },
+ "running_avg_local@200s": {
+  "mean_ms": 1.015,
+  "p95_ms": 1.298
+ },
+ "mog2@200s": {
+  "mean_ms": 1.561,
+  "p95_ms": 2.061
+ },
+ "reichardt@200s": {
+  "mean_ms": 0.987,
+  "p95_ms": 1.291
+ },
+ "fly_hybrid@200s": {
+  "mean_ms": 1.839,
+  "p95_ms": 2.257
+ },
+ "fly_coherent@200s": {
+  "mean_ms": 1.972,
+  "p95_ms": 2.453
+ },
+ "night_mode@200s": {
+  "mean_ms": 1.822,
+  "p95_ms": 2.299
+ }
+}

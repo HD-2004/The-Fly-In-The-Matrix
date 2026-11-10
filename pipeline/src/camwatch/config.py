@@ -21,7 +21,7 @@ from . import redact
 _ENV_REF = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
 
 DetectorName = Literal["running_avg", "frame_diff", "mog2", "knn", "reichardt", "running_avg_local", "fly_hybrid",
-                       "night_mode"]
+                       "night_mode", "fly_coherent"]
 
 
 class ConfigError(ValueError):

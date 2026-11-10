@@ -1021,3 +1021,103 @@ Safety review of the new dashboard pages (label and setup):
 - The label POST needs a session and a CSRF token. The label value is whitelisted and the event must exist. Shared-link users cannot label (tested).
 - The setup page needs a login. Camera names are checked against config. Config JSON is rendered with Jinja `tojson`, which escapes `<`, `>`, `&` and `'`, inside a `type="application/json"` block. The CSP keeps `script-src 'self'`. No camera URLs or secrets reach the page. setup.js writes only `textContent` and `value`.
 - labels.db has a fixed path under the storage root. Nothing to fix.
+
+## Fly speed-up (2026-11-10, no result change)
+
+In fly_hybrid, fly_coherent and night_mode, the Reichardt half now reuses the presence half's shrunk and blurred frame. Both halves have the same config and mask. fly_coherent's running averages now use `cv2.accumulateWeighted` and `cv2.magnitude`.
+- Check: `tools/fly_equiv.py record` before the change and `check` after. Outputs were recorded for 4 fly detectors × 3 CDnet clips × 2 settings, 600 frames each. Result: **identical**, with 0 motion-flag, 0 box and 0 score differences.
+- Speed (`tools/fly_speed.py`, 640x360, one thread):
+
+| Detector | 100 rows before → after | 200 rows + min area 0.02 % before → after |
+|---|---|---|
+| fly_coherent | 0.99 → 0.71 ms | 2.56 → 1.97 ms |
+| fly_hybrid | 0.87 → 0.66 ms | n/a → 1.84 ms |
+| night_mode | 0.99 → 0.85 ms | n/a → 1.82 ms |
+
+- `fly_coherent` is now a selectable detector (`detector: fly_coherent`). It is off by default.
+
+## N5: fly detectors at the better settings (pre-registered 2026-11-10, before any N5 run)
+
+Why: N3 showed that 200 analysis rows with min area 0.02 % ("200s") improves the classic default. N5 asks whether the fly detectors gain more from the same change than the classic ones do.
+
+Runner: `tools/fly_n5.py`.
+- Every detector at 200s.
+- Fly side: reichardt (0.016), fly_hybrid, fly_coherent.
+- Classic side: running_avg (45), running_avg_local (45), mog2 (64).
+
+Sets:
+- S1 bird + ball (cases 34, 35; seeds 5600+).
+- S2 synthetic night (cases 1, 13; seeds 5700+).
+- S3 control (case 0; seeds 5650+). The v2 generator is used for S1-S3.
+- R1 the 28 held-out CDnet runs.
+- R2 the 6 real CDnet night clips.
+- R3 the 20 static LASIESTA sequences. These were seen at 100 rows in R8-D; nothing is fitted on them.
+
+Verdict per set: the 42-case rule (best fly vs best classic; Δ event F1 ≥ 0.03, Δ FA/h ≤ −1 or Δ frame F1 ≥ 0.03, with the interval on one side of 0).
+
+Claim "fly helps at 200s" holds if all of these hold:
+- fly wins at least one set;
+- classic wins none of R1, R2, R3;
+- S3 is a tie;
+- the winning fly detector costs ≤ 2 ms per frame.
+
+Reported, not judged: fly_coherent@200s minus fly_coherent@100 on every set.
+
+### N5 results (`tools/fly_n5.py run`; data in `bench/fly_n5/`)
+
+| Set | Fly best vs classic best (all at 200s) | Δ frame F1 [95 %] | Verdict | fly_coherent 200s − 100 |
+|---|---|---|---|---|
+| S1 bird+ball | fly_hybrid vs running_avg_local | −0.065 [−0.098, −0.037] | classic | +0.328 [+0.245, +0.405] |
+| S2 synthetic night | fly_coherent vs running_avg_local | +0.072 [+0.053, +0.093] | **fly** | +0.011 |
+| S3 control | reichardt vs mog2 | −0.002 [−0.009, +0.007] | tie | +0.034 |
+| R1 28 held-out CDnet | fly_hybrid vs running_avg_local | +0.001 [−0.000, +0.002]; FA/h 1.2 vs 1.2 | tie | +0.002 |
+| R2 real night | fly_coherent vs mog2 | +0.008 [−0.025, +0.058] | tie | +0.008 |
+| R3 LASIESTA | fly_hybrid vs running_avg | +0.001 [−0.019, +0.024] | tie | +0.006 |
+
+Claim "fly helps at 200s": **PASS**. The fly side wins synthetic night, ties every real set, the control is a tie, and fly_coherent@200s costs 1.97 ms.
+- At 200s, both sides improve on small objects. Classic improves more (S1 classic).
+- On real data, held-out CDnet false alarms fall from 2.3/h (N3, 100 rows) to 1.2/h on both sides.
+- Recommended for a night camera: `detector: fly_coherent` with `analysis_height: 200`, `min_area_pct: 0.02`.
+
+## N6: coherence filter on MOG2 presence (pre-registered 2026-11-10, before any N6 code was run)
+
+Why: MOG2 wins on repeating backgrounds (fan, road, pet: N1). The coherence filter wins at night (N2, N5). One detector could take both: MOG2 boxes (varThreshold 64), kept only if their Reichardt motion is coherent (same c = 0.3, tau 0.5 s). Name: `fly_coherent` with `presence: mog2`. No new parameter is fitted.
+
+Runner: `tools/fly_n6.py`. Variants at 100 rows and at 200s:
+- fly_coherent_mog2;
+- mog2 (64);
+- fly_coherent (local presence);
+- running_avg_local (45).
+
+Sets, new seeds:
+- B busy (cases 21, 24, 33; seeds 5800+);
+- N synthetic night (cases 1, 13; seeds 5900+);
+- C control (case 0; seeds 5950+);
+- R1 held-out CDnet; R2 real night; R3 LASIESTA.
+
+Pass, at one setting (100 or 200s, whichever fits the cost bar, and 200s if both fit):
+- fly_coherent_mog2 vs mog2: Δ frame F1 ≥ +0.03, interval > 0, on N;
+- vs mog2: Δ frame F1 ≥ −0.02 (point) on B, C, R1, R2 and R3, with FA/h no more than +1.0 higher;
+- vs running_avg_local: Δ frame F1 ≥ +0.03, interval > 0, on B;
+- cost ≤ 2 ms per 640x360 frame.
+
+### N6 results (`tools/fly_n6.py run`; data in `bench/fly_n6/`)
+
+| Setting | Night vs mog2 | Busy vs running_avg_local | Other sets vs mog2 | Cost | Verdict |
+|---|---|---|---|---|---|
+| 100 rows | +0.025 [+0.009, +0.046] (needed +0.03) | +0.238 | R1 FA/h +2.3 | 0.85 ms | **FAIL** |
+| 200s | +0.033 [+0.018, +0.051] | +0.281 [+0.230, +0.326] | R1 FA/h +1.2 (limit +1.0) | 2.68 ms (limit 2) | **FAIL** |
+
+Notes:
+- The filter keeps MOG2's busy-scene gain and adds a small night gain. It fails on cost at 200s, and it adds false alarms on held-out CDnet. Dropping a frame mid-event splits one event into two.
+- fly_coherent@200s measured 2.03 ms in this run (1.97 ms earlier). The 24-hour test run was sharing the CPU. N5's cost bar (≤ 2 ms) is therefore met only at the edge.
+
+## N7: two fixes for N6 (pre-registered 2026-11-10, before any N7 code was run)
+
+Changes to fly_coherent (options, defaults unchanged):
+- `fly_height: 100`: the Reichardt half runs at 100 rows while presence runs at the camera's analysis height. Boxes are scaled to the Reichardt map. This cuts cost.
+- `hold_s: 1.0`: a presence box that overlaps a box judged coherent within the last 1 s is kept, so an event is not split. It is a fixed a-priori value.
+
+Runner: `tools/fly_n7.py`. Same sets as N6 with new seeds: busy 6000+, night 6100+, control 6150+; plus R1, R2, R3.
+- Test A: fly_coherent_mog2 at 200s with fly_height 100 and hold 1 s. Pass = the N6 bars, unchanged.
+- Test B (efficiency): fly_coherent (local) at 200s with fly_height 100 and hold 1 s, vs fly_coherent@200s as in N5. Pass = Δ frame F1 ≥ −0.01 (point) on every set, FA/h no higher, and cost ≤ 1.7 ms.

@@ -55,6 +55,11 @@ class Detector(ABC):
         self._consecutive = 0
         self._initialized = False
         self.last_fg: np.ndarray | None = None
+        # Two-part detectors (fly_hybrid, fly_coherent, night_mode) run two detectors with the same
+        # config and mask on the same frame; the second reuses the first one's preprocessed frame.
+        self.share_preprocess_from: "Detector | None" = None
+        self._pre_in: np.ndarray | None = None
+        self._pre_out: np.ndarray | None = None
 
     # -- subclass API -------------------------------------------------------
     @abstractmethod
@@ -74,6 +79,15 @@ class Detector(ABC):
 
     # -- shared pipeline ----------------------------------------------------
     def preprocess(self, gray: np.ndarray) -> np.ndarray:
+        src = self.share_preprocess_from
+        if src is not None and src._pre_in is gray and src._pre_out is not None:
+            self._size, self._mask = src._size, src._mask
+            return src._pre_out
+        out = self._preprocess(gray)
+        self._pre_in, self._pre_out = gray, out
+        return out
+
+    def _preprocess(self, gray: np.ndarray) -> np.ndarray:
         if self._size is None:
             h = self.cfg.analysis_height if gray.shape[0] > self.cfg.analysis_height else gray.shape[0]
             w = max(2, round(gray.shape[1] * h / gray.shape[0]))

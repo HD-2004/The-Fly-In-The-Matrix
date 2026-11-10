@@ -15,11 +15,15 @@ from __future__ import annotations
 
 import math
 
+import cv2
 import numpy as np
 
 from ..config import DetectConfig
 from .base import Detection
 from .experimental import ReichardtPlus, RunningAvgLocal
+from .mog2 import Mog2Detector
+
+MOG2_VAR = 64  # tools/tune.py (bench/tuned.json)
 
 LOCAL_THRESHOLD = 45      # tools/edge8.py tune (bench/edge8/tuned.json)
 VOTE_THRESHOLD = 0.002    # tools/fly_kr.py tune (all values tied; KR1 failed, FINDINGS.md)
@@ -33,6 +37,7 @@ class FlyHybrid:
         cfg = cfg or DetectConfig()
         self.local = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
         self.fly = ReichardtPlus(cfg, mask_polygons, threshold=vote_threshold)  # same correlator, full-size rh/rv kept
+        self.fly.share_preprocess_from = self.local  # same config and mask: shrink and blur once
         self.window = vote_window_s
         self.last_vote = -math.inf
         self.dir_acc = np.zeros(2)
@@ -60,6 +65,7 @@ class NightMode:
         cfg = cfg or DetectConfig()
         self.day = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
         self.night = ReichardtPlus(cfg, mask_polygons, threshold=reichardt_threshold)
+        self.night.share_preprocess_from = self.day
         self.gain = camera_gain
         self.on, self.off, self.tau = night_on, night_off, tau_s
         self.level = None
@@ -95,11 +101,20 @@ class FlyCoherent:
     name = "fly_coherent"
 
     def __init__(self, cfg: DetectConfig | None = None, mask_polygons=None, local_threshold: float = LOCAL_THRESHOLD,
-                 coherence: float = 0.3, tau_s: float = 0.5, energy_floor: float = 0.002, **_):
+                 coherence: float = 0.3, tau_s: float = 0.5, energy_floor: float = 0.002, presence: str = "local",
+                 mog2_var: float = MOG2_VAR, **_):
         cfg = cfg or DetectConfig()
         self.cfg = cfg
-        self.local = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
+        if presence == "mog2":  # N6: MOG2 handles repeating backgrounds (fans, roads), coherence handles lights
+            self.local = Mog2Detector(cfg, mask_polygons)
+            self.local._make = lambda: cv2.createBackgroundSubtractorMOG2(history=500, varThreshold=float(mog2_var),
+                                                                          detectShadows=True)
+        elif presence == "local":
+            self.local = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
+        else:
+            raise ValueError("presence must be 'local' or 'mog2'")
         self.fly = ReichardtPlus(cfg, mask_polygons, threshold=energy_floor)
+        self.fly.share_preprocess_from = self.local
         self.c, self.tau = coherence, tau_s
         self.sh = self.sv = self.mag = None
         self.prev_ts = None
@@ -125,9 +140,9 @@ class FlyCoherent:
         else:
             al = 1 - math.exp(-max(1e-3, ts - self.prev_ts) / self.tau)
         self.prev_ts = ts
-        self.sh += al * (rh - self.sh)
-        self.sv += al * (rv - self.sv)
-        self.mag += al * (np.hypot(rh, rv) - self.mag)
+        cv2.accumulateWeighted(rh, self.sh, al)  # sh += al * (rh - sh), in place
+        cv2.accumulateWeighted(rv, self.sv, al)
+        cv2.accumulateWeighted(cv2.magnitude(rh, rv), self.mag, al)
         keep, best, self.last_coherence = [], None, []
         for b in a.boxes:
             c, sx, sy = self._box_c(b)
