@@ -7,10 +7,10 @@ first gate fails; commit after each phase, push only at the end.
 
 | Phase | Focus | Tasks | Status |
 |---|---|---|---|
-| 0 | Groundwork | 0.1 stream frames / fix OOM; 0.2 cap workers by free RAM; 0.3 detector-output cache; 0.4 o2o + timing in reports; 0.5 rescore N2, N3, N5 with o2o; 0.6 fly_equiv in pytest; 0.7 seed registry | in progress |
-| 1 | Split insect-merged events with fly coherence | 1.1-1.11 | |
-| 2 | Fly motion detector bake-off (ON/OFF, 2-quadrant, 3-arm, multi-offset, frame-time delay, adaptation) | 2.1-2.13 | |
-| 3 | Small targets with ESTMD (`fly_stmd`) | 3.1-3.8 | |
+| 0 | Groundwork | 0.1 stream frames / fix OOM; 0.2 cap workers by free RAM; 0.3 detector-output cache; 0.4 o2o + timing in reports; 0.5 rescore N2, N3, N5 with o2o; 0.6 fly_equiv in pytest; 0.7 seed registry | done (0b8d9ed) |
+| 1 | Split insect-merged events with fly coherence | 1.1-1.11 | FAIL, stopped after test (aa6c248) |
+| 2 | Fly motion detector bake-off (ON/OFF, 2-quadrant, 3-arm, multi-offset, frame-time delay, adaptation) | 2.1-2.13 | no variant, stopped at calibration (35f1221) |
+| 3 | Small targets with ESTMD (`fly_stmd`) | 3.1-3.8 | PASS after speed fix; selectable (128a5c8) |
 | 4 | Looming, fair retest (LGMD) | 4.1-4.7 | |
 | 5 | Camera shake, fly-style (wide-field estimate) | 5.1-5.7 | |
 | 6 | Distil flyvis into a CPU model | 6.1-6.9 | |
