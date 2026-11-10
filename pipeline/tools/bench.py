@@ -276,11 +276,28 @@ def clip_counts(r: ClipResult, n: str) -> dict[str, float]:
         if best is not None:
             ious.append(best[0])
             onsets.append(best[1])
+    # One-to-one matching (FINDINGS.md "One-to-one matching and merge-window test"): each event used once,
+    # pairs taken greedily by IoU. Reported next to the old many-to-one counts, which are unchanged.
+    cand = []
+    for gi, g in enumerate(gt):
+        for pi, p in enumerate(pred):
+            if overlaps(p, g, tol):
+                inter = min(p[1], g[1]) - max(p[0], g[0])
+                union = max(p[1], g[1]) - min(p[0], g[0])
+                cand.append((max(0.0, inter) / max(union, 1e-9), gi, pi))
+    used_g, used_p, o2o = set(), set(), 0
+    for _, gi, pi in sorted(cand, reverse=True):
+        if gi not in used_g and pi not in used_p:
+            used_g.add(gi)
+            used_p.add(pi)
+            o2o += 1
+    merged = sum(1 for p in pred if sum(overlaps(p, g, tol) for g in gt) >= 2)
     return {"pred": len(pred), "gt": len(gt), "tp_pred": matched_pred, "tp_gt": matched_gt,
             "fa": len(pred) - matched_pred, "hours": r.seconds / 3600.0, "lat_sum": sum(lat),
             "lat_n": len(lat), "ftp": r.frame_tp[n], "ffp": r.frame_fp[n], "ffn": r.frame_fn[n],
             "cpu_s": r.cpu_s[n], "frames": r.frames, "fps": r.fps,
-            "iou_sum": sum(ious), "iou_n": len(ious), "onset_sum": sum(onsets)}
+            "iou_sum": sum(ious), "iou_n": len(ious), "onset_sum": sum(onsets),
+            "o2o_tp": o2o, "merged_pred": merged}
 
 
 def pooled(rows: list[dict[str, float]]) -> dict[str, float]:
@@ -290,7 +307,13 @@ def pooled(rows: list[dict[str, float]]) -> dict[str, float]:
     fp = s["ftp"] / (s["ftp"] + s["ffp"]) if s["ftp"] + s["ffp"] else float("nan")
     fr = s["ftp"] / (s["ftp"] + s["ffn"]) if s["ftp"] + s["ffn"] else float("nan")
     fps = float(np.mean([r["fps"] for r in rows]))
+    o_tp = s.get("o2o_tp")
+    o_p = o_tp / s["pred"] if o_tp is not None and s["pred"] else float("nan")
+    o_r = o_tp / s["gt"] if o_tp is not None and s["gt"] else float("nan")
+    o_f1 = 2 * o_p * o_r / (o_p + o_r) if o_p == o_p and o_r == o_r and o_p + o_r > 0 else float("nan")
     return {
+        "o2o_precision": o_p, "o2o_recall": o_r, "o2o_f1": o_f1,
+        "merged_pred": s.get("merged_pred", float("nan")),
         "event_precision": p, "event_recall": rc,
         "event_f1": 2 * p * rc / (p + rc) if p + rc else 0.0,
         "false_alarms_per_hour": s["fa"] / s["hours"] if s["hours"] else float("nan"),

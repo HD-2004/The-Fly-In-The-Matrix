@@ -1239,3 +1239,48 @@ Implications:
 Still open:
 - The 7 s tail after each walker for `running_avg` is not explained.
 - Not done: one-to-one event matching in the scores (needs a new pre-registered rule), and any product change for nuisance merging.
+
+## One-to-one matching and merge-window test (pre-registered 2026-11-11, before any code or run)
+
+Why: the old event F1 matches many-to-one. One long event counts as a match for every walker it covers (FINDINGS "Investigation: late onset", 2026-11-11).
+
+Rule change, handled without rewriting old results:
+- The old event F1, FA/h and all earlier reported numbers keep their rules and values. Nothing already reported is re-scored.
+- New columns: one-to-one (o2o) precision, recall and F1, and `merged_pred`, the number of predicted events that overlap two or more ground-truth events.
+- o2o matching: pairs must overlap within the 1 s tolerance. Pairs are taken greedily by temporal IoU, highest first. Each ground-truth event and each predicted event is used at most once.
+
+Merge-window test:
+- Detector: running_avg_local at 200 rows, min area 0.02 %, threshold 45 (the product default). running_avg is shown for reference.
+- Windows (seconds): 5, 10, 20, 30. Reference window: 30 (product default).
+- Data, all seeded as in N5:
+  - I, insects: case 13, six backgrounds, seeds 5710–5715.
+  - H, headlights: case 1, seeds 5700–5705.
+  - C, control: case 0, seeds 5650–5655.
+  - R, the 28 held-out CDnet runs.
+- Each detector runs once per unit. Only the state machine changes between windows, so the detector output is identical across windows.
+- Bootstrap: 95 % over units, 1000 resamples.
+
+Verdict for each window below 30 (a candidate change):
+- (a) I: merged predicted events at most half of the 30 s count (point estimate).
+- (b) I: o2o F1 at least 0.05 above the 30 s value, with the 95 % interval above 0.
+- (c) C and H: o2o F1 no more than 0.02 below the 30 s value (point estimate).
+- (d) R: old event F1 no more than 0.01 below, and FA/h no more than 1.0 above, the 30 s value.
+- A window that passes is a candidate. The product default changes only if the user chooses it. Every window is reported either way.
+
+### Merge-window results (`tools/fly_merge.py run`; data in `bench/fly_merge/`)
+
+No window passes for running_avg_local (the product default), and none passes for running_avg.
+
+| Window | running_avg_local, insects: one-to-one F1 | running_avg, insects: one-to-one F1 | running_avg_local, held-out FA/h | running_avg, held-out FA/h |
+|---|---|---|---|---|
+| 5 s | 0.40 | 1.00 | 22.1 | 16.3 |
+| 10 s | 0.40 | 0.40 | 12.8 | 9.3 |
+| 20 s | 0.40 | 0.40 | 7.0 | 7.0 |
+| 30 s (product) | 0.40 | 0.40 | 1.2 | 2.3 |
+
+Reading:
+- running_avg_local, insects: its motion never pauses long enough for any window to split the walkers. One merged event covers each clip, and the one-to-one F1 is 0.40 at every window. The old event F1 still reads 1.000.
+- running_avg, insects at 5 s: one-to-one F1 rises to 1.00, so it splits correctly. But on the 28 held-out real clips, event F1 drops by 0.093 and FA/h rises by 13.9. That fails bar (d).
+- The "merged" count is not reliable on its own. It counts an event that reaches two walkers within the 1 s tolerance, so a long event spanning an 8 s gap is counted. One-to-one matching is the better measure.
+- The synthetic sets give nearly identical units, so their intervals collapse to a point.
+- Old results are unchanged. One-to-one scoring is added as new columns.
