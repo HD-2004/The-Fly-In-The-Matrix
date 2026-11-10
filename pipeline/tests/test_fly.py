@@ -180,3 +180,16 @@ def test_fly_coherent_small_fly_picture_and_hold():
     assert det.fly._size[1] == 100 and det.local._size[1] == 200
     assert moved
     assert _boxes_touch((0, 0, 10, 10), (5, 5, 10, 10)) and not _boxes_touch((0, 0, 4, 4), (5, 5, 2, 2))
+
+
+def test_fly_coherent_box_blur_option():
+    from camwatch.detector.fly import FlyCoherent, _BoxLocalAvg
+
+    cfg = DetectConfig().model_copy(update={"analysis_height": 200, "min_area_pct": 0.02})
+    det = FlyCoherent(cfg, local_blur="box")
+    assert isinstance(det.local, _BoxLocalAvg)
+    moved = any(det.process(img, ts).motion for ts, img in _block_frames(+1))
+    assert moved
+    import pytest as _pt
+    with _pt.raises(ValueError):
+        FlyCoherent(cfg, local_blur="nope")

@@ -102,7 +102,8 @@ class FlyCoherent:
 
     def __init__(self, cfg: DetectConfig | None = None, mask_polygons=None, local_threshold: float = LOCAL_THRESHOLD,
                  coherence: float = 0.3, tau_s: float = 0.5, energy_floor: float = 0.002, presence: str = "local",
-                 mog2_var: float = MOG2_VAR, fly_height: int | None = None, hold_s: float = 0.0, **_):
+                 mog2_var: float = MOG2_VAR, fly_height: int | None = None, hold_s: float = 0.0,
+                 local_blur: str = "gauss", **_):
         cfg = cfg or DetectConfig()
         self.cfg = cfg
         if presence == "mog2":  # N6: MOG2 handles repeating backgrounds (fans, roads), coherence handles lights
@@ -110,7 +111,10 @@ class FlyCoherent:
             self.local._make = lambda: cv2.createBackgroundSubtractorMOG2(history=500, varThreshold=float(mog2_var),
                                                                           detectShadows=True)
         elif presence == "local":
-            self.local = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
+            if local_blur not in ("gauss", "box"):
+                raise ValueError("local_blur must be 'gauss' or 'box'")
+            cls = _BoxLocalAvg if local_blur == "box" else RunningAvgLocal
+            self.local = cls(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
         else:
             raise ValueError("presence must be 'local' or 'mog2'")
         if fly_height and fly_height < cfg.analysis_height:  # N7: Reichardt on a smaller picture, boxes scaled to it
@@ -180,3 +184,15 @@ class FlyCoherent:
 
 def _boxes_touch(a, b) -> bool:
     return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+class _BoxLocalAvg(RunningAvgLocal):
+    """RunningAvgLocal with a 21x21 box blur in place of the sigma-6 Gaussian (same spread,
+    sigma about 6.1). Cheaper; changes outputs slightly. Tested in FINDINGS.md "Rougher blur"."""
+
+    def _foreground(self, small):
+        self._last = small
+        delta = cv2.absdiff(small, cv2.convertScaleAbs(self.avg)).astype(np.float32)
+        local = cv2.blur(self.avg, (21, 21))
+        rel = delta * (128.0 / np.maximum(local, 8.0))
+        return (rel > self.cfg.threshold).astype(np.uint8) * 255

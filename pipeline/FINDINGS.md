@@ -1182,3 +1182,28 @@ Reading:
 - On the night set, event F1 is 1.00 for all, so it cannot separate them. The timing score separates running_avg (0.000) from the others. It does not separate fly_coherent from running_avg_local, because their intervals overlap.
 - The score is strict by design. A match counts within 1 s, so a near miss gives an IoU of 0. This is why running_avg and mog2 show 0 on some events.
 - No verdict changed. The score is for reading only.
+
+## Rougher blur for fly_coherent (pre-registered 2026-11-11, before any code change or run)
+
+Why: the 2.0 ms cost at 200 rows is mostly the sigma-6 Gaussian blur of the presence average, run every frame (FINDINGS "Changes requested 2026-11-11", item 2).
+
+Change: option `local_blur="box"` in `FlyCoherent`, presence `local` only. The sigma-6 Gaussian blur becomes a 21x21 box blur. A box of width 21 has the same spread (sigma about 6.1). The default stays `gauss`, so nothing changes unless the option is set.
+
+Tests, on the same data and seeds as N5 (sets S1, S2, S3, R1, R2, R3):
+- Speed: `coh_box` against `coh_gauss` at 200 rows, 400 frames of 640x360, one thread. Bar: `coh_box` at most 1.5 ms per frame.
+- Accuracy, against the gauss version:
+  - (a) every set: Δ frame F1 (box minus gauss) at least −0.01 (point estimate);
+  - (b) every set: FA/h at most 1.0 higher;
+  - (c) S2 synthetic night: box still beats running_avg_local by at least +0.03 frame F1, with the 95 % interval above 0.
+- Pass only if the speed bar and (a), (b) and (c) all hold.
+- Default outputs must still match `tools/fly_equiv.py check`.
+- If the box version is faster but fails (a)–(c), report it and keep the default.
+
+### Rougher blur results (`tools/fly_blur.py speed`; data in `bench/fly_blur/speed.json`)
+
+| Version | ms per frame (200 rows, one thread) |
+|---|---|
+| coh_gauss (default) | 2.07 |
+| coh_box (21x21 box) | 1.85 |
+
+Speed bar (≤ 1.5 ms): **FAIL**. The box blur saves about 11 %. The accuracy test (a)–(c) was not run, because the pre-set rule already gives a FAIL on speed. The option `local_blur="box"` is in the code, off by default. Defaults unchanged: `fly_equiv check` gives EQUIVALENT, and 120 tests pass.
