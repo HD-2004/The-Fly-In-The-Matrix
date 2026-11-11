@@ -1618,3 +1618,25 @@ Verdict: **FAIL**. Task 8.5 (real crossings) is not run.
 - 9.5 `tools/autostart.ps1 install|status|uninstall` wraps the README Task Scheduler commands. **Not run**: installing a task changes the system, so the owner runs it.
 - 9.6 `camwatch check -c config.yaml` and a startup log both list warnings for unwise combinations, each citing its finding: night_mode with camera gain; fly_hybrid without tripwires; a gate with only "both" lines; fly detectors below 200 rows; fly_stmd with a large min area; plain reichardt; high total cost; and the 30 s merge window with nuisance motion. The example config gives one warning (the merge window).
 - 9.7 Tests: 136 pass (`-m "not rtsp"`). On live RTSP, 5 of 6 passed. `test_fake_event_clip_covers_window_and_plays` failed once, alongside the other live tests, and passed alone on rerun. It is timing-sensitive and was not changed.
+
+## Plan summary (phases 0-10, 2026-11-11; `PLAN.md`)
+
+| Phase | Fly circuit or idea | Verdict | Product |
+|---|---|---|---|
+| 0 | groundwork (memory cap, cache, o2o scores, seed registry) | done | research tools |
+| 1 | coherence gate to split insect-merged events | FAIL (insect coherence median 0.48 ≥ cut-off 0.3) | none; mog2 already solves fan/road |
+| 2 | Reichardt variants (ON/OFF, three-arm, multi-offset, adaptation) | no variant beats baseline by 0.01 | options in code, off |
+| 3 | ESTMD small-target cell (`fly_stmd`) | **PASS** after an output-identical speed fix: small targets +0.21 frame F1, 0 FA/h on real CDnet | `detector: fly_stmd` (per camera) |
+| 4 | LGMD looming cell, fair retest | FAIL (classic area growth AUC 1.00 vs 0.63) | none |
+| 5 | wide-field (HS/VS-style) stabiliser | FAIL (running_avg_local already robust); ties phase correlation at lower cost | code only |
+| 6 | flyvis distilled to CPU | FAIL at fidelity gate (r 0.687 < 0.7) | none |
+| 7 | night mode with fly_coherent at night | FAIL (sunset −0.021, 2.19 ms); brightness cannot tell CDnet night from day | option in code, off |
+| 8 | tripwire split into segments | FAIL on spurious alerts (two-way direction +0.41) | none |
+| 9 | product polish | done | README guide, setup guide, health ms/frame, `camwatch check`, autostart script |
+
+Default changes proposed (task 10.3): **none**. fly_stmd is better only where far small targets matter; on real CDnet frame F1 it is 0.027 lower. It stays a per-camera choice. Checks: 136 tests pass, `fly_equiv check` EQUIVALENT.
+
+Best next steps, needing new pre-registered tests:
+1. Coherence cut-off around 0.7 for the insect problem (phase 1 measured 0.48 vs 0.84).
+2. Merge neighbouring same-direction segment crossings (phase 8).
+3. Real far-target footage for fly_stmd.

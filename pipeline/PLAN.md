@@ -11,10 +11,10 @@ first gate fails; commit after each phase, push only at the end.
 | 1 | Split insect-merged events with fly coherence | 1.1-1.11 | FAIL, stopped after test (aa6c248) |
 | 2 | Fly motion detector bake-off (ON/OFF, 2-quadrant, 3-arm, multi-offset, frame-time delay, adaptation) | 2.1-2.13 | no variant, stopped at calibration (35f1221) |
 | 3 | Small targets with ESTMD (`fly_stmd`) | 3.1-3.8 | PASS after speed fix; selectable (128a5c8) |
-| 4 | Looming, fair retest (LGMD) | 4.1-4.7 | |
-| 5 | Camera shake, fly-style (wide-field estimate) | 5.1-5.7 | |
-| 6 | Distil flyvis into a CPU model | 6.1-6.9 | |
-| 7 | Rework night mode (dark-pixel share; fly_coherent at night) | 7.1-7.6 | |
-| 8 | Tripwire per segment | 8.1-8.6 | |
-| 9 | Product polish (README table, setup hints, health ms/frame, bitrate cap, boot scripts, config warnings) | 9.1-9.7 | |
-| 10 | Wrap-up (tests, FINDINGS summary, ask before defaults, push, overnight soak) | 10.1-10.5 | |
+| 4 | Looming, fair retest (LGMD) | 4.1-4.7 | FAIL; tag not built (98fe54e) |
+| 5 | Camera shake, fly-style (wide-field estimate) | 5.1-5.7 | FAIL; ties phase correlation, cheaper (d719e84) |
+| 6 | Distil flyvis into a CPU model | 6.1-6.9 | FAIL at fidelity gate, stopped (7c67358) |
+| 7 | Rework night mode (dark-pixel share; fly_coherent at night) | 7.1-7.6 | 7.3 dropped on evidence; FAIL (2bea188) |
+| 8 | Tripwire per segment | 8.1-8.6 | FAIL on spurious bar; 8.5 not run (c91311a) |
+| 9 | Product polish (README table, setup hints, health ms/frame, bitrate cap, boot scripts, config warnings) | 9.1-9.7 | done; bitrate cap not built, autostart not installed (d80eeb3) |
+| 10 | Wrap-up (tests, FINDINGS summary, ask before defaults, push, overnight soak) | 10.1-10.5 | done: no default change proposed; pushed; 8 h soak started |
