@@ -1448,3 +1448,30 @@ Speed fix after the run, with no change to outputs: `FlyStmd` reuses the presenc
 - This is the first fly circuit in the project to beat the classic default on a pre-registered fresh test by a wide margin (+0.21 frame F1 on small fast targets). It also had fewer false alarms on real CDnet.
 - Caveats: real CDnet frame F1 is 0.027 lower; no real bird clips were tested; the margin is from synthetic targets.
 - Product: `detector: fly_stmd` is now selectable. It is off by default.
+
+## Plan phase 4: looming, fair retest (pre-registered 2026-11-11, before any phase-4 run)
+
+Fix: in fly42 case 28 the walker had contrast 0.3, below the classic threshold of 45, so the classic side may have been handicapped. Here both sides see the same frames at contrast 0.6.
+
+Trials (`tools/fly_p4.py`): per background, 12 trials (4 approach, 4 recede, 4 pass), 150 frames each, on the 6 static CDnet medians. Label: approach = 1, else 0.
+- Fly score: LGMD (locust looming cell) membrane, mean of the last 25 frames minus the first 25 after the walker appears.
+- Classic score: slope of the running_avg_local (45) foreground area over time, divided by its mean.
+
+Calibration (seeds 7400-7405, claimed): LGMD inhibition weight w_i in {0.3, 0.6, 0.9, 1.2}. Pick: highest AUC; ties go to 0.6 (the default).
+
+Test (seeds 7500-7511, claimed; 2 seeds per background, 144 trials):
+- (a) fly AUC at least 0.05 above classic AUC, with the 95 % bootstrap over trials above 0;
+- (b) fly AUC ≥ 0.75;
+- (c) LGMD cost ≤ 0.5 ms per frame (it runs beside a detector).
+Pass = an "approaching" tag is worth building (task 4.6). Fail = recorded, and nothing built.
+
+Real data, report only (LASIESTA, seen): fly and classic scores for I_SI_02 (a person walks toward the camera) against I_SI_01, I_OC_01 and O_SU_02 (people cross the view).
+
+### Phase 4 results (`tools/fly_p4.py calib|test|real`; data in `bench/fly_p4/`)
+
+- Calibration AUC for w_i 0.3 / 0.6 / 0.9 / 1.2: 0.576 / 0.591 / 0.601 / 0.625. Pick: 1.2. The classic area-growth score already reached AUC 1.000 on calibration.
+- Test (144 trials): fly AUC 0.625, classic AUC **1.000**. Δ −0.375 [−0.469, −0.283]. LGMD costs 0.31 ms/frame.
+- Bars: (a) no, (b) no, (c) ok. Verdict: **FAIL**. The "approaching" tag (task 4.6) is not built.
+- Why: once the walker is clearly visible, the growth of the foreground area separates approach from recede and pass perfectly. LGMD's membrane barely rises: mean score +0.0015 for approach vs +0.0039 for pass.
+- The earlier fly42 case 28 "tie" (0.576 vs 0.597) was caused by the low contrast, as suspected. The fair retest favours classic.
+- Real LASIESTA, report only. Both scores rank I_SI_02 (walks toward the camera) highest of the four sequences: fly +0.035 vs at most +0.019 for the others; classic +0.012 vs at most +0.003. Four sequences are too few for any claim.

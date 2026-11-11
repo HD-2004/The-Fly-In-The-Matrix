@@ -126,6 +126,16 @@
    "phase 3 test (34, 35, 0, 13)"
   ],
   [
+   7400,
+   7406,
+   "phase 4 looming calibration"
+  ],
+  [
+   7500,
+   7512,
+   "phase 4 looming test"
+  ],
+  [
    7600,
    7700,
    "phase 2 calibration (direction streams, night)"
