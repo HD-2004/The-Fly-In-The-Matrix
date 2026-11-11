@@ -151,6 +151,11 @@
    "phase 5 shake (real clips, synthetic jitter)"
   ],
   [
+   7900,
+   7912,
+   "phase 7 night mode (cases 1, 13)"
+  ],
+  [
    9000,
    9400,
    "KR2 test (9000 + 100*case + bg)"

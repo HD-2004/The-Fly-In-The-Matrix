@@ -1546,3 +1546,34 @@ Deviation from PLAN 6.5: inference is plain numpy, not ONNX/OpenCV. It is simple
 - Report only (not judged, because the gate failed), held-out runs: teacher event F1 0.984, FA/h 0.0; student 0.952, FA/h 2.3. Student cost 0.65 ms/frame.
 - Why: the flyvis flow decoder's output depends on its network state over time and on fine hexagonal sampling (13 px boxes). A per-column MLP on 12 local features cannot reproduce it. A recurrent student, or one trained on all non-test clips, might pass; that would need a new pre-registered test.
 - Product: none. flyvis stays an offline, GPU-only probe.
+
+## Plan phase 7: rework night mode (pre-registered 2026-11-11, before any phase-7 run)
+
+7.1, light levels (descriptive): CDnet night clips have a median grey of 73-121, the same range as day clips (74-213). Their share of pixels below 50 is 0.01-0.25, against 0-0.38 for day clips, and saturation does not separate them either. These cameras have automatic gain, so **no brightness rule can tell CDnet night from day**. Task 7.3 (switch on the dark-pixel share) is dropped on this evidence. The existing switch (mean grey < 50 with `camera_gain: false`) is kept for truly dark, no-gain cameras. Synthetic night frames have a mean grey of 22 and do trigger it.
+
+7.4, design: option `night_detector="fly_coherent"` in `NightMode`. By day it reports the presence half (running_avg_local, shared); at night it reports fly_coherent, the detector proven on night nuisances (N2, N5). The default `night_detector="reichardt"` is unchanged and covered by `fly_equiv`.
+
+Test, all at 200 rows, min area 0.02 %, threshold 45, `camera_gain: false`:
+- `nm_fly` (new option), `nm_old` (current night_mode), running_avg_local.
+- (a) synthetic night, cases 1 and 13, seeds 7900-7911 (claimed): nm_fly frame F1 at least +0.03 above both nm_old and running_avg_local, each with the 95 % interval above 0;
+- (b) edge8 t4_sunset (10 clips, light falls to 4 % without gain; seen, no fitting): Δ frame F1 vs running_avg_local ≥ −0.01, FA/h no more than +1.0;
+- (c) 28 held-out CDnet runs (with gain, so no switch is expected): Δ event F1 ≥ −0.01, FA/h no more than +1.0 vs running_avg_local;
+- (d) cost ≤ 2.0 ms per frame.
+Pass = a product option `night_detector: fly_coherent`, off by default.
+
+### Phase 7 results (`tools/fly_p7.py run`; data in `bench/fly_p7/`)
+
+| Set | nm_fly | nm_old | running_avg_local |
+|---|---|---|---|
+| synthetic night frame F1 | **0.758** | 0.673 | 0.688 |
+| t4_sunset frame F1 | 0.691 | 0.730 | 0.712 |
+| CDnet held-out event F1 / FA/h | 0.984 / 1.2 | 0.984 / 1.2 | 0.984 / 1.2 |
+
+Bars:
+- (a) night: +0.085 vs nm_old [+0.067, …] and +0.070 vs running_avg_local [+0.049, …]: ok.
+- (b) sunset: −0.021: **no**.
+- (c) CDnet: equal (no switch, as expected): ok.
+- (d) **2.19 ms: no**.
+Verdict: **FAIL**.
+- Why: during the sunset ramp the switch moves to fly_coherent while people are still well lit. There the coherence filter drops frames where people turn or stop (as in R8-D). Running the fly half on every frame, so that the switch needs no warm-up, costs 0.2 ms over budget.
+- `night_detector: fly_coherent` stays in the code as an option, off by default and not in the config. The old night mode also still loses to running_avg_local on sunset (0.730 vs 0.712, inside noise). Neither is worth recommending.

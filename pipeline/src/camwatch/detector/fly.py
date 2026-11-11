@@ -61,11 +61,19 @@ class NightMode:
 
     def __init__(self, cfg: DetectConfig | None = None, mask_polygons=None, camera_gain: bool = False,
                  night_on: float = 50.0, night_off: float = 60.0, local_threshold: float = LOCAL_THRESHOLD,
-                 reichardt_threshold: float = 0.016, tau_s: float = 5.0, **_):
+                 reichardt_threshold: float = 0.016, tau_s: float = 5.0, night_detector: str = "reichardt", **_):
         cfg = cfg or DetectConfig()
-        self.day = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
-        self.night = ReichardtPlus(cfg, mask_polygons, threshold=reichardt_threshold)
-        self.night.share_preprocess_from = self.day
+        if night_detector not in ("reichardt", "fly_coherent"):
+            raise ValueError("night_detector must be 'reichardt' or 'fly_coherent'")
+        self.night_detector = night_detector
+        if night_detector == "fly_coherent":  # plan phase 7: presence by day, coherence-filtered at night
+            self.fc = FlyCoherent(cfg, mask_polygons, local_threshold=local_threshold)
+            self.day = self.fc.local
+            self.night = self.fc.fly
+        else:
+            self.day = RunningAvgLocal(cfg.model_copy(update={"threshold": int(local_threshold)}), mask_polygons)
+            self.night = ReichardtPlus(cfg, mask_polygons, threshold=reichardt_threshold)
+            self.night.share_preprocess_from = self.day
         self.gain = camera_gain
         self.on, self.off, self.tau = night_on, night_off, tau_s
         self.level = None
@@ -86,6 +94,10 @@ class NightMode:
                 self.is_night, self.switches = True, self.switches + 1
             elif self.is_night and self.level > self.off:
                 self.is_night, self.switches = False, self.switches + 1
+        if self.night_detector == "fly_coherent":
+            f = self.fc.process(gray, ts)
+            d = f if self.is_night else self.fc.last_presence
+            return Detection(ts, d.motion, d.score, d.boxes, d.gated, f.direction)
         a = self.day.process(gray, ts)
         b = self.night.process(gray, ts)
         d = b if self.is_night else a
@@ -149,6 +161,7 @@ class FlyCoherent:
 
     def process(self, gray, ts) -> Detection:
         a = self.local.process(gray, ts)
+        self.last_presence = a  # the unfiltered presence result (night_mode with night_detector="fly_coherent")
         self.fly.process(gray, ts)
         rh, rv = self.fly.last_rh, self.fly.last_rv
         if rh is None:
