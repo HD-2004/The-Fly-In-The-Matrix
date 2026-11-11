@@ -1577,3 +1577,34 @@ Bars:
 Verdict: **FAIL**.
 - Why: during the sunset ramp the switch moves to fly_coherent while people are still well lit. There the coherence filter drops frames where people turn or stop (as in R8-D). Running the fly half on every frame, so that the switch needs no warm-up, costs 0.2 ms over budget.
 - `night_detector: fly_coherent` stays in the code as an option, off by default and not in the config. The old night mode also still loses to running_avg_local on sunset (0.730 vs 0.712, inside noise). Neither is worth recommending.
+
+## Plan phase 8: tripwire split into segments (pre-registered 2026-11-11, before any phase-8 run)
+
+Problem: one tripwire gives one direction per crossing, so two people crossing opposite ways on the same line at the same time cancel out. fly42 cases 31 and 32 put everyone at nearly the same height (0-6 px apart), where no split along the line can separate them. Those cases are not reused.
+
+Design: one full-height vertical line (x = 0.5), split into S equal segments. Each segment is its own coherent-Reichardt tripwire (R1 setting). S = 4 is fixed a priori. Baseline: S = 1, the same line unsplit.
+
+Data: the R1 stream generator (two lanes, walkers enter from the frame edge). Cases one-way, two-way (two lanes, opposite directions, start within ±10 frames), flicker and dim. 12 R1 test backgrounds (seen, with other seeds). Fresh seeds 8000-8029 (claimed). The ground-truth wire is the segment that holds the walker's centre height; for S = 1 it is the whole line.
+
+Bars, S = 4 vs S = 1:
+- (a) two-way: direction correct at least +0.10, with the 95 % bootstrap over streams above 0;
+- (b) one-way, flicker and dim pooled: direction correct no more than 0.02 lower (point);
+- (c) spurious alerts per 100 crossings no more than 10 higher.
+Real crossings (task 8.5, the R6 clips) are checked only if (a)-(c) pass.
+
+### Phase 8 results (`tools/fly_p8.py run`; data in `bench/fly_p8/`; seeds 8000-8047, the claim was extended to 8048 before the run)
+
+| Case | S1 direction | S4 direction | Crossings | S1 spurious/100 | S4 spurious/100 |
+|---|---|---|---|---|---|
+| one-way | 0.824 | 0.898 | 108 | 25.9 | 99.1 |
+| two-way | 0.467 | **0.875** | 120 | 14.2 | 68.3 |
+| flicker | 0.778 | 0.815 | 108 | 32.4 | 141.7 |
+| dim | 0.898 | 0.926 | 108 | 25.0 | 85.2 |
+
+Bars:
+- (a) two-way Δ **+0.408** [+0.291, +0.525]: ok.
+- (b) other cases 0.880 vs 0.833: ok.
+- (c) spurious alerts **97.7 vs 24.1 per 100: no**.
+Verdict: **FAIL**. Task 8.5 (real crossings) is not run.
+- Why (c) fails: a walker is about 40 px tall, so it covers two 60 px segments. The second segment reports its own crossing, usually with the right direction. It counts as spurious, because the ground truth names only the segment holding the walker's centre. Part of (c) is this scoring rule, and part is real: in the product, each extra crossing would be one more "door →" label, though not an extra Zalo alert in gate mode.
+- Next step, not run: merge same-direction crossings of neighbouring segments that overlap in time into one, then retest with fresh seeds and the same bars.

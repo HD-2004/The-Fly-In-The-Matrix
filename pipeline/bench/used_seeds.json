@@ -156,6 +156,16 @@
    "phase 7 night mode (cases 1, 13)"
   ],
   [
+   8000,
+   8030,
+   "phase 8 segmented tripwire (cases 31, 32 + single)"
+  ],
+  [
+   8030,
+   8048,
+   "phase 8 (48 streams need 8000-8047)"
+  ],
+  [
    9000,
    9400,
    "KR2 test (9000 + 100*case + bg)"
