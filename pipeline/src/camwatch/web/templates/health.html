@@ -15,12 +15,14 @@
 
 <h2>Cameras</h2>
 <table>
-  <tr><th>Camera</th><th>Status</th><th>Last frame</th><th>Mode</th><th>Restarts</th></tr>
+  <tr><th>Camera</th><th>Status</th><th>Last frame</th><th>Mode</th><th>Detector</th><th>Detection ms/frame</th><th>Restarts</th></tr>
   {% for c in h.cameras %}
   <tr><td><strong>{{ c.name }}</strong></td>
       <td><span class="pill {{ 'ok' if c.online else 'bad' }}">{{ "online" if c.online else "offline" }}</span></td>
       <td>{{ c.last_frame_age_s | ago }}</td>
       <td><span class="pill mute">{{ "recording event" if c.state == "ACTIVE" else ("idle" if c.state == "IDLE" else c.state) }}</span></td>
+      <td>{{ c.detector }}</td>
+      <td>{% if c.ms_per_frame is not none %}<span class="pill {{ 'warn' if c.ms_per_frame > 2.0 else 'mute' }}">{{ "%.2f" | format(c.ms_per_frame) }}</span>{% else %}-{% endif %}</td>
       <td>{{ c.restarts }}</td></tr>
   {% endfor %}
 </table>

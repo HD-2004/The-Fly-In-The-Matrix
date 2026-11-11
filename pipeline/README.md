@@ -111,3 +111,24 @@ Read FINDINGS.md "Cloudflare" first: the current terms restrict serving video th
 | `python tools/measure.py transcode` | H.265 -> H.264 cost |
 | `python tools/measure.py streams --n 4 --minutes 10` | CPU/RAM for N decoded sub streams |
 | `python tools/envreport.py` | environment report |
+| `python -m camwatch check -c config.yaml` | warnings for unwise config combinations |
+| `powershell -File tools\autostart.ps1 install` | start camwatch at logon (undo: `... uninstall`) |
+| `python tools/seeds.py list` | test seeds already used (research tools refuse reuse) |
+| `python tools/fly_equiv.py check` | fly detector outputs still match the recorded reference |
+
+## Which detector when
+
+Measured on public test videos (CDnet 2014, LASIESTA) with pass bars written before each run; details and
+intervals in `FINDINGS.md`. Defaults: `detector: running_avg_local`, `analysis_height: 200`,
+`min_area_pct: 0.02`, `threshold: 45`. Each camera can pick its own detector.
+
+| The scene has | `detector:` | Evidence (score vs default) | Cost at 200 rows |
+|---|---|---|---|
+| nothing special | `running_avg_local` | best or tied on 28 held-out CDnet runs | 1.0 ms |
+| fans, a busy road, pets | `mog2` | busy scenes frame F1 0.96 vs 0.77 (N1); new people get alerts (phase 1) | 1.6 ms |
+| far birds, thrown objects | `fly_stmd` | small targets frame F1 0.92 vs 0.52, 0 FA/h on real clips (phase 3) | 1.8 ms |
+| night with headlights or bugs | `fly_coherent` | synthetic night +0.06; ties on real night clips (N2, N5) | 2.0 ms |
+| a door where direction matters | `fly_hybrid` + `tripwires` | 97-100 % right direction without water or trees in the line zone (R1-R6) | 1.8 ms |
+
+Not recommended: `reichardt` alone (never beat the classic detectors), `night_mode` (does not switch on
+cameras with automatic gain; phase 7 rework failed), `fly_hybrid` without tripwires (same events as the default).

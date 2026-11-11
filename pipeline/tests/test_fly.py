@@ -250,3 +250,29 @@ def test_fly_stmd_sees_a_small_fast_target():
         hits_s += stmd.process(img, f / 25.0).motion
         hits_r += ral.process(img, f / 25.0).motion
     assert hits_s > hits_r and hits_s >= 20
+
+
+def test_config_check_warnings():
+    from camwatch.config_check import warnings as cw
+
+    plain = cw(_cfg(".", detector="running_avg_local"))
+    assert not any("night_mode" in w or "fly_hybrid" in w for w in plain)
+    w = cw(_cfg(".", detector="night_mode"))  # camera_gain defaults to true
+    assert any("never switches" in x for x in w)
+    w = cw(_cfg(".", detector="fly_hybrid"))
+    assert any("without tripwires" in x for x in w)
+    both = {**WIRE, "allowed": "both"}
+    w = cw(_cfg(".", detector="fly_hybrid", tripwires=[both], tripwire_gate=True))
+    assert any("only delays alerts" in x for x in w)
+    w = cw(_cfg(".", detector="reichardt"))
+    assert any("plain reichardt" in x for x in w)
+
+
+def test_night_mode_fly_coherent_option_switches_detector():
+    nm = NightMode(DetectConfig(), camera_gain=False, tau_s=0.5, night_detector="fly_coherent")
+    dark = np.full((240, 320), 20, np.uint8)
+    for i in range(50):
+        nm.process(dark, i / 25.0)
+    assert nm.is_night and nm.day is nm.fc.local
+    with pytest.raises(ValueError):
+        NightMode(DetectConfig(), night_detector="nope")

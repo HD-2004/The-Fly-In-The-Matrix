@@ -37,6 +37,18 @@
     <p class="sub" style="margin:10px 0 0">Tripwires need <code>detector: fly_hybrid</code>. They work best where no water or trees move across the line.</p>
   </aside>
 </div>
+
+<h2>Which detector for this camera?</h2>
+<p class="sub">Now: <code>{{ current.detector }}</code>. Measured on public test videos (FINDINGS.md); your own clips may differ.</p>
+<table>
+  <tr><th>The scene has</th><th>Set <code>detector:</code></th><th>Why</th></tr>
+  <tr><td>Nothing special</td><td><code>running_avg_local</code></td><td>Default. Best or tied on held-out clips.</td></tr>
+  <tr><td>Fans, a busy road, pets</td><td><code>mog2</code></td><td>Learns repeating motion. Busy-scene score 0.96 vs 0.77.</td></tr>
+  <tr><td>Birds or thrown things, far away</td><td><code>fly_stmd</code></td><td>Fly small-target cell. Bird score 0.92 vs 0.52.</td></tr>
+  <tr><td>Night with headlights or bugs</td><td><code>fly_coherent</code></td><td>Ignores blobs that move every way. Small gain, about +0.06.</td></tr>
+  <tr><td>A door where direction matters</td><td><code>fly_hybrid</code> + tripwire</td><td>97-100 % right direction without water or trees.</td></tr>
+</table>
+<p class="sub">Fly detectors cost up to 2 ms per frame. The Health page shows the real cost per camera.</p>
 <script id="current" type="application/json">{{ current | tojson }}</script>
 <script src="/static/setup.js"></script>
 {% endblock %}

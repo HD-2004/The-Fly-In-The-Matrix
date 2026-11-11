@@ -84,11 +84,15 @@ class CameraWorker:
         self.source = self.source_factory()
         last_hb = 0.0
         name = self.cam.name
+        cost_s, cost_n = 0.0, 0  # detection time since the last heartbeat (Health page, plan task 9.3)
         try:
             for fr in self.source.frames():
                 if stop.is_set():
                     break
+                t0 = time.perf_counter()
                 det = detector.process(fr.gray, fr.ts)
+                cost_s += time.perf_counter() - t0
+                cost_n += 1
                 for u in sm.update(fr.ts, det.motion, det.score):
                     self._emit_update(u, fr.gray)
                 if wires is not None:
@@ -96,7 +100,9 @@ class CameraWorker:
                         self._emit_crossing(w, c)
                 if fr.ts - last_hb >= HEARTBEAT_S:
                     last_hb = fr.ts
-                    self.emit({"kind": "heartbeat", "camera": name, "ts": fr.ts})
+                    ms = 1000.0 * cost_s / cost_n if cost_n else None
+                    cost_s, cost_n = 0.0, 0
+                    self.emit({"kind": "heartbeat", "camera": name, "ts": fr.ts, "ms_per_frame": ms})
         finally:
             if self.source is not None:
                 self.source.close()

@@ -207,3 +207,19 @@ def test_open_events_are_recovered_after_restart(tmp_path):
     assert ev.status == "closed"
     assert [p.event_id for p in svc.pending] == ["orphan"]
     assert svc.janitor._protect["cam"] == 1_800_000_000.0 - cfg.record.pre_roll_seconds
+
+
+def test_heartbeat_stores_detection_cost(tmp_path):
+    from camwatch.config import AppConfig
+    from camwatch.service import EventService
+
+    cfg = AppConfig.model_validate({
+        "cameras": [{"name": "cam", "main_url": "rtsp://a/m", "sub_url": "rtsp://a/s"}],
+        "web": {"admin_password_hash": "x", "link_signing_key": "k" * 40},
+        "storage": {"root": str(tmp_path)}})
+    svc = EventService(cfg, clock=lambda: 1_800_000_100.0)
+    svc.handle({"kind": "heartbeat", "camera": "cam", "ts": 5.0, "ms_per_frame": 1.234})
+    svc.handle({"kind": "heartbeat", "camera": "cam", "ts": 10.0})  # older workers send no cost: keep the last value
+    from camwatch.events import EventReader
+    h = EventReader(Layout(tmp_path).db()).health()
+    assert h["camera.cam.ms_per_frame"][0] == "1.23"

@@ -110,6 +110,8 @@ class EventService:
             self.store.set_health(f"camera.{cam}.state", msg["state"])
         elif kind == "heartbeat":
             self.store.set_health(f"camera.{cam}.last_frame", f"{msg['ts']:.3f}")
+            if msg.get("ms_per_frame") is not None:
+                self.store.set_health(f"camera.{cam}.ms_per_frame", f"{float(msg['ms_per_frame']):.2f}")
 
     def _notify(self, ev_id: str, cam: str, ts: float, snap: str | None, direction: str | None = None) -> None:
         if not self.notifier:

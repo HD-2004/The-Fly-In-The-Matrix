@@ -377,7 +377,9 @@ def create_app(cfg: AppConfig, reader: EventReader | None = None, go2rtc_url: st
             age = now - float(last[0]) if last else None
             cams.append({"name": c, "online": age is not None and age < 30, "last_frame_age_s": age,
                          "state": (h.get(f"camera.{c}.state") or ("?",))[0],
-                         "restarts": int((h.get(f"camera.{c}.restarts") or ("0",))[0])})
+                         "restarts": int((h.get(f"camera.{c}.restarts") or ("0",))[0]),
+                         "ms_per_frame": float(h[f"camera.{c}.ms_per_frame"][0]) if f"camera.{c}.ms_per_frame" in h else None,
+                         "detector": cam_cfg[c].detector})
         r = cfg.record
         return {"cameras": cams, "disk_free_gb": round(du.free / 1e9, 1), "disk_total_gb": round(du.total / 1e9, 1),
                 "retention": {"events_days": r.event_retention_days, "idle_days": r.idle_retention_days,

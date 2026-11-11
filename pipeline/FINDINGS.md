@@ -1608,3 +1608,13 @@ Bars:
 Verdict: **FAIL**. Task 8.5 (real crossings) is not run.
 - Why (c) fails: a walker is about 40 px tall, so it covers two 60 px segments. The second segment reports its own crossing, usually with the right direction. It counts as spurious, because the ground truth names only the segment holding the walker's centre. Part of (c) is this scoring rule, and part is real: in the product, each extra crossing would be one more "door →" label, though not an extra Zalo alert in gate mode.
 - Next step, not run: merge same-direction crossings of neighbouring segments that overlap in time into one, then retest with fresh seeds and the same bars.
+
+## Plan phase 9: product polish (2026-11-11)
+
+- 9.1 README "Which detector when" table: each row cites its test and cost. "Not recommended" lists reichardt alone, night_mode and fly_hybrid without tripwires.
+- 9.2 The setup page shows the same guide and the camera's current detector.
+- 9.3 Health page: detection ms/frame per camera. Workers time `detector.process` and send the 5 s average with each heartbeat; the service stores `camera.<name>.ms_per_frame`. Values over 2.0 ms are marked.
+- 9.4 Clip bitrate, measured, no option added. The soak run wrote about 23 MB/min for 2 cameras on one demo stream: main 1280x720 at about 1.6 Mbit/s, sub at about 0.6 Mbit/s (earlier demo measurement). Event clips are stream copies, so a bitrate cap would need re-encoding every clip on the CPU, and the camera's own bitrate setting does that for free. Not built.
+- 9.5 `tools/autostart.ps1 install|status|uninstall` wraps the README Task Scheduler commands. **Not run**: installing a task changes the system, so the owner runs it.
+- 9.6 `camwatch check -c config.yaml` and a startup log both list warnings for unwise combinations, each citing its finding: night_mode with camera gain; fly_hybrid without tripwires; a gate with only "both" lines; fly detectors below 200 rows; fly_stmd with a large min area; plain reichardt; high total cost; and the 30 s merge window with nuisance motion. The example config gives one warning (the merge window).
+- 9.7 Tests: 136 pass (`-m "not rtsp"`). On live RTSP, 5 of 6 passed. `test_fake_event_clip_covers_window_and_plays` failed once, alongside the other live tests, and passed alone on rerun. It is timing-sensitive and was not changed.

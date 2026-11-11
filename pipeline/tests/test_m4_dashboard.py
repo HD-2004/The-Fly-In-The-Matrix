@@ -314,3 +314,13 @@ def test_labels_export_lists_labelled_clips(env):
     ls.set("evB", "false")  # no clip yet: skipped
     rows = labels_export.export(root)
     assert [(r["event_id"], r["label"]) for r in rows] == [("evA", "real")] and rows[0]["clip"].endswith("clip.mp4")
+
+
+def test_health_shows_detection_cost_and_setup_shows_guide(env):
+    client, store, cfg, _ = env
+    store.set_health("camera.front.ms_per_frame", "2.40")
+    store.set_health("camera.front.last_frame", f"{time.time():.3f}")
+    login(client)
+    page = client.get("/health").text
+    assert "Detection ms/frame" in page and "2.40" in page and 'pill warn' in page
+    assert "Which detector for this camera?" in client.get("/setup/front").text

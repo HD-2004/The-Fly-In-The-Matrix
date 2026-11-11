@@ -64,6 +64,10 @@ def cmd_run(args) -> int:
     load_dotenv(Path(args.config).resolve().parent / ".env", env)
     os.environ.update({k: v for k, v in env.items() if k not in os.environ})
     cfg = load_config(args.config)
+    from .config_check import warnings as config_warnings
+
+    for w in config_warnings(cfg):
+        log.warning("config: %s", w)
     layout = Layout(Path(cfg.storage.root))
     layout.root.mkdir(parents=True, exist_ok=True)
     store = EventStore(layout.db())
@@ -97,6 +101,18 @@ def cmd_run(args) -> int:
             go2rtc.stop()
         if notifier:
             notifier.stop()
+    return 0
+
+
+def cmd_check(args) -> int:
+    from .config import load_config
+    from .config_check import warnings as config_warnings
+
+    cfg = load_config(args.config)
+    ws = config_warnings(cfg)
+    for w in ws:
+        print(f"warning: {w}")
+    print(f"config ok, {len(ws)} warning(s)")
     return 0
 
 
@@ -151,11 +167,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--no-live", action="store_true", help="do not start go2rtc")
     sub.add_parser("hash-password")
     sub.add_parser("gen-key")
-    for name in ("zalo-chat-id", "zalo-test"):
+    for name in ("zalo-chat-id", "zalo-test", "check"):
         p = sub.add_parser(name)
         p.add_argument("-c", "--config", default="config.yaml")
     args = ap.parse_args(argv)
-    return {"run": cmd_run, "hash-password": cmd_hash_password, "gen-key": cmd_gen_key,
+    return {"run": cmd_run, "hash-password": cmd_hash_password, "gen-key": cmd_gen_key, "check": cmd_check,
             "zalo-chat-id": cmd_zalo_chat_id, "zalo-test": cmd_zalo_test}[args.cmd](args)
 
 
