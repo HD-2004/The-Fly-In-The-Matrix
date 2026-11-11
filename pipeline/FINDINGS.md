@@ -1475,3 +1475,45 @@ Real data, report only (LASIESTA, seen): fly and classic scores for I_SI_02 (a p
 - Why: once the walker is clearly visible, the growth of the foreground area separates approach from recede and pass perfectly. LGMD's membrane barely rises: mean score +0.0015 for approach vs +0.0039 for pass.
 - The earlier fly42 case 28 "tie" (0.576 vs 0.597) was caused by the low contrast, as suspected. The fair retest favours classic.
 - Real LASIESTA, report only. Both scores rank I_SI_02 (walks toward the camera) highest of the four sequences: fly +0.035 vs at most +0.019 for the others; classic +0.012 vs at most +0.003. Four sequences are too few for any claim.
+
+## Plan phase 5: camera shake, fly-style (pre-registered 2026-11-11, before any phase-5 run)
+
+Estimator `wide_field_shift` is a bank of whole-field correlators at 1/4 size over shifts of ±2 (about ±8 analysis px), with sub-pixel refinement. It is the analogue of the fly's HS/VS tangential cells.
+- Sanity check on known shifts (done before writing this): errors 0.1-0.6 px up to 5 px; clips at about ±5-8 px.
+- Cost: 0.23 ms, against 0.90 ms for `cv2.phaseCorrelate`.
+
+Detectors, all at 200 rows, min area 0.02 %, threshold 45:
+- `stab_fly`: running_avg_local with its background shifted by the fly estimate.
+- `stab_phase`: the same, with phase correlation (the classic stabiliser).
+- `running_avg_local`: no stabilisation.
+
+Data: the 6 CDnet person clips of the 42-case set (pedestrians, office, PETS2006, backdoor, peopleInShade, corridor), first 1500 frames, with fresh random jitter (seeds 7800-7829, claimed):
+- J2: random integer shift in [−2, 2] px per frame (input pixels);
+- J5: in [−5, 5];
+- J0: no shake (control).
+
+Bars for stab_fly vs running_avg_local:
+- (a) J2 and J5 pooled: FA/h at least 1.0 lower or frame F1 at least +0.03 higher, with the 95 % interval over clips on the right side of 0;
+- (b) J0: frame F1 Δ ≥ −0.01 (point);
+- (c) cost ≤ 2.0 ms per 640x360 frame.
+
+Fly edge claim (vs stab_phase): on J2+J5, frame F1 Δ ≥ +0.03 with the interval above 0, or a tie with lower cost.
+
+LASIESTA I_SM and O_SM (simulated motion) are report only, because they were seen in the 42 cases.
+
+### Phase 5 results (`tools/fly_p5.py run`; data in `bench/fly_p5/`)
+
+| Set | running_avg_local | stab_fly | stab_phase |
+|---|---|---|---|
+| J0 frame F1 | 0.930 | 0.901 | 0.915 |
+| J2 frame F1 | 0.883 | 0.867 | 0.867 |
+| J5 frame F1 | 0.869 | 0.867 | 0.867 |
+| LASIESTA SM (report) | 0.787 | 0.792 | 0.783 |
+| Cost ms/frame | 1.02 | 1.51 | 2.03 |
+
+FA/h is 0 for all three on every set.
+
+- Bars: (a) shaken Δ frame F1 −0.009 [−0.024, −0.001], FA/h equal: no. (b) J0 −0.030: no. (c) 1.51 ms: ok. Verdict: **FAIL**.
+- Edge vs stab_phase: identical results on shaken clips, at 3/4 of the cost. Verdict: tie, cheaper.
+- Why: at 200 rows with the 5x5 blur, one dilation and threshold 45, running_avg_local barely reacts to jitter of up to 5 input px. Shake costs it only 0.05-0.06 frame F1 and gives no false alarms, so there is little for any stabiliser to fix. Shifting the background also smears it a little, which costs about 0.02-0.03 on still clips.
+- The fly wide-field estimator matches phase correlation's results at 25 % lower cost. That is useful only if a camera with large shake is found. No product change.

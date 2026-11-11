@@ -146,6 +146,11 @@
    "phase 2 confirmation (direction streams, night)"
   ],
   [
+   7800,
+   7830,
+   "phase 5 shake (real clips, synthetic jitter)"
+  ],
+  [
    9000,
    9400,
    "KR2 test (9000 + 100*case + bg)"

@@ -248,3 +248,66 @@ class FlyStmd:
             return Detection(ts, False, a.score, [], True)
         self._consecutive = self._consecutive + 1 if boxes else 0
         return Detection(ts, self._consecutive >= self.cfg.min_consecutive_frames, a.score, boxes, False)
+
+
+def wide_field_shift(prev: np.ndarray, cur: np.ndarray, scale: int = 4, radius: int = 2) -> tuple[float, float]:
+    """Global image shift (dx, dy) from a bank of wide-field correlators (fly HS/VS tangential-cell
+    analogue): high-pass both frames, sum prev x shifted cur over the whole field for every offset
+    within +-radius at 1/scale size, take the best, refine to sub-pixel with a parabola. Returns the
+    shift in input pixels such that cur(x) ~ prev(x - shift)."""
+    h, w = prev.shape
+    sw, sh = max(8, w // scale), max(8, h // scale)
+    a = cv2.resize(prev, (sw, sh), interpolation=cv2.INTER_AREA).astype(np.float32)
+    b = cv2.resize(cur, (sw, sh), interpolation=cv2.INTER_AREA).astype(np.float32)
+    a -= cv2.blur(a, (5, 5))
+    b -= cv2.blur(b, (5, 5))
+    r = radius
+    core_a = a[r:sh - r, r:sw - r]
+    best, bx, by = -np.inf, 0, 0
+    c = np.zeros((2 * r + 1, 2 * r + 1), np.float32)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            v = float((core_a * b[r + dy:sh - r + dy, r + dx:sw - r + dx]).sum())
+            c[dy + r, dx + r] = v
+            if v > best:
+                best, bx, by = v, dx, dy
+
+    def sub(m, p, n):
+        d = m - 2 * p + n
+        return 0.0 if abs(d) < 1e-9 else float(np.clip(0.5 * (m - n) / d, -0.5, 0.5))
+
+    fx = sub(c[by + r, bx + r - 1], c[by + r, bx + r], c[by + r, bx + r + 1]) if -r < bx < r else 0.0
+    fy = sub(c[by + r - 1, bx + r], c[by + r, bx + r], c[by + r + 1, bx + r]) if -r < by < r else 0.0
+    sx, sy = w / sw, h / sh
+    return (bx + fx) * sx, (by + fy) * sy
+
+
+class StabLocal(RunningAvgLocal):
+    """Plan phase 5: running_avg_local whose background is shifted by the estimated camera motion.
+    method="fly": wide-field correlator bank (`wide_field_shift`); method="phase": cv2.phaseCorrelate
+    (the classic stabiliser, same as running_avg_stab but on running_avg_local)."""
+
+    def __init__(self, cfg, mask_polygons=None, method: str = "fly", **_):
+        super().__init__(cfg, mask_polygons)
+        self.method = method
+        self.prev = None
+        self.last_shift = (0.0, 0.0)
+
+    def reset(self, small):
+        super().reset(small)
+        self.prev = small.astype(np.float32)
+
+    def _foreground(self, small):
+        cur = small.astype(np.float32)
+        if self.method == "fly":
+            dx, dy = wide_field_shift(self.prev, cur)
+            ok = abs(dx) > 0.2 or abs(dy) > 0.2
+        else:
+            (dx, dy), resp = cv2.phaseCorrelate(self.prev, cur)
+            ok = resp > 0.05 and (abs(dx) > 0.2 or abs(dy) > 0.2)
+        self.prev = cur
+        self.last_shift = (dx, dy)
+        if ok:
+            m = np.float32([[1, 0, dx], [0, 1, dy]])
+            self.avg = cv2.warpAffine(self.avg, m, (self.avg.shape[1], self.avg.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+        return super()._foreground(small)
