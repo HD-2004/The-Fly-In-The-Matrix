@@ -1517,3 +1517,32 @@ FA/h is 0 for all three on every set.
 - Edge vs stab_phase: identical results on shaken clips, at 3/4 of the cost. Verdict: tie, cheaper.
 - Why: at 200 rows with the 5x5 blur, one dilation and threshold 45, running_avg_local barely reacts to jitter of up to 5 input px. Shake costs it only 0.05-0.06 frame F1 and gives no false alarms, so there is little for any stabiliser to fix. Shifting the background also smears it a little, which costs about 0.02-0.03 on still clips.
 - The fly wide-field estimator matches phase correlation's results at 25 % lower cost. That is useful only if a camera with large shake is found. No product change.
+
+## Plan phase 6: distil the flyvis flow decoder into a CPU model (pre-registered 2026-11-11, before any training)
+
+Teacher: the cached flyvis outputs (`data/fly_features/*__s4.npz`, network flow/0000/000), per frame and per column (721 hexagonal columns), from the flow decoder. Teacher detector signal = `fly_flow` = the largest, over columns, of the size of the flow's change from its 2 s running mean (`tools/edges.py`). It earlier gave event F1 0.98 with 0 FA/h, on the GPU.
+
+Student (`tools/fly_p6.py`), CPU only, numpy and OpenCV:
+- 12 feature maps on a 60x60 grid of the frame, all causal: the normalised signal (x − slow mean)/slow mean; its change over 1, 2 and 4 frames; x and y gradients; Reichardt outputs at offsets 1 and 2 (h and v); and a gradient-flow estimate (u, v).
+- Each map is sampled at each column centre and its 3x3 neighbours (±2 grid cells), giving 108 inputs per column.
+- A shared MLP 108→32→2 predicts the teacher flow per column. The student signal uses the same readout as the teacher.
+
+Training (light training): the 6 tuning clips only, every 3rd frame, 240 random columns per frame, gated frames left out. Adam with MSE, 30 epochs, run in `.venv-flyvis` on the GPU. Weights are saved to `bench/fly_p6/student.npz`.
+
+Gates and bars:
+- (a) Fidelity gate, on the 28 held-out runs: median over clips of the Pearson r between the student and teacher per-frame signals ≥ 0.7. If it fails, phase 6 stops.
+- Detection: thresholds come from the same 6-value grid and pick rule (`edges.fly_grid`, `edges.pick`) on the tuning clips, separately for teacher and student. The cached global-gate flags are used for both.
+- (b) Student vs teacher on the 28 held-out runs: event F1 ≥ teacher − 0.03 and FA/h ≤ teacher + 1.0.
+- (c) Student vs running_avg_local at 200 rows (N5 R1: event F1 0.984, FA/h 1.2, same clips): event F1 ≥ 0.984 and FA/h ≤ 1.2.
+- (d) Cost ≤ 2.0 ms per 640x360 frame, one thread.
+- Pass on (a), (b) and (d) = "flyvis distilled to CPU". (c) decides whether it is worth a product option.
+
+Deviation from PLAN 6.5: inference is plain numpy, not ONNX/OpenCV. It is simpler and has no extra file format.
+
+### Phase 6 results (`tools/fly_p6.py extract|train|eval`; data in `bench/fly_p6/`)
+
+- Training: 752,640 column samples from the 6 tuning clips. Validation MSE 0.62 (target variance 1), so the student explains about 38 % of the per-column flow variance on training clips.
+- (a) Fidelity on the 28 held-out runs: median r **0.687** (range 0.248-0.913). Per-column flow R² is −0.06, so it does not copy the flow field itself, only the detection signal, partly. Gate 0.7: **FAIL**. Phase 6 stops by the pre-set rule.
+- Report only (not judged, because the gate failed), held-out runs: teacher event F1 0.984, FA/h 0.0; student 0.952, FA/h 2.3. Student cost 0.65 ms/frame.
+- Why: the flyvis flow decoder's output depends on its network state over time and on fine hexagonal sampling (13 px boxes). A per-column MLP on 12 local features cannot reproduce it. A recurrent student, or one trained on all non-test clips, might pass; that would need a new pre-registered test.
+- Product: none. flyvis stays an offline, GPU-only probe.
