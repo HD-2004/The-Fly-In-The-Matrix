@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ca Trực Đêm Kinh Hoàng</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="stage">
+    <canvas id="gl" width="1280" height="720"></canvas>
+    <canvas id="endCanvas" class="hidden" width="1280" height="720"></canvas>
+
+    <!-- HUD luôn hiện khi đang chơi -->
+    <div id="hud" class="hidden">
+      <div id="timer">05:00</div>
+      <div id="night">ĐÊM 1</div>
+      <div id="quota">Đã báo cáo 0/2</div>
+      <div id="brainInfo">NÃO RUỒI: <span id="brainDots"></span></div>
+      <div id="toast"></div>
+    </div>
+
+    <!-- Giao diện phòng bảo vệ -->
+    <div id="roomUI" class="hidden">
+      <button id="btnTurn" class="btn">⟲ Quay đầu</button>
+      <div class="hint">Di chuột để xoay nhìn · Bấm vào bàn điều khiển để xem camera</div>
+    </div>
+
+    <!-- Giao diện bàn điều khiển -->
+    <div id="monitorUI" class="hidden">
+      <button id="btnBack" class="btn">← Rời bàn</button>
+      <button id="btnReport" class="btn report">BÁO CÁO</button>
+      <div id="paralysis" class="hidden">HỆ THỐNG TÊ LIỆT <span id="paraSec">5</span>s</div>
+      <div id="slots"></div>
+    </div>
+
+    <div id="tip" class="hidden"></div>
+
+    <!-- Cửa sổ đọc vật phẩm -->
+    <div id="modal" class="hidden">
+      <div id="modalBox">
+        <div id="modalTitle"></div>
+        <div id="modalBody"></div>
+        <div id="modalNav">
+          <button id="mPrev" class="btn small">‹</button>
+          <span id="mPage"></span>
+          <button id="mNext" class="btn small">›</button>
+          <button id="mClose" class="btn small close">Đóng</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Màn hình tiêu đề / đêm / kết thúc -->
+    <div id="screen" class="hidden">
+      <div id="screenTitle"></div>
+      <div id="screenText"></div>
+      <div id="screenButtons"></div>
+    </div>
+    <div id="fade" class="hidden"></div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

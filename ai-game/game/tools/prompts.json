@@ -1,0 +1,55 @@
+{
+    "room":  {
+                 "from":  "../../../ref/room_raw.png",
+                 "size":  "1536x864",
+                 "prompt":  "Edit this image. Remove the small four-pointed star sparkle watermark in the bottom-right corner. Turn off all six CRT monitors: their screens become dark glossy glass with only faint reflections and no picture. Keep everything else exactly the same: composition, camera angle, red alarm lights, framed photo of faceless men, WARNING sign, open notebook, gloved hand, flashlight, keys, chair, colors and mood."
+             },
+    "cam1_idle":  {
+                      "from":  "../../../ref/cam1_raw.png",
+                      "size":  "1536x864",
+                      "prompt":  "Edit this image. Remove the white robotic mannequin arm sticking out of the bushes on the right side; show only normal dark foliage there. Keep everything else exactly the same: composition, rain, fountain, bushes, arches, stone path, grayscale drawing style."
+                  },
+    "cam1_anom":  {
+                      "from":  "cam1_idle",
+                      "size":  "1536x864",
+                      "prompt":  "Edit this image. Add a pale white robotic mannequin arm with visible mechanical joints, raised out of the dark bush on the right side, with rigid spread fingers, as if reaching out of the bush. Do not change anything else: keep the exact same composition, fountain, bushes, arches, rain and style."
+                  },
+    "cam2_anom":  {
+                      "from":  "../../../ref/cam2_raw.png",
+                      "size":  "1536x864",
+                      "prompt":  "Edit this image. Remove the small four-pointed star sparkle watermark in the bottom-right corner. Keep everything else exactly the same, including the pale face peeking from the dark doorway on the left."
+                  },
+    "cam2_idle":  {
+                      "from":  "cam2_anom",
+                      "size":  "1536x864",
+                      "prompt":  "Edit this image. Remove the pale mannequin face peeking out of the open dark doorway on the left; the doorway should be empty and dark. Keep everything else exactly the same."
+                  },
+    "cam3_anom":  {
+                      "from":  "../../../ref/cam3_raw.png",
+                      "size":  "1536x864",
+                      "prompt":  "Edit this image. Remove all burned-in overlay text and symbols: the text \u0027CAM 3 - THE GALLERY\u0027 and the white dot at top-left, and the date and time text at top-right; reconstruct the dark ceiling naturally. Keep everything else exactly the same, including the mannequin crawling out of the ornate frame on the right."
+                  },
+    "cam3_idle":  {
+                      "from":  "cam3_anom",
+                      "size":  "1536x864",
+                      "prompt":  "Edit this image. Remove the mannequin crawling out of the large ornate frame on the right; that frame now holds a normal dark oil portrait of a pale woman in an old dress. Keep everything else exactly the same."
+                  },
+    "cam4_idle":  {
+                      "size":  "1536x864",
+                      "prompt":  "Black and white security camera still, medium shot of a dark wax museum room. Eight pale wax mannequins in old-fashioned costumes stand in varied random poses on a worn wooden floor, spread across the room. In the dark far-left corner one mannequin holds a woodcutter\u0027s axe in one hand, hanging down at its side. Faint moss-green tint, heavy film grain, same moody look as a museum gallery CCTV frame. No text, no timestamp, no overlay, no people."
+                  },
+    "cam4_anom":  {
+                      "from":  "cam4_idle",
+                      "size":  "1536x864",
+                      "prompt":  "Edit this image. Change only the mannequin in the dark left corner: it now holds the axe with both hands raised above its head, in a chopping pose. Keep everything else exactly the same."
+                  },
+    "cam5_idle":  {
+                      "size":  "1536x864",
+                      "prompt":  "Black and white security camera still from the ceiling corner of a small cramped security room, looking down. A young guard in a dark uniform sits on an office chair seen from behind, at a desk with five old CRT monitors and an open notebook. A framed photo hangs on the left wall and a cork bulletin board on the right wall. Dim red emergency light, dark corners, faint moss-green tint, heavy grain. No text, no timestamp, no overlay."
+                  },
+    "cam5_anom":  {
+                      "from":  "cam5_idle",
+                      "size":  "1536x864",
+                      "prompt":  "Edit this image. Add a very tall, thin, pale mannequin standing in the dark corner right behind the guard\u0027s chair, its back turned to the guard, arms slightly bent. Keep everything else exactly the same."
+                  }
+}

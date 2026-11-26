@@ -1,0 +1,103 @@
+:root {
+  --red: #8b0000;
+  --red-hot: #d11a1a;
+  --black: #0a0a0a;
+  --moss: #2e4033;
+  --text: #c9d4c8;
+  --u: 1px; /* đơn vị co giãn, main.js đặt theo kích thước khung */
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; background: #000; overflow: hidden;
+  font-family: "Courier New", Consolas, monospace; color: var(--text);
+  user-select: none;
+}
+body { display: flex; align-items: center; justify-content: center; }
+#stage { position: relative; width: calc(1280 * var(--u)); height: calc(720 * var(--u)); background: #000; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hidden { display: none !important; }
+
+#hud > div { position: absolute; text-shadow: 0 0 calc(6 * var(--u)) #000; pointer-events: none; }
+#timer { left: calc(24 * var(--u)); top: calc(14 * var(--u)); font-size: calc(40 * var(--u)); color: #e8e8e8; letter-spacing: 2px; }
+#timer.low { color: var(--red-hot); animation: blink 0.8s steps(2) infinite; }
+#night { left: calc(28 * var(--u)); top: calc(62 * var(--u)); font-size: calc(18 * var(--u)); color: #9aa89a; }
+#quota { left: calc(28 * var(--u)); top: calc(88 * var(--u)); font-size: calc(18 * var(--u)); color: #c9d4c8; }
+#brainInfo { right: calc(24 * var(--u)); top: calc(18 * var(--u)); font-size: calc(18 * var(--u)); color: #c9a0a0; }
+#brainDots { color: var(--red-hot); letter-spacing: 3px; }
+#toast {
+  left: 50%; top: calc(18 * var(--u)); transform: translateX(-50%);
+  font-size: calc(20 * var(--u)); padding: calc(6 * var(--u)) calc(16 * var(--u));
+  background: rgba(10,10,10,.75); border: 1px solid var(--red); opacity: 0; transition: opacity .25s;
+  white-space: nowrap;
+}
+#toast.show { opacity: 1; }
+@keyframes blink { 50% { opacity: .25; } }
+
+.btn {
+  font-family: inherit; font-size: calc(18 * var(--u)); color: var(--text);
+  background: rgba(10,10,10,.82); border: 1px solid #4a5a4d; cursor: pointer;
+  padding: calc(8 * var(--u)) calc(18 * var(--u)); letter-spacing: 1px;
+}
+.btn:hover { border-color: var(--red-hot); color: #fff; }
+.btn.small { font-size: calc(16 * var(--u)); padding: calc(4 * var(--u)) calc(12 * var(--u)); }
+.btn:disabled { opacity: .35; cursor: not-allowed; }
+
+#roomUI .hint { position: absolute; left: 50%; bottom: calc(12 * var(--u)); transform: translateX(-50%); font-size: calc(15 * var(--u)); color: #7f8f80; white-space: nowrap; }
+#btnTurn { position: absolute; left: 50%; bottom: calc(44 * var(--u)); transform: translateX(-50%); }
+
+#btnBack { position: absolute; left: calc(24 * var(--u)); top: calc(130 * var(--u)); }
+#btnReport {
+  position: absolute; left: calc(1040 * var(--u)); top: calc(250 * var(--u));
+  width: calc(190 * var(--u)); height: calc(86 * var(--u));
+  font-size: calc(26 * var(--u)); background: #3a0000; border: 2px solid var(--red-hot); color: #ffd0d0;
+}
+#btnReport:hover:not(:disabled) { background: #5c0000; }
+#paralysis {
+  position: absolute; left: calc(1000 * var(--u)); top: calc(350 * var(--u)); width: calc(250 * var(--u));
+  text-align: center; color: var(--red-hot); font-size: calc(16 * var(--u)); animation: blink 0.6s steps(2) infinite;
+}
+
+.slot { position: absolute; width: calc(232 * var(--u)); height: calc(130 * var(--u)); top: calc(455 * var(--u)); border: 2px solid #1d241e; cursor: pointer; }
+.slot.active { border-color: #9aa89a; }
+.slot.alert { animation: alertBlink 0.25s steps(2) infinite; }
+.slot.off { cursor: not-allowed; }
+@keyframes alertBlink { 0% { border-color: var(--red-hot); box-shadow: 0 0 calc(18 * var(--u)) var(--red-hot); } 50% { border-color: #1d241e; box-shadow: none; } }
+.slot .brainBtn {
+  position: absolute; left: 50%; top: calc(-34 * var(--u)); transform: translateX(-50%);
+  width: calc(46 * var(--u)); height: calc(26 * var(--u)); border-radius: calc(13 * var(--u));
+  background: #4a0a0a; border: 2px solid #200; cursor: pointer; box-shadow: inset 0 0 calc(6 * var(--u)) #000;
+}
+.slot .brainBtn.armed { background: var(--red-hot); box-shadow: 0 0 calc(14 * var(--u)) var(--red-hot); }
+.slot .brainBtn.dead { opacity: .3; cursor: not-allowed; }
+.slot .brainBtn:hover:not(.dead) { filter: brightness(1.4); }
+
+#tip {
+  position: absolute; pointer-events: none; background: rgba(10,10,10,.85); border: 1px solid var(--red);
+  padding: calc(4 * var(--u)) calc(10 * var(--u)); font-size: calc(16 * var(--u)); transform: translate(-50%, -140%);
+  white-space: nowrap;
+}
+
+#modal { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; }
+#modalBox { width: calc(760 * var(--u)); background: #0e120f; border: 1px solid #3a4a3d; padding: calc(20 * var(--u)); box-shadow: 0 0 calc(40 * var(--u)) #000; }
+#modalTitle { font-size: calc(22 * var(--u)); color: #d9e2d8; margin-bottom: calc(12 * var(--u)); letter-spacing: 2px; }
+#modalBody { min-height: calc(360 * var(--u)); font-size: calc(19 * var(--u)); line-height: 1.55; white-space: pre-wrap; }
+#modalBody.hand { font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; color: #1a1410; background: #d8cfb4; padding: calc(18 * var(--u)); }
+#modalBody canvas { position: static; width: 100%; height: auto; display: block; }
+#modalNav { display: flex; align-items: center; gap: calc(14 * var(--u)); margin-top: calc(12 * var(--u)); }
+#modalNav .close { margin-left: auto; }
+
+#screen {
+  position: absolute; inset: 0; background: #050505; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; padding: calc(60 * var(--u));
+}
+#screenTitle { font-size: calc(54 * var(--u)); color: var(--red-hot); letter-spacing: 4px; text-shadow: 0 0 calc(18 * var(--u)) var(--red); margin-bottom: calc(20 * var(--u)); }
+#screenTitle.glitch { animation: glitch 0.35s steps(2) infinite; }
+#screenText { font-size: calc(21 * var(--u)); line-height: 1.6; max-width: calc(900 * var(--u)); color: #aab8a9; white-space: pre-wrap; }
+#screenButtons { margin-top: calc(34 * var(--u)); display: flex; gap: calc(18 * var(--u)); }
+@keyframes glitch { 0% { text-shadow: calc(3 * var(--u)) 0 #0ff, calc(-3 * var(--u)) 0 var(--red-hot); } 50% { text-shadow: calc(-3 * var(--u)) 0 #0ff, calc(3 * var(--u)) 0 var(--red-hot); transform: translateX(calc(2 * var(--u))); } }
+
+#screen.overlay { background: transparent; justify-content: flex-end; padding-bottom: calc(50 * var(--u)); }
+#screen.overlay #screenTitle { font-size: calc(46 * var(--u)); }
+
+#fade { position: absolute; inset: 0; background: #000; pointer-events: none; opacity: 0; transition: opacity .5s; }
+#fade.on { opacity: 1; }
