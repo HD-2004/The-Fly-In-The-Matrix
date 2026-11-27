@@ -1,15 +1,37 @@
 // Âm thanh tổng hợp bằng WebAudio, không cần file âm thanh.
 export class Sfx {
-  constructor() { this.ctx = null; this.master = null; }
+  constructor() { this.ctx = null; this.master = null; this.volume = 70; }
 
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    this.ctx = new AC();
-    this.master = this.ctx.createGain(); this.master.gain.value = 0.7; this.master.connect(this.ctx.destination);
-    this._noiseBuf = this._makeNoise(2);
-    this._ambient();
+    try {
+      if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume()?.catch?.(() => {}); return; }
+      const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+      if (!AC) return;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain(); this.master.gain.value = (this.volume ?? 70) / 100; this.master.connect(this.ctx.destination);
+      this._noiseBuf = this._makeNoise(2);
+      this._ambient();
+    } catch (e) {
+      // Lỗi âm thanh không bao giờ được làm hỏng game.
+      console.warn('Audio init failed', e);
+      this.ctx = null; this.master = null;
+    }
+  }
+
+  // Req 19.4: âm lượng 0..100 áp lên master gain; lưu lại nếu chưa có AudioContext.
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(100, Number(v) || 0));
+    if (!this.ctx || !this.master) return;
+    try { this.master.gain.setTargetAtTime(this.volume / 100, this.ctx.currentTime, 0.02); } catch { /* bỏ qua */ }
+  }
+
+  // Req 20: tạm dừng/tiếp tục toàn bộ âm thanh khi pause/resume.
+  suspend() {
+    try { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend()?.catch?.(() => {}); } catch { /* bỏ qua */ }
+  }
+
+  resume() {
+    try { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume()?.catch?.(() => {}); } catch { /* bỏ qua */ }
   }
 
   _makeNoise(sec) {
@@ -58,5 +80,14 @@ export class Sfx {
   thunder() { this.noise(2.4, 130, 0.65, 'lowpass'); }
   creak() { this.tone(180, 0.5, 'sawtooth', 0.07, 90); }
   jumpscare() { this.noise(1.2, 3000, 0.7, 'highpass'); this.tone(90, 1.2, 'sawtooth', 0.5, 40); }
+  // Tiếng kính/camera vỡ (CAM 4 bị phá).
+  smash() {
+    this.noise(0.08, 4200, 0.6, 'highpass');
+    this.tone(2600, 0.12, 'square', 0.12, 900);
+    this.noise(0.6, 6000, 0.35, 'bandpass');
+    this.noise(0.35, 250, 0.4, 'lowpass');
+    setTimeout(() => { this.noise(0.15, 5200, 0.2, 'highpass'); this.tone(3400, 0.06, 'triangle', 0.08); }, 120);
+    setTimeout(() => this.noise(0.12, 4600, 0.15, 'highpass'), 260);
+  }
   win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.3, 'triangle', 0.18), i * 150)); }
 }

@@ -2,7 +2,10 @@
 import { ASSETS, loadOverride, FW, FH, mkCanvas } from './art.js';
 import { drawFeed, camName, overlay, drawNoSignal } from './feeds.js';
 import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5 } from './world3d.js';
-import { Game, NIGHTS, NIGHT_TIME, BRAIN_TOTAL } from './game.js';
+import {
+  Game, NIGHTS, NIGHT_TIME, BRAIN_TOTAL, gameClockSecs,
+  CAM2_AGES, CAM2_SEXES, CAM2_FORMS, CAM2_POSITIONS, CAM3_DEADLINE, ROAM_CAMS,
+} from './game.js';
 import { Sfx } from './audio.js';
 import { ENDINGS, drawEnding } from './endings.js';
 
@@ -35,6 +38,14 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
 const sfx = new Sfx();
 const game = new Game();
+// Cài đặt người chơi (âm lượng 0–100, giảm chớp sáng). Task 8.3/8.4 sẽ dùng và lưu lại.
+const settings = { volume: 70, reducedFlash: false };
+// Reduced_Flash_Mode (Req 18.6): độ sáng chớp/ánh đỏ ×0,5; lớp CSS giới hạn nhấp nháy ≤ 3 lần/giây.
+const flashScale = () => (settings.reducedFlash ? 0.5 : 1);
+function setReducedFlash(on) {
+  settings.reducedFlash = !!on;
+  document.body.classList.toggle('reduced-flash', settings.reducedFlash);
+}
 
 // ---------- Nạp ảnh (vẽ bằng code, có thể bị PNG trong public/assets thay thế) ----------
 const art = {};
@@ -137,7 +148,7 @@ const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const fx = { noise: 0, flash: 0, red: 0, shake: 0 };
 
 // ---------- Trạng thái giao diện ----------
-let mode = 'title'; // title | room | rear | monitor | ending | screen
+let mode = 'warning'; // warning | title | room | rear | monitor | ending | screen
 let activeCam = 1;
 let camX = 0, camXTarget = 0;
 const mouse = { nx: 0, ny: 0, px: 0, py: 0 };
@@ -160,6 +171,7 @@ function setMode(m) {
   show($('#endCanvas'), m === 'ending');
   $('#btnTurn').textContent = m === 'rear' ? '⟲ Quay lại bàn' : '⟲ Quay đầu';
   if (m !== 'room') { hovered = null; show(tip, false); }
+  game.setWatching(mode === 'monitor' ? activeCam : null);
 }
 
 let toastTimer = 0;
@@ -183,9 +195,10 @@ function showScreen({ title, text = '', buttons = [], glitch = false, overlay = 
     box.appendChild(el);
   }
   s.classList.toggle('overlay', overlay);
+  s.classList.remove('pause');
   show(s, true);
 }
-const hideScreen = () => show($('#screen'), false);
+const hideScreen = () => { show($('#screen'), false); $('#screen').classList.remove('pause'); };
 
 function fadeOutIn(mid, ms = 450) {
   const f = $('#fade'); show(f, true);
@@ -251,6 +264,31 @@ function activate(id) {
   }
 }
 
+// ---------- Settings_Menu (Req 1.6, 18.6, 19.4) ----------
+// Mở từ Start_Screen và (task 8.5) Pause_Menu. onClose được gọi khi đóng, ví dụ để quay lại Pause_Menu.
+let settingsOpen = false, settingsOnClose = null;
+const setVolume = $('#setVolume'), setFlash = $('#setFlash');
+function applyVolume(v) {
+  settings.volume = Math.max(0, Math.min(100, Math.round(Number(v) || 0)));
+  $('#setVolumeVal').textContent = settings.volume;
+  sfx.setVolume?.(settings.volume);
+}
+setVolume.addEventListener('input', () => applyVolume(setVolume.value));
+setFlash.addEventListener('change', () => setReducedFlash(setFlash.checked));
+function openSettings(onClose = null) {
+  settingsOpen = true; settingsOnClose = onClose;
+  setVolume.value = settings.volume; $('#setVolumeVal').textContent = settings.volume;
+  setFlash.checked = settings.reducedFlash;
+  show($('#settings'), true);
+}
+function closeSettings() {
+  if (!settingsOpen) return;
+  settingsOpen = false; show($('#settings'), false);
+  const cb = settingsOnClose; settingsOnClose = null;
+  cb?.();
+}
+$('#setClose').onclick = () => { sfx.click(); closeSettings(); };
+
 // ---------- Bàn điều khiển ----------
 const slotEls = {};
 function buildSlots() {
@@ -278,6 +316,7 @@ function selectCam(cam) {
   fx.noise = 1;
   sfx.switchCam();
   game.viewCam(cam);
+  game.setWatching(mode === 'monitor' ? activeCam : null);
 }
 
 function onBrain(cam) {
@@ -303,10 +342,13 @@ function enterMonitor() {
   fx.noise = 0.8;
   sfx.switchCam();
   game.viewCam(activeCam);
+  game.setWatching(mode === 'monitor' ? activeCam : null);
 }
 
 $('#btnBack').onclick = () => { sfx.click(); setMode('room'); };
-$('#btnTurn').onclick = () => { sfx.creak(); fx.noise = 0.5; setMode(mode === 'rear' ? 'room' : 'rear'); };
+$('#btnTurn').onclick = () => {
+  if (game.painting && game.status === 'playing') return; // đang bị ép nhìn Painting_Woman
+  sfx.creak(); fx.noise = 0.5; setMode(mode === 'rear' ? 'room' : 'rear'); };
 $('#btnReport').onclick = onReport;
 
 // ---------- Luồng game ----------
@@ -316,12 +358,19 @@ function startGame() {
   beginNight(1);
 }
 
+// Thời lượng đêm dạng chữ: 300 → "5 phút", 150 → "2 phút 30 giây" (Req 5.3)
+function fmtDur(secs) {
+  const m = Math.floor(secs / 60), s = Math.round(secs % 60);
+  if (!m) return `${s} giây`;
+  return s ? `${m} phút ${s} giây` : `${m} phút`;
+}
+
 function beginNight(n) {
   setMode('screen');
   const cfg = NIGHTS[n - 1];
   showScreen({
     title: `ĐÊM ${n}`,
-    text: `Tìm và báo cáo ${cfg.need} sự kiện bất thường trong 5 phút.\n` +
+    text: `Tìm và báo cáo ${cfg.need} sự kiện bất thường trong ${fmtDur(cfg.duration)}.\n` +
       (n === 3 ? 'CAM 5 đã hoạt động. Hãy nhìn thật kỹ.' : 'CAM 5 chưa hoạt động.') +
       `\nNão ruồi còn ${game.brainLeft}/${BRAIN_TOTAL} lần.`,
     buttons: [{ label: 'VÀO CA TRỰC', onClick: () => fadeOutIn(() => { hideScreen(); enterNight(n); }) }],
@@ -338,14 +387,81 @@ function enterNight(n) {
   toast('Ca trực bắt đầu', 2000);
 }
 
+// Content_Warning_Screen (Req 1.1–1.5): hiện trước Start_Screen. Chưa gọi sfx.init() nên không có âm thanh;
+// mode 'warning' không thuộc room/rear/monitor nên không có sét, và vòng lặp không render cảnh 3D.
+function showWarning() {
+  setMode('warning');
+  showScreen({
+    title: 'CẢNH BÁO NỘI DUNG',
+    text: 'Trò chơi kinh dị này có:\n' +
+      '• Jumpscare (hù dọa bất ngờ)\n' +
+      '• Ánh sáng nhấp nháy\n' +
+      '• Tia chớp\n' +
+      '• Âm thanh lớn đột ngột\n' +
+      '• Hình ảnh bộ phận cơ thể rời rạc của tượng sáp\n',
+    buttons: [{
+      label: 'TÔI ĐÃ HIỂU',
+      onClick: () => { setReducedFlash($('#chkFlash')?.checked); showMainMenu(); },
+    }],
+  });
+  const label = document.createElement('label');
+  label.className = 'chk';
+  const chk = document.createElement('input');
+  chk.type = 'checkbox'; chk.id = 'chkFlash'; chk.checked = false;
+  label.append(chk, ' Giảm chớp sáng (Reduced Flash)');
+  $('#screenText').appendChild(label);
+}
+
 function showMainMenu() {
   setMode('title');
   showScreen({
     title: 'CA TRỰC ĐÊM KINH HOÀNG',
     text: 'Bạn là Minh, bảo vệ ca đêm của một bảo tàng vừa có người mất tích.\nQuan sát 5 camera, báo cáo mọi điều bất thường.\nĐừng báo sai. Đừng để hết giờ.',
-    buttons: [{ label: 'BẮT ĐẦU', onClick: startGame }],
+    buttons: [{ label: 'BẮT ĐẦU', onClick: startGame }, { label: 'CÀI ĐẶT', onClick: () => openSettings() }],
   });
 }
+
+// ---------- Pause_Menu (Req 20.1–20.7) ----------
+// Jumpscare đang phát (Painting_Woman, Wax_Figure đang lao, hoạt cảnh kết thúc) thì không cho dừng.
+const jumpscareActive = () => !!(game.painting || game.roam?.active?.lunging != null || endAnim);
+function pause() {
+  if (paused || game.status !== 'playing' || !['room', 'rear', 'monitor'].includes(mode) || jumpscareActive()) return;
+  paused = true; game.paused = true;
+  sfx.suspend?.();
+  hovered = null; hoveredId = null; room3d?.setHover(null); show(tip, false);
+  showPauseMenu();
+}
+function resume() {
+  if (!paused) return;
+  closeSettings();
+  paused = false; game.paused = false;
+  last = performance.now(); // không tính thời gian dừng vào dt
+  hideScreen();
+  sfx.resume?.();
+}
+function showPauseMenu() {
+  if (!paused) return;
+  showScreen({
+    title: 'TẠM DỪNG',
+    buttons: [
+      { label: 'Tiếp tục', onClick: resume },
+      { label: 'Cài đặt', onClick: () => openSettings(() => showPauseMenu()) },
+      {
+        label: 'Về màn hình chính',
+        onClick: () => {
+          paused = false;
+          closeModal();
+          game.abandonNight();
+          game.paused = false;
+          sfx.resume?.();
+          showMainMenu();
+        },
+      },
+    ],
+  });
+  $('#screen').classList.add('pause');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 let endAnim = null;
 function startEnding(kind, retry) {
@@ -363,13 +479,40 @@ function finishEnding() {
   showScreen({ title: e.title, text: e.text, buttons, glitch: e.glitch, overlay: true });
 }
 
+// Painting_Woman ở Rear_View (Req 14.2, 14.5). Thời gian hoạt cảnh lấy từ game.painting.t,
+// nên tự đứng yên khi game.update không chạy.
+let paintingPrevMode = null;
+function stopPainting() {
+  paintingPrevMode = null;
+  room3d?.showPainting(false);
+}
+
 game.emit = (type, d) => {
-  if (type === 'reported') { sfx.report(); toast(`Đã ghi nhận báo cáo (${game.reported}/${game.cfg.need})`); }
-  else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6; toast('Không có gì cả! Hệ thống bị tê liệt 5 giây'); }
+  if (type === 'painting_start') {
+    closeModal();
+    paintingPrevMode = ['room', 'rear', 'monitor'].includes(mode) ? mode : 'room';
+    if (mode !== 'rear') { sfx.creak(); setMode('rear'); }
+    room3d?.showPainting(true, 0);
+    sfx.jumpscare(); fx.noise = 1;
+  } else if (type === 'painting_end') {
+    const prev = paintingPrevMode;
+    stopPainting();
+    if (!d.lost && game.status === 'playing') {
+      toast('-15 giây', 2600);
+      fx.noise = 1; fx.red = 0.5 * flashScale();
+      if (prev === 'monitor') enterMonitor(); else if (prev) setMode(prev);
+    }
+  } else if (type === 'reported') { sfx.report(); toast(`Đã ghi nhận báo cáo (${game.reported}/${game.cfg.need})`); }
+  else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6 * flashScale(); toast('Không có gì cả! Hệ thống bị tê liệt 5 giây'); } // cả khi d.roam
+  else if (type === 'brain_lost') { sfx.error(); toast('Mất não ruồi ở CAM 4', 3000); }
+  else if (type === 'cam4_destroyed') { sfx.smash(); fx.noise = 1; }
+  else if (type === 'cam4_restored') { toast('CAM 4 đã khôi phục tín hiệu', 3000); }
+  else if (type === 'roam_lunge') { sfx.jumpscare(); fx.noise = 1; }
   else if (type === 'brain') {
     sfx.brainAlert();
     toast(`NÃO RUỒI phát hiện bất thường ở CAM ${d.cam}! (${game.reported}/${game.cfg.need})`, 3500);
   } else if (type === 'won') {
+    stopPainting(); // Fly_Brain có thể đủ Quota trong lúc Painting_Woman đang phát
     sfx.win();
     setTimeout(() => {
       if (d.night >= 3) startEnding('good');
@@ -383,8 +526,11 @@ game.emit = (type, d) => {
       }
     }, 900);
   } else if (type === 'lost') {
+    stopPainting(); // Night kết thúc trong lúc Painting_Woman đang phát (be3 hoặc lý do khác)
     sfx.jumpscare();
-    startEnding(d.night >= 3 ? 'be2' : 'be1', d.night);
+    // be3: bị bức tranh kéo vào (Req 14.6); be2: hết giờ đêm 3; be1: hết giờ đêm 1–2.
+    const kind = d.reason === 'painting' ? 'be3' : d.night >= 3 ? 'be2' : 'be1';
+    startEnding(kind, d.night);
   }
 };
 
@@ -406,14 +552,15 @@ function updateSlots() {
 let last = performance.now(), feedAcc = 0, elapsed = 0;
 const feedLast = {}; // lần vẽ cuối của mỗi camera
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; elapsed += dt;
-  const playing = game.status === 'playing' && ['room', 'rear', 'monitor'].includes(mode);
+  // Khi paused: dt = 0 nên Game_Logic, sét và `elapsed` animation đều đứng yên; cảnh vẫn render dưới Pause_Menu.
+  const dt = paused ? 0 : Math.min(0.1, (now - last) / 1000); last = now; elapsed += dt;
+  const playing = !paused && game.status === 'playing' && ['room', 'rear', 'monitor'].includes(mode);
   if (playing) game.update(dt);
 
   // sét + sấm
   if (playing) {
     lightningTimer -= dt;
-    if (lightningTimer <= 0) { fx.flash = 0.55; thunderAt = elapsed + 0.7 + Math.random(); lightningTimer = 14 + Math.random() * 26; }
+    if (lightningTimer <= 0) { fx.flash = 0.55 * flashScale(); thunderAt = elapsed + 0.7 + Math.random(); lightningTimer = 14 + Math.random() * 26; }
     if (thunderAt > 0 && elapsed >= thunderAt) { sfx.thunder(); thunderAt = -1; }
   }
   fx.flash = Math.max(0, fx.flash - dt * 2.2);
@@ -424,8 +571,9 @@ function frame(now) {
   feedAcc += dt;
   if (feedAcc >= 1 / 30 && (mode === 'monitor' || (use3d && (mode === 'room' || mode === 'rear')))) {
     feedAcc = 0;
-    const gameElapsed = game.status === 'playing' || game.status === 'won' ? NIGHT_TIME - (game.timeLeft ?? NIGHT_TIME) : 0;
-    const secs = gameElapsed * 72; // 5 phút thật = 6 giờ trong game (00:00 -> 06:00)
+    const dur = game.cfg?.duration ?? NIGHT_TIME;
+    // mỗi đêm chạy 00:00:00 -> 06:00:00 bất kể thời lượng (Req 4.8)
+    const secs = game.status === 'playing' || game.status === 'won' ? gameClockSecs(dur, game.timeLeft ?? dur) : 0;
     const clock = `${pad(secs / 3600)}:${pad((secs / 60) % 60)}:${pad(secs % 60)}`;
     if (use3d) {
       const nctx = noiseCanvas.getContext('2d');
@@ -439,13 +587,19 @@ function frame(now) {
       feedLast[cam] = elapsed;
       const active = game.status === 'playing' && game.isActive(cam);
       const v = active ? game.visibility(cam) : 0;
+      const state = game.status === 'playing' ? game.feedState(cam) : null;
       if (use3d && cam === 4) {
         // CAM 4 là cảnh 3D thật: vẽ lớp chữ rồi render cảnh
         const octx = cam4.overlayCanvas.getContext('2d');
         octx.clearRect(0, 0, FW, FH);
-        overlay(octx, 4, clock, cam === activeCam);
+        if (active) overlay(octx, 4, clock, cam === activeCam);
+        else {
+          // CAM 4 bị phá (hoặc ngoài ca trực): lớp phủ đen che cảnh 3D + nhiễu "không có tín hiệu"
+          octx.fillStyle = '#000'; octx.fillRect(0, 0, FW, FH);
+          drawNoSignal(octx, 4, elapsed);
+        }
         cam4.overlayTex.needsUpdate = true;
-        cam4.render(v, elapsed);
+        cam4.render(v, elapsed, active, state);
         continue;
       }
       if (use3d && cams3d[cam]) {
@@ -453,7 +607,7 @@ function frame(now) {
         octx.clearRect(0, 0, FW, FH);
         if (active) overlay(octx, cam, clock, cam === activeCam); else drawNoSignal(octx, cam, elapsed);
         c3.overlayTex.needsUpdate = true;
-        c3.render(v, elapsed, active);
+        c3.render(v, elapsed, active, state);
         continue;
       }
       drawFeed(feedCanvas[cam].getContext('2d'), cam, feedBg[cam], elapsed, v, mouse.nx, mouse.ny, active, clock, cam === activeCam, game.night);
@@ -463,7 +617,7 @@ function frame(now) {
 
   // HUD
   if (playing || ['room', 'rear', 'monitor'].includes(mode)) {
-    const tl = Math.max(0, game.timeLeft ?? NIGHT_TIME);
+    const tl = Math.max(0, game.timeLeft ?? game.cfg?.duration ?? NIGHT_TIME);
     const timer = $('#timer');
     timer.textContent = `${pad(tl / 60)}:${pad(tl % 60)}`;
     timer.classList.toggle('low', tl < 30);
@@ -488,6 +642,7 @@ function frame(now) {
     room3d.look(look3d.yaw, look3d.pitch, look3d.turn);
     const tall = game.night === 3 && game.status === 'playing' && game.visibility(5) > 0.3;
     room3d.update(elapsed, { alerts: game.alerts, tall });
+    if (game.painting && game.status === 'playing') room3d.showPainting(true, game.painting.t);
     updateHover();
   } else if (mode === 'room' || mode === 'rear') {
     if (!modalOpen) camXTarget = Math.max(-250, Math.min(250, camXTarget));
@@ -505,8 +660,9 @@ function frame(now) {
   if (mode === 'ending' && endAnim) {
     endAnim.t += dt;
     const ctx = $('#endCanvas').getContext('2d');
-    const done = drawEnding(ctx, endAnim.kind, endAnim.t, { cam5: feedBg[5] });
+    const done = drawEnding(ctx, endAnim.kind, endAnim.t, { cam5: feedBg[5], reducedFlash: settings.reducedFlash });
     if (endAnim.kind === 'be2' && !endAnim.sfxDone && endAnim.t > 4.7) { sfx.jumpscare(); endAnim.sfxDone = true; }
+    if (endAnim.kind === 'be3' && !endAnim.sfxDone && endAnim.t > 0.2) { sfx.jumpscare(); endAnim.sfxDone = true; }
     if (endAnim.kind === 'good' && !endAnim.sfxDone) { sfx.win(); endAnim.sfxDone = true; }
     if (done && !endAnim.shown) { endAnim.shown = true; finishEnding(); }
   }
@@ -515,7 +671,7 @@ function frame(now) {
   const u = post.material.uniforms;
   u.time.value = elapsed; u.noise.value = Math.min(1, fx.noise + 0.03);
   u.flash.value = fx.flash; u.red.value = fx.red; u.shake.value = fx.noise;
-  if (mode !== 'ending') {
+  if (mode !== 'ending' && mode !== 'warning') {
     const scene = mode === 'monitor' ? monScene : mode === 'rear' ? rearScene : roomScene;
     renderer.setRenderTarget(rt);
     if (use3d && (mode === 'room' || mode === 'rear')) renderer.render(room3d.scene, room3d.camera);
@@ -529,7 +685,7 @@ function frame(now) {
 // ---------- Chuột & phím ----------
 const raycaster = new THREE.Raycaster();
 function updateHover() {
-  if (mode !== 'room' || modalOpen) { hovered = null; hoveredId = null; room3d?.setHover(null); show(tip, false); return; }
+  if (mode !== 'room' || modalOpen || paused) { hovered = null; hoveredId = null; room3d?.setHover(null); show(tip, false); return; }
   if (use3d) {
     hoveredId = room3d.pick(mouse.nx, mouse.ny);
     room3d.setHover(hoveredId);
@@ -559,9 +715,11 @@ stage.addEventListener('mousemove', (e) => {
   mouse.ny = -((e.clientY - r.top) / r.height) * 2 + 1;
   mouse.px = (e.clientX - r.left) / r.width * W;
   mouse.py = (e.clientY - r.top) / r.height * H;
-  if ((mode === 'room' || mode === 'rear') && !modalOpen) camXTarget = mouse.nx * 250;
+  if ((mode === 'room' || mode === 'rear') && !modalOpen && !paused) camXTarget = mouse.nx * 250;
 });
 $('#gl').addEventListener('click', () => {
+  if (paused) return; // Req 20.2
+
   const id = use3d ? hoveredId : hovered?.userData.hotspot.id;
   if (mode === 'room' && id && !modalOpen) activate(id);
 });
@@ -570,6 +728,10 @@ const keys = new Set();
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
+  if (settingsOpen) { if (k === 'escape') closeSettings(); return; }
+  // Req 20.2, 20.3: trong lúc dừng chỉ phản hồi phím P (Esc đóng Settings đã xử lý ở trên).
+  if (paused) { if (k === 'p' && !e.repeat) { sfx.click(); resume(); } return; }
+  if (k === 'p' && !e.repeat) { pause(); return; }
   if (k === 'escape') {
     if (modalOpen) closeModal();
     else if (mode === 'monitor') setMode('room');
@@ -587,6 +749,8 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- Chế độ thử nhanh: mở bằng #night=2&scene=monitor&cam=1&anom=1,3 ----------
+// Thêm: v2=age,sex,form,pos (biến thể CAM 2), cam4=destroyed, roam=N (1|2|3|5),
+// painting=1 (cần night=3), end=be1|be2|be3|good[&t=giây].
 function debugBoot() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (![...p.keys()].length) return false;
@@ -594,18 +758,50 @@ function debugBoot() {
   if (p.get('end')) { startEnding(p.get('end'), night); endAnim.t = Number(p.get('t') || 0); return true; }
   game.newGame(); game.startNight(night);
   game.spawnTimer = 9999;
-  for (const c of (p.get('anom') || '').split(',').filter(Boolean)) game.anomalies.set(Number(c), { age: 2, caught: false, seenAt: null });
+  // Cùng dạng Anomaly mà Game.update sinh ra (variant chọn bằng pickVariant).
+  const debugAnom = (cam) => {
+    const a = { age: 2, caught: false, seenAt: null, variant: game.pickVariant(cam), stage: null };
+    game.anomalies.set(cam, a);
+    return a;
+  };
+  for (const c of (p.get('anom') || '').split(',').filter(Boolean)) debugAnom(Number(c));
+  // v2=age,sex,form,pos: ghi đè biến thể CAM 2 (trường để trống hoặc sai thì giữ giá trị ngẫu nhiên).
+  if (p.get('v2')) {
+    const v = (game.anomalies.get(2) ?? debugAnom(2)).variant;
+    const [age, sex, form, pos] = p.get('v2').split(',');
+    if (CAM2_AGES.includes(age)) v.age = age;
+    if (CAM2_SEXES.includes(sex)) v.sex = sex;
+    if (CAM2_FORMS.includes(form)) v.form = form;
+    const pi = Number(pos);
+    if (pos !== undefined && pos !== '' && Number.isInteger(pi) && pi >= 0 && pi < CAM2_POSITIONS.length) v.pos = pi;
+  }
   for (const c of (p.get('arm') || '').split(',').filter(Boolean)) game.armed.add(Number(c));
-  $('#night').textContent = `ĐÊM ${night}`;
+  // cam4=destroyed: CAM4_Destroyed + outage 60 giây; roam=N cần CAM 4 bị phá nên tự phá nếu chưa.
+  const roamCam = Number(p.get('roam') || 0);
+  if (p.get('cam4') === 'destroyed' || roamCam) game.destroyCam4();
+  if (roamCam) {
+    if (ROAM_CAMS.includes(roamCam) && game.isFree(roamCam)) game.show(roamCam, 'main');
+    else console.warn(`[debug] roam=${roamCam}: không phải Free_Camera trong ${ROAM_CAMS}`);
+  }
+  $('#night').textContent = `ĐÊM ${game.night}`;
   activeCam = Number(p.get('cam') || 1);
   const scene = p.get('scene') || 'room';
   if (scene === 'monitor') enterMonitor(); else setMode(scene);
   if (p.get('modal')) activate(p.get('modal'));
+  // painting=1: CAM 3 chạm hạn chót Đêm 3 → applyNight3Deadlines phát 'painting_start'.
+  if (p.get('painting') === '1') {
+    if (game.night !== 3) console.warn('[debug] painting=1 chỉ chạy ở đêm 3 (thêm night=3)');
+    else {
+      const a = game.anomalies.get(3) ?? debugAnom(3);
+      Object.assign(a, { caught: false, stage: null, age: CAM3_DEADLINE });
+      game.applyNight3Deadlines();
+    }
+  }
   return true;
 }
 
-window.__game = { game, sfx, fx, get mode() { return mode; } };
+window.__game = { game, sfx, fx, settings, setReducedFlash, openSettings, closeSettings, pause, resume, get mode() { return mode; }, get paused() { return paused; } };
 
-if (!debugBoot()) showMainMenu();
+if (!debugBoot()) showWarning();
 requestAnimationFrame(frame);
 

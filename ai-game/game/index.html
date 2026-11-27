@@ -56,6 +56,21 @@
       <div id="screenText"></div>
       <div id="screenButtons"></div>
     </div>
+
+    <!-- Settings_Menu (Req 1.6, 18.6, 19.4): nằm trên #screen để mở được từ Start_Screen và Pause_Menu -->
+    <div id="settings" class="hidden" role="dialog" aria-labelledby="settingsTitle">
+      <div id="settingsBox">
+        <div id="settingsTitle">CÀI ĐẶT</div>
+        <label class="row" for="setVolume">Âm lượng
+          <input id="setVolume" type="range" min="0" max="100" step="1" value="70" />
+          <span id="setVolumeVal">70</span>
+        </label>
+        <label class="row chk" for="setFlash">
+          <input id="setFlash" type="checkbox" /> Giảm chớp sáng (Reduced Flash)
+        </label>
+        <div class="nav"><button id="setClose" type="button" class="btn small close">Đóng</button></div>
+      </div>
+    </div>
     <div id="fade" class="hidden"></div>
   </div>
   <script type="module" src="/src/main.js"></script>

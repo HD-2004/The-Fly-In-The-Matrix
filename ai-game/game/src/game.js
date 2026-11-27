@@ -1,11 +1,47 @@
 // Luật chơi theo ai-game/narrative/story.md. Không dùng DOM/Three.js nên test được bằng Node.
 
 export const NIGHTS = [
-  { need: 2, interval: 30, cams: [1, 2, 3, 4] },
-  { need: 4, interval: 22, cams: [1, 2, 3, 4] },
-  { need: 6, interval: 17, cams: [1, 2, 3, 4, 5] }, // CAM 5 chỉ hoạt động từ đêm 3
+  { need: 2, interval: 30, duration: 300, cams: [1, 2, 3, 4] },
+  { need: 4, interval: 22, duration: 180, cams: [1, 2, 3, 4] },
+  { need: 6, interval: 17, duration: 150, cams: [1, 2, 3, 4, 5] }, // CAM 5 chỉ hoạt động từ đêm 3
 ];
-export const NIGHT_TIME = 300; // 5 phút
+export const NIGHT_TIME = 300; // giữ để code cũ không vỡ; code mới dùng cfg.duration
+export const CLOCK_SPAN = 21600; // 6 giờ trong game
+export const CAM5_DEADLINE = 10; // Req 13.4
+export const CAM3_DEADLINE = 20; // Req 14.1
+export const CAM4_DEADLINE = 15; // Req 15.1
+// Luật hạn chót Đêm 3: camera → giây.
+const NIGHT3_DEADLINES = { 5: CAM5_DEADLINE, 3: CAM3_DEADLINE, 4: CAM4_DEADLINE };
+const NIGHT3_ORDER = [5, 3, 4];
+export const PAINTING_PENALTY = 15;
+export const PAINTING_EVENT = 3.0; // thời lượng jumpscare Painting_Woman, Night_Timer vẫn chạy
+export const CAM4_TURN = 1.5; // cảnh quay đầu + phá CAM 4, Night_Timer vẫn chạy
+export const CAM4_OUTAGE = 60;
+export const ROAM_MIN = 10, ROAM_MAX = 20, ROAM_DURATION = 5, ROAM_RETRY = 3;
+export const LUNGE_DELAY = 1, LUNGE_HIT = 0.2;
+export const ROAM_CAMS = [1, 2, 3, 5];
+
+// Bảng biến thể Anomaly (Req 9.2, 10.3, 11.3, 12.2). Renderer và test dùng chung.
+// CAM 2: điểm sàn [x, z] trong hành lang gallery (camera y≈1,6 nhìn dọc -z), đều nằm trong khung hình.
+export const CAM2_POSITIONS = [
+  [-0.8, -3.2], [0.7, -3.8], [-0.6, -5], [0.9, -6.5],
+  [-0.9, -8], [0.5, -9.5], [-0.4, -11.5], [0.6, -13],
+];
+export const CAM3_PORTRAITS = 12;
+// CAM 4: điểm sàn trống [x, z], cách các tượng hiện có ≥ 1,3 m, nằm trong khung hình.
+export const CAM4_SPOTS = [[-0.8, -2.1], [1.5, -2.3], [-1.0, 0.6], [2.2, -1.0], [-2.8, -1.9]];
+export const CAM1_BUSHES = 8;
+export const CAM2_AGES = ['child', 'adult', 'old'];
+export const CAM2_SEXES = ['m', 'f'];
+export const CAM2_FORMS = ['full', 'half', 'head', 'parts'];
+export const CAM3_TYPES = ['eyes', 'body', 'swap'];
+export const CAM4_TYPES = ['axe', 'swap', 'move'];
+
+// Game_Clock (giây kể từ 00:00:00): mỗi đêm chạy từ 00:00:00 đến 06:00:00 bất kể thời lượng.
+export function gameClockSecs(duration, timeLeft) {
+  const el = Math.min(duration, Math.max(0, duration - timeLeft));
+  return el * (CLOCK_SPAN / duration);
+}
 export const LIFETIME = 30; // một hiện tượng lạ tồn tại tối đa 30 giây nếu không ai báo
 export const PARALYSIS = 5; // báo cáo sai: tê liệt 5 giây
 export const BRAIN_TOTAL = 5; // tổng số lần dùng não ruồi cho cả game
@@ -31,35 +67,129 @@ export class Game {
 
   newGame() {
     this.brainLeft = BRAIN_TOTAL;
+    this.brainCaught = 0; // Anomaly do Fly_Brain bắt trong cả game
+    this.brainLostCam4 = 0; // Fly_Brain mất do CAM4_Destroyed (Req 8.12)
+    this.brainLostNight = 0; // Fly_Brain đang gắn bị mất khi Night kết thúc/thử lại/bỏ (Req 8.13)
+    this.armed?.clear();
+    this.alerts?.clear();
     this.night = 0;
     this.status = 'idle';
+    this.paused = false;
   }
 
   get cfg() { return NIGHTS[this.night - 1]; }
 
+  // Req 8.13: Fly_Brain đang gắn mà chưa bắt được gì bị mất, không hoàn brainLeft. Idempotent.
+  loseArmedBrains() {
+    if (!this.armed) return;
+    this.brainLostNight += this.armed.size;
+    this.armed.clear();
+    this.alerts?.clear();
+  }
+
+  win() {
+    this.status = 'won';
+    this.loseArmedBrains();
+    this.emit('won', { night: this.night });
+  }
+
+  lose() {
+    this.timeLeft = Math.max(0, this.timeLeft);
+    this.status = 'lost';
+    this.painting = null; // hủy Painting_Woman đang phát (Night kết thúc vì lý do khác)
+    this.loseArmedBrains();
+    this.emit('lost', { night: this.night, reason: this.endReason ?? null });
+  }
+
+  // Rời Night về Start_Screen (Req 8.13, 15.20, 20.5).
+  abandonNight() {
+    this.loseArmedBrains();
+    this.resetNightState();
+    this.status = 'idle';
+  }
+
   startNight(n) {
+    this.loseArmedBrains();
     this.night = n;
-    this.timeLeft = NIGHT_TIME;
+    this.resetNightState();
+    this.status = 'playing';
+  }
+
+  resetNightState() {
+    this.timeLeft = this.cfg ? this.cfg.duration : 0;
     this.reported = 0;
     this.anomalies = new Map(); // cam -> {age, caught, seenAt}
     this.armed = new Set();
     this.alerts = new Set();
     this.paralysis = 0;
     this.spawnTimer = FIRST_SPAWN;
-    this.status = 'playing';
+    this.cam4 = { destroyed: false, outage: 0 };
+    this.turnT = 0; // thời gian của cảnh Wax_Figure quay đầu ở CAM 4
+    this.roam = null;
+    this.painting = null;
+    this.endReason = null;
+    this.watching = null;
+    this.paused = false; // main.js đặt khi Pause_Menu mở (Req 20.1–20.3)
   }
 
-  isActive(cam) { return !!this.cfg && this.cfg.cams.includes(cam); }
+  // Chọn đều một chỉ số trong [0, n); kẹp về n-1 phòng khi rng() trả 1.
+  pickIndex(n) { return Math.min(n - 1, Math.floor(this.rng() * n)); }
+
+  // Chọn đều hai chỉ số khác nhau trong [lo, lo+n).
+  pickPair(lo, n) {
+    const a = this.pickIndex(n);
+    const b = (a + 1 + this.pickIndex(n - 1)) % n;
+    return [lo + a, lo + b];
+  }
+
+  // Biến thể hình của Anomaly, chọn một lần lúc sinh (bảng "Chọn biến thể" của design).
+  pickVariant(cam) {
+    const pick = (arr) => arr[this.pickIndex(arr.length)];
+    switch (cam) {
+      case 1: return { bush: this.pickIndex(CAM1_BUSHES) };
+      case 2: return { age: pick(CAM2_AGES), sex: pick(CAM2_SEXES), form: pick(CAM2_FORMS), pos: this.pickIndex(CAM2_POSITIONS.length) };
+      case 3: { const type = pick(CAM3_TYPES); const [a, b] = this.pickPair(0, CAM3_PORTRAITS); return { type, a, b }; }
+      case 4: { const type = pick(CAM4_TYPES); const [a, b] = this.pickPair(1, 7); return { type, a, b, spot: this.pickIndex(CAM4_SPOTS.length) }; }
+      default: return {};
+    }
+  }
+
+  isActive(cam) {
+    return !!this.cfg && this.cfg.cams.includes(cam) && !(cam === 4 && this.cam4?.destroyed);
+  }
+
+  // Free_Camera: đang hoạt động, không có Anomaly, không có Roaming_Scare đang diễn ra.
+  isFree(cam) {
+    return this.isActive(cam) && !this.anomalies.has(cam) && this.roam?.active?.cam !== cam;
+  }
 
   update(dt) {
-    if (this.status !== 'playing') return;
+    if (this.status !== 'playing' || this.paused) return;
+    // CAM 4 bị phá trong chính khung này thì không trừ dt vào outage (đủ 60 giây, Req 15.3).
+    const cam4WasDestroyed = this.cam4.destroyed;
     this.timeLeft -= dt;
     if (this.paralysis > 0) this.paralysis = Math.max(0, this.paralysis - dt);
+
+    // Painting_Woman: Night_Timer vẫn chạy (Req 14.2). Chạy sau khi trừ dt để `before` trong
+    // finishPainting là giá trị đúng lúc trừ 15 giây; nếu dt đã đưa timeLeft về 0 thì đây là
+    // hết giờ thông thường (Bad_Ending_2), để checkEnd xử lý.
+    if (this.painting && this.timeLeft > 0) {
+      this.painting.t += dt;
+      if (this.painting.t >= PAINTING_EVENT && this.finishPainting()) return;
+    }
+
+    // Wax_Figure quay đầu ở CAM 4 (Req 15.1, 15.2); Night_Timer vẫn chạy.
+    if (this.anomalies.get(4)?.stage === 'cam4turn') {
+      this.turnT += dt;
+      if (this.turnT >= CAM4_TURN) this.destroyCam4();
+    }
 
     for (const [cam, a] of this.anomalies) {
       a.age += dt;
       if (a.seenAt != null && a.caught) a.seenAt += dt;
-      const gone = a.age > LIFETIME || (a.caught && a.seenAt != null && a.seenAt > 3);
+      // Anomaly còn chịu luật hạn chót Đêm 3 hoặc đang ở một stage thì không bị Lifetime xóa (Req 6.7).
+      const expired = a.age > LIFETIME && a.stage == null && !this.night3Deadline(cam, a);
+      const gone = expired || (a.caught && a.seenAt != null && a.seenAt > 3);
       if (gone) {
         this.anomalies.delete(cam);
         this.emit(a.caught ? 'cleared' : 'missed', { cam });
@@ -68,13 +198,15 @@ export class Game {
 
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
-      if (this.anomalies.size < MAX_CONCURRENT) {
-        const free = this.cfg.cams.filter((c) => !this.anomalies.has(c));
-        const cam = free[Math.floor(this.rng() * free.length)];
-        this.anomalies.set(cam, { age: 0, caught: false, seenAt: null });
-        this.emit('spawn', { cam });
+      const free = this.anomalies.size < MAX_CONCURRENT ? this.cfg.cams.filter((c) => this.isFree(c)) : [];
+      if (free.length > 0) {
+        const cam = free[this.pickIndex(free.length)];
+        const variant = this.pickVariant(cam);
+        this.anomalies.set(cam, { age: 0, caught: false, seenAt: null, variant, stage: null });
+        this.emit('spawn', { cam, variant });
         this.spawnTimer = this.cfg.interval * (0.8 + 0.4 * this.rng());
       } else {
+        // Đủ MAX_CONCURRENT hoặc không còn Free_Camera: thử lại sau 3 giây (Req 6.9).
         this.spawnTimer = 3;
       }
     }
@@ -82,30 +214,199 @@ export class Game {
     // Não ruồi bắt hiện tượng lạ trên camera đã gắn (độ chính xác 100%).
     for (const cam of [...this.armed]) {
       const a = this.anomalies.get(cam);
-      if (a && !a.caught && a.age >= 1) {
+      if (a && !a.caught && a.stage == null && a.age >= 1) {
         a.caught = true;
         this.armed.delete(cam);
         this.alerts.add(cam);
         this.reported++;
+        this.brainCaught++;
         this.emit('brain', { cam });
         if (this.checkEnd()) return;
       }
     }
 
+    // CAM4_Destroyed: đếm ngược khôi phục (Req 15.5, 15.6); Roaming_Scare chạy trong lúc chờ.
+    if (cam4WasDestroyed && this.cam4.destroyed) {
+      this.cam4.outage -= dt;
+      if (this.cam4.outage <= 0) this.restoreCam4();
+      else this.tickRoam(dt);
+    }
+
+    // Chạy sau Fly_Brain để Anomaly vừa bị bắt trong khung này không bị áp luật (Req 13.5).
+    if (this.applyNight3Deadlines()) return;
+
     this.checkEnd();
+  }
+
+  // Hạn chót (giây) nếu Anomaly đang chịu luật Đêm 3, ngược lại null.
+  night3Deadline(cam, a) {
+    if (this.night !== 3 || a.caught || a.stage != null) return null;
+    return NIGHT3_DEADLINES[cam] ?? null;
+  }
+
+  // Luật hạn chót Đêm 3, theo thứ tự cam 5 → 3 → 4. Trả true nếu Night kết thúc.
+  applyNight3Deadlines() {
+    if (this.night !== 3) return false;
+    for (const cam of NIGHT3_ORDER) {
+      const a = this.anomalies.get(cam);
+      if (!a) continue;
+      const deadline = this.night3Deadline(cam, a);
+      if (deadline == null || a.age < deadline) continue;
+      if (cam === 5) {
+        this.lose(); // endReason null → Bad_Ending_2 (Req 13.4)
+        return true;
+      }
+      if (cam === 3) {
+        a.stage = 'painting';
+        this.painting = { t: 0, idx: a.variant?.a ?? 0 };
+        this.emit('painting_start', { idx: this.painting.idx });
+      }
+      if (cam === 4) {
+        a.stage = 'cam4turn';
+        this.turnT = 0;
+        this.emit('cam4_turn', {});
+      }
+    }
+    return false;
+  }
+
+  // Wax_Figure phá CAM 4 (Req 15.2, 15.3, 8.12). Không tăng Reported_Count.
+  destroyCam4() {
+    this.anomalies.delete(4);
+    this.alerts.delete(4);
+    if (this.armed.has(4)) {
+      this.armed.delete(4); // không hoàn brainLeft
+      this.brainLostCam4++;
+      this.emit('brain_lost', { cam: 4 });
+    }
+    this.turnT = 0;
+    this.cam4 = { destroyed: true, outage: CAM4_OUTAGE };
+    this.roam = {
+      nextAt: ROAM_MIN + (ROAM_MAX - ROAM_MIN) * this.rng(),
+      deferred: 0, retry: null, active: null, pending: null,
+    };
+    this.emit('cam4_destroyed', {});
+  }
+
+  // CAM 4 tự khôi phục (Req 15.6). Luật 15 giây áp dụng lại cho Anomaly CAM 4 mới (Req 15.7).
+  restoreCam4() {
+    this.cam4 = { destroyed: false, outage: 0 };
+    if (this.roam?.active) this.emit('roam_end', { cam: this.roam.active.cam, reason: 'restore' });
+    this.roam = null;
+    this.emit('cam4_restored', {});
+  }
+
+  // Bộ lập lịch Roaming_Scare (Req 15.8–15.10, 15.15, 15.18, 15.23, 15.24). Chỉ chạy khi CAM4_Destroyed.
+  tickRoam(dt) {
+    const r = this.roam;
+    if (!r) return;
+
+    // 1. Lượt theo lịch: luôn đếm, không dời; lượt đến hạn mà chưa đặt được thì hoãn (deferred).
+    r.nextAt -= dt;
+    while (r.nextAt <= 0) {
+      r.deferred++;
+      r.nextAt += ROAM_MIN + (ROAM_MAX - ROAM_MIN) * this.rng();
+    }
+
+    // 2. Lần xuất hiện đang hiển thị (Req 15.12–15.15).
+    const a = r.active;
+    if (a) {
+      a.t += dt;
+      if (a.lunging != null) {
+        a.lunging += dt;
+        if (a.lunging >= LUNGE_HIT) this.endActive('lunge');
+      } else if (this.watching === a.cam) {
+        a.lunge = (a.lunge ?? 0) + dt;
+        if (a.lunge >= LUNGE_DELAY) {
+          a.lunging = 0;
+          this.emit('roam_lunge', { cam: a.cam });
+        }
+      } else {
+        a.lunge = null; // Req 15.14: rời camera thì hủy
+      }
+      if (r.active === a && a.lunging == null && a.t >= ROAM_DURATION) this.endActive('timeout'); // không tạo Extra (15.15)
+    }
+
+    // 3. Pending_Extra: thử lại mỗi ROAM_RETRY giây.
+    if (!r.active && r.pending) {
+      r.pending.retry -= dt;
+      if (r.pending.retry <= 0) this.tryPlaceExtra();
+    }
+
+    // 4. Lượt theo lịch bị hoãn: chỉ đặt khi không có Roaming_Scare nào và không có Pending_Extra.
+    if (!r.active && !r.pending && r.deferred > 0) {
+      if (r.retry == null || (r.retry -= dt) <= 0) {
+        const cam = this.pickFreeRoam([]);
+        if (cam != null) {
+          r.deferred--;
+          r.retry = null;
+          this.show(cam, 'main');
+        } else {
+          r.retry = ROAM_RETRY;
+        }
+      }
+    }
+  }
+
+  // Chọn đều một Free_Camera trong ROAM_CAMS trừ các camera bị loại; null nếu không có.
+  pickFreeRoam(excluded) {
+    const ex = Array.isArray(excluded) ? excluded : [excluded];
+    const free = ROAM_CAMS.filter((c) => !ex.includes(c) && this.isFree(c));
+    return free.length > 0 ? free[this.pickIndex(free.length)] : null;
+  }
+
+  show(cam, kind) {
+    this.roam.active = { cam, kind, t: 0, lunge: null, lunging: null };
+    this.emit('roam_show', { cam, kind });
+  }
+
+  endActive(reason) {
+    const a = this.roam?.active;
+    if (!a) return;
+    this.emit('roam_end', { cam: a.cam, reason, kind: a.kind });
+    this.roam.active = null;
+  }
+
+  // Đặt Extra_Roaming_Scare vào Free_Camera khác camera vừa báo cáo; không có thì thử lại sau ROAM_RETRY giây.
+  tryPlaceExtra() {
+    const p = this.roam?.pending;
+    if (!p) return;
+    const cam = this.pickFreeRoam(p.excluded);
+    if (cam != null) {
+      this.roam.pending = null;
+      this.show(cam, 'extra');
+    } else {
+      p.retry = ROAM_RETRY;
+    }
+  }
+
+  // Kết thúc Jumpscare Painting_Woman (Req 14.4, 14.6, 14.7). Trả true nếu Night kết thúc.
+  finishPainting() {
+    this.paralysis = PARALYSIS;
+    this.anomalies.delete(3);
+    const before = this.timeLeft;
+    this.timeLeft -= PAINTING_PENALTY;
+    let lost = false;
+    if (before > 0 && this.timeLeft <= 0 && this.reported < this.cfg.need) {
+      this.timeLeft = 0;
+      this.endReason = 'painting';
+      this.lose();
+      lost = true;
+    }
+    this.painting = null;
+    this.emit('painting_end', { lost });
+    return lost;
   }
 
   checkEnd() {
     if (this.status !== 'playing') return true;
     if (this.reported >= this.cfg.need) {
-      this.status = 'won';
-      this.emit('won', { night: this.night });
+      this.win();
       return true;
     }
     if (this.timeLeft <= 0) {
       this.timeLeft = 0;
-      this.status = 'lost';
-      this.emit('lost', { night: this.night });
+      this.lose();
       return true;
     }
     return false;
@@ -114,7 +415,22 @@ export class Game {
   // Người chơi bấm Báo cáo khi đang xem `cam`.
   report(cam) {
     if (this.status !== 'playing') return { ok: false, reason: 'idle' };
+    if (this.paused) return { ok: false, reason: 'paused' }; // Req 20.2
+    if (this.painting) return { ok: false, reason: 'busy' }; // Jumpscare đang phát, không phạt
+    if (this.roam?.active?.lunging != null) return { ok: false, reason: 'busy' }; // Wax_Figure đang lao, không phạt
     if (this.paralysis > 0) return { ok: false, reason: 'paralysed' };
+    // Báo cáo camera đang có Roaming_Scare là False_Report (Req 7.6, 15.16, 15.17, 15.19).
+    const ra = this.roam?.active;
+    if (ra && ra.cam === cam) {
+      this.paralysis = PARALYSIS;
+      this.emit('false_report', { cam, roam: true });
+      this.endActive('reported');
+      if (ra.kind === 'main') {
+        this.roam.pending = { excluded: cam, retry: 0 };
+        this.tryPlaceExtra();
+      }
+      return { ok: false, reason: 'none' };
+    }
     const a = this.anomalies.get(cam);
     if (a && !a.caught && anomalyVisibility(a.age) >= VISIBLE_MIN) {
       this.anomalies.delete(cam);
@@ -130,7 +446,9 @@ export class Game {
 
   // Bật/tắt não ruồi trên một camera. Tắt khi chưa bắt được gì thì được hoàn lại lượt dùng.
   toggleBrain(cam) {
-    if (this.status !== 'playing' || !this.isActive(cam)) return { ok: false, reason: 'inactive' };
+    if (this.status !== 'playing') return { ok: false, reason: 'inactive' };
+    if (this.paused) return { ok: false, reason: 'paused' }; // Req 20.2
+    if (!this.isActive(cam)) return { ok: false, reason: 'inactive' };
     if (this.armed.has(cam)) {
       this.armed.delete(cam);
       this.brainLeft++;
@@ -140,6 +458,13 @@ export class Game {
     this.brainLeft--;
     this.armed.add(cam);
     return { ok: true, armed: true };
+  }
+
+  // main.js báo Active_Camera trong Monitor_View (null khi không ở Monitor_View). Req 15.12, 15.14.
+  setWatching(cam) {
+    this.watching = cam ?? null;
+    const a = this.roam?.active;
+    if (a && this.watching !== a.cam && a.lunging == null) a.lunge = null;
   }
 
   // Người chơi chuyển sang xem `cam`.
@@ -152,5 +477,19 @@ export class Game {
   visibility(cam) {
     const a = this.anomalies.get(cam);
     return a ? anomalyVisibility(a.age) : 0;
+  }
+
+  // Trạng thái một feed cho renderer. Anomaly đang ở stage giữ Visibility 1 (Req 6.6).
+  feedState(cam) {
+    const a = this.anomalies?.get(cam);
+    const r = this.roam?.active;
+    return {
+      v: a ? (a.stage ? 1 : anomalyVisibility(a.age)) : 0,
+      variant: a?.variant ?? null,
+      stage: a?.stage ?? null,
+      stageT: cam === 4 ? this.turnT : (this.painting?.t ?? 0),
+      roam: r && r.cam === cam ? { kind: r.kind, t: r.t, lunging: r.lunging } : null,
+      paintingGone: cam === 3 && this.painting ? this.painting.idx : null,
+    };
   }
 }

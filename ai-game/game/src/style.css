@@ -98,6 +98,28 @@ body { display: flex; align-items: center; justify-content: center; }
 
 #screen.overlay { background: transparent; justify-content: flex-end; padding-bottom: calc(50 * var(--u)); }
 #screen.overlay #screenTitle { font-size: calc(46 * var(--u)); }
+/* Pause_Menu: cảnh đứng yên vẫn thấy mờ phía sau */
+#screen.pause { background: rgba(0,0,0,.72); }
+#screen.pause #screenButtons { flex-direction: column; align-items: stretch; min-width: calc(320 * var(--u)); }
 
 #fade { position: absolute; inset: 0; background: #000; pointer-events: none; opacity: 0; transition: opacity .5s; }
 #fade.on { opacity: 1; }
+
+/* Settings_Menu */
+#settings { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; }
+#settingsBox { width: calc(520 * var(--u)); background: #0e120f; border: 1px solid #3a4a3d; padding: calc(24 * var(--u)); box-shadow: 0 0 calc(40 * var(--u)) #000; font-size: calc(19 * var(--u)); color: #d9e2d8; }
+#settingsTitle { font-size: calc(22 * var(--u)); margin-bottom: calc(18 * var(--u)); letter-spacing: 2px; }
+#settingsBox .row { display: flex; align-items: center; gap: calc(14 * var(--u)); margin-bottom: calc(16 * var(--u)); cursor: pointer; }
+#settingsBox input[type=range] { flex: 1; cursor: pointer; }
+#settingsBox input[type=checkbox] { width: calc(20 * var(--u)); height: calc(20 * var(--u)); cursor: pointer; }
+#setVolumeVal { min-width: calc(36 * var(--u)); text-align: right; }
+#settingsBox .nav { display: flex; justify-content: flex-end; margin-top: calc(8 * var(--u)); }
+
+/* Content_Warning_Screen: công tắc Reduced_Flash_Mode */
+#screenText .chk { display: inline-flex; align-items: center; gap: calc(10 * var(--u)); margin-top: calc(14 * var(--u)); color: #d9e2d8; cursor: pointer; }
+#screenText .chk input { width: calc(20 * var(--u)); height: calc(20 * var(--u)); cursor: pointer; }
+
+/* Reduced_Flash_Mode (Req 18.6): mọi nhấp nháy toàn màn hình ≤ 3 lần/giây */
+body.reduced-flash .slot.alert { animation-duration: 0.5s; }
+body.reduced-flash #screenTitle.glitch { animation-duration: 0.7s; }
+body.reduced-flash #paralysis { animation-duration: 0.8s; }

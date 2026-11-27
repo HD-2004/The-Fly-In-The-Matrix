@@ -1,4 +1,5 @@
-import { drawFace, drawMannequin, drawMinhBack, rng, grain } from './art.js';
+import { drawFace, drawMannequin, drawMinhBack, drawHand, rng, grain, FW, FH } from './art.js';
+import { overlay } from './feeds.js';
 
 const W = 1280, H = 720;
 
@@ -15,7 +16,14 @@ export const ENDINGS = {
     duration: 9, glitch: false, title: 'GOOD ENDING',
     text: 'Minh ngồi vào taxi, túi tiền nặng trên tay. Anh rời bảo tàng đáng sợ ấy và không ngoái lại.',
   },
+  be3: {
+    duration: 9, glitch: true, title: 'BAD ENDING 3',
+    text: 'Một gương mặt mới cho bộ sưu tập.',
+  },
 };
+
+// Hệ số chớp trắng: giảm một nửa khi Reduced_Flash_Mode (Req 18.6).
+const flashK = (assets) => (assets && assets.reducedFlash ? 0.5 : 1);
 
 function staticNoise(ctx, seed, n, alpha) {
   const r = rng(seed);
@@ -26,13 +34,14 @@ function staticNoise(ctx, seed, n, alpha) {
   }
 }
 
-// kind: 'be1' | 'be2' | 'good'; t tính bằng giây. Trả về true khi cảnh hoạt hình đã chạy xong.
+// kind: 'be1' | 'be2' | 'be3' | 'good'; t tính bằng giây. Trả về true khi cảnh hoạt hình đã chạy xong.
 export function drawEnding(ctx, kind, t, assets) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   if (kind === 'be1') drawBe1(ctx, t);
   else if (kind === 'be2') drawBe2(ctx, t, assets);
+  else if (kind === 'be3') drawBe3(ctx, t, assets);
   else drawGood(ctx, t);
   return t >= ENDINGS[kind].duration;
 }
@@ -69,7 +78,7 @@ function drawBe2(ctx, t, assets) {
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${0.5 + t * 0.08})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   } else if (t < 5.6) {
-    ctx.fillStyle = `rgba(255,255,255,${1 - (t - 5) / 0.6})`; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = `rgba(255,255,255,${(1 - (t - 5) / 0.6) * flashK(assets)})`; ctx.fillRect(0, 0, W, H);
   } else if (t > 7) {
     const k = Math.min(1, (t - 7) / 1.2);
     ctx.globalAlpha = k;
@@ -82,6 +91,122 @@ function drawBe2(ctx, t, assets) {
     ctx.fillStyle = '#2f3a52'; ctx.fillRect(640 - 12 * 4.2, 640 - 86 * 4.2, 24 * 4.2, 38 * 4.2);
     ctx.fillStyle = '#c8b46a'; ctx.fillRect(640 + 4, 640 - 78 * 4.2, 18, 12);
     grain(ctx, W, H, 12, 900, 0.1);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// Khung tranh vàng (tâm 0,0) với nền tranh xám tối bên trong. w,h là kích thước phần tranh.
+function goldFrame(ctx, w, h) {
+  const b = Math.max(14, w * 0.09);
+  const g = ctx.createLinearGradient(-w / 2 - b, -h / 2 - b, w / 2 + b, h / 2 + b);
+  g.addColorStop(0, '#7a5a1c'); g.addColorStop(0.35, '#c9a24a'); g.addColorStop(0.6, '#8a6824'); g.addColorStop(1, '#5a3f12');
+  ctx.fillStyle = g; ctx.fillRect(-w / 2 - b, -h / 2 - b, w + 2 * b, h + 2 * b);
+  ctx.strokeStyle = 'rgba(40,26,6,0.8)'; ctx.lineWidth = 3;
+  ctx.strokeRect(-w / 2 - b * 0.5, -h / 2 - b * 0.5, w + b, h + b);
+  const inner = ctx.createRadialGradient(0, 0, 10, 0, 0, Math.max(w, h) * 0.7);
+  inner.addColorStop(0, '#2a2a28'); inner.addColorStop(1, '#0b0b0a');
+  ctx.fillStyle = inner; ctx.fillRect(-w / 2, -h / 2, w, h);
+}
+
+// Cánh tay xám vươn ra từ trong tranh về phía người xem. e: 0..1 độ vươn.
+function grayArm(ctx, e, t) {
+  const len = 40 + e * 240;
+  const ang = -Math.PI / 2 + Math.sin(t * 2.2) * 0.15;
+  const x1 = Math.cos(ang) * -20, y1 = 60;
+  const x2 = x1 + Math.cos(ang + Math.PI) * -len * 0.15, y2 = y1 - len;
+  const wdt = 18 + e * 30;
+  ctx.strokeStyle = '#8e8e8a'; ctx.lineCap = 'round'; ctx.lineWidth = wdt;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  ctx.fillStyle = '#a4a4a0';
+  ctx.beginPath(); ctx.ellipse(x2, y2, wdt * 0.75, wdt * 0.9, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(x2, y2); ctx.scale(1 + e * 2.2, 1 + e * 2.2);
+  drawHand(ctx, 0, 0, -Math.PI / 2, 0.32 + Math.sin(t * 5) * 0.05, 14, '#b4b4ae');
+  ctx.restore();
+}
+
+// Bức chân dung mới: Minh mặc đồ Victoria, mắt trắng dã. Vẽ trong khung 512x288 (tâm cx, cy).
+function minhPortrait(ctx, cx, cy, s, t) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
+  goldFrame(ctx, 90, 120);
+  // áo khoác Victoria tối, cổ áo cao trắng, nơ cravat
+  ctx.fillStyle = '#2b2b2a';
+  ctx.beginPath(); ctx.moveTo(-42, 60); ctx.lineTo(-30, 18); ctx.lineTo(30, 18); ctx.lineTo(42, 60); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#1a1a19';
+  ctx.beginPath(); ctx.moveTo(-14, 18); ctx.lineTo(0, 52); ctx.lineTo(14, 18); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#d9d9d4';
+  ctx.beginPath(); ctx.moveTo(-12, 12); ctx.lineTo(-6, 30); ctx.lineTo(0, 22); ctx.lineTo(6, 30); ctx.lineTo(12, 12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#efefea';
+  ctx.beginPath(); ctx.moveTo(-6, 24); ctx.lineTo(0, 34); ctx.lineTo(6, 24); ctx.lineTo(0, 28); ctx.closePath(); ctx.fill();
+  // cổ + mặt
+  ctx.fillStyle = '#a6a6a1'; ctx.fillRect(-6, 4, 12, 10);
+  ctx.fillStyle = '#b8b8b3';
+  ctx.beginPath(); ctx.ellipse(0, -12, 16, 21, 0, 0, 7); ctx.fill();
+  // tóc chải lệch + tóc mai
+  ctx.fillStyle = '#1e1e1d';
+  ctx.beginPath(); ctx.ellipse(-2, -30, 18, 9, -0.15, Math.PI, 0); ctx.fill();
+  ctx.fillRect(-16, -28, 4, 18); ctx.fillRect(12, -28, 4, 18);
+  // mắt trắng dã, không con ngươi
+  const blink = 0.85 + 0.15 * Math.sin(t * 7);
+  ctx.fillStyle = '#ffffff';
+  ctx.shadowColor = 'rgba(255,255,255,0.8)'; ctx.shadowBlur = 4;
+  ctx.beginPath(); ctx.ellipse(-6, -14, 4.2, 2.6 * blink, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(6, -14, 4.2, 2.6 * blink, 0, 0, 7); ctx.fill();
+  ctx.shadowBlur = 0;
+  // miệng thẳng, vô cảm
+  ctx.strokeStyle = '#5a5a57'; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(-5, -1); ctx.lineTo(5, -1); ctx.stroke();
+  ctx.restore();
+}
+
+function drawBe3(ctx, t, assets) {
+  if (t < 5) {
+    // 0–3 s: khung tranh ở giữa, tay xám vươn ra, rung, tối dần. 3–5 s: khung phóng to lấp màn hình.
+    const z = t < 3 ? 1 : 1 + Math.pow((t - 3) / 2, 2) * 4.2;
+    const sh = (t < 3 ? (t / 3) * 7 : 7 + (t - 3) * 6);
+    ctx.fillStyle = '#121211'; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(W / 2 + Math.sin(t * 57) * sh, H / 2 + Math.cos(t * 43) * sh);
+    ctx.scale(z, z);
+    goldFrame(ctx, 300, 400);
+    grayArm(ctx, Math.min(1, t / 3), t);
+    ctx.restore();
+    const dark = t < 3 ? (t / 3) * 0.55 : 0.55;
+    ctx.fillStyle = `rgba(0,0,0,${dark})`; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W / 2, H / 2, 160, W / 2, H / 2, 780);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.75)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const nk = t < 3 ? 0 : (t - 3) / 2;
+    staticNoise(ctx, Math.floor(t * 24), 30 + Math.floor(nk * 320), 0.15 + nk * 0.3);
+  } else if (t < 5.6) {
+    ctx.fillStyle = `rgba(255,255,255,${(1 - (t - 5) / 0.6) * flashK(assets)})`; ctx.fillRect(0, 0, W, H);
+  } else {
+    // 5,6–9 s: khung CCTV CAM 3 xám, phòng tranh có thêm bức chân dung Minh.
+    const k = Math.min(1, (t - 5.6) / 0.8);
+    ctx.globalAlpha = k;
+    ctx.save();
+    ctx.scale(W / FW, H / FH);
+    const wall = ctx.createLinearGradient(0, 0, 0, FH);
+    wall.addColorStop(0, '#2a2a29'); wall.addColorStop(0.72, '#3a3a38'); wall.addColorStop(0.73, '#1c1c1b'); wall.addColorStop(1, '#141413');
+    ctx.fillStyle = wall; ctx.fillRect(0, 0, FW, FH);
+    // các bức tranh cũ hai bên
+    ctx.save(); ctx.translate(96, 112); ctx.scale(0.55, 0.55); goldFrame(ctx, 90, 120); ctx.restore();
+    ctx.save(); ctx.translate(416, 112); ctx.scale(0.55, 0.55); goldFrame(ctx, 90, 120); ctx.restore();
+    minhPortrait(ctx, FW / 2, 118, 1.05, t);
+    grain(ctx, FW, FH, Math.floor(t * 12), 500, 0.09);
+    overlay(ctx, 3, '05:59', Math.floor(t * 2) % 2 === 0);
+    ctx.restore();
+    // khử màu cảnh (tông xám)
+    ctx.globalCompositeOperation = 'saturation';
+    ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    staticNoise(ctx, Math.floor(t * 20), 24, 0.12);
+    if (t > 6.4) {
+      ctx.globalAlpha = k * Math.min(1, (t - 6.4) / 0.8);
+      ctx.font = 'italic 34px Georgia, serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, H - 110, W, 64);
+      ctx.fillStyle = '#e6e6e0'; ctx.fillText(ENDINGS.be3.text, W / 2, H - 68);
+      ctx.textAlign = 'start';
+    }
     ctx.globalAlpha = 1;
   }
 }
