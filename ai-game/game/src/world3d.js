@@ -1697,14 +1697,20 @@ export function createCam1(renderer) {
   });
   placeInstanced(scene, 'nature/Grass_Tuft', grassList, { glow: 0.9, cutout: true }).then((ok) => { if (ok) bushes.forEach(({ g }) => { g.visible = false; }); });
   // ---- cột đèn đường kiểu cổ có PointLight ----
+  // Gas_Street_Lamp.glb (đã dùng ở sân ngoài khác, dòng ~746) thay bản code khi nạp xong; code chỉ còn là
+  // khung chờ + đèn PointLight thật (model không tự phát sáng).
   const glass = new THREE.MeshBasicMaterial({ color: 0xf4efdc });
   const lampLights = [];
   for (const [lx, lz] of [[-1.4, -6.3], [7.2, -0.2]]) {
+    const lampCodeStart = scene.children.length;
     box(iron, 0.34, 0.4, 0.34, lx, 0.2, lz);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 3.4, 8), iron); pole.position.set(lx, 2.0, lz); scene.add(pole);
     box(iron, 0.36, 0.06, 0.36, lx, 3.72, lz);
     const lan = new THREE.Mesh(unitBox, glass); lan.scale.set(0.26, 0.38, 0.26); lan.position.set(lx, 3.95, lz); scene.add(lan);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 4), iron); cap.position.set(lx, 4.25, lz); cap.rotation.y = Math.PI / 4; scene.add(cap);
+    const lampCode = scene.children.slice(lampCodeStart);
+    loadProp(VS + 'Gas_Street_Lamp').then((src) => { if (src) lampCode.forEach((o) => { o.visible = false; }); });
+    placeProp(scene, VS + 'Gas_Street_Lamp', { x: lx, z: lz, s: 1.0, glow: 0.35 });
     const light = new THREE.PointLight(0xe8e2cc, 12, 12, 1.3); light.position.set(lx, 3.9, lz); scene.add(light);
     lampLights.push(light);
   }
