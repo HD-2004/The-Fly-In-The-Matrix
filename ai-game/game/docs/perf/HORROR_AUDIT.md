@@ -182,6 +182,18 @@ không chép tài sản).
   — chỉ tính NDC không đủ để biết composition "đẹp" hay không, và rủi ro làm hỏng framing đã xác minh cao
   hơn lợi ích chưa chắc có. Ghi NOT_TESTED, cần người chơi thật xem và góp ý nếu muốn thử tiếp.
 
+## 4.9 Phase 12.1 — be1 ending: cấu trúc "look, delay, reveal"
+
+Tra cứu nguyên tắc timing jumpscare (nguồn: ["Jump Scare Timing: Look, Delay and Reveal"](https://apob.ai/blog/jump-scare-timing-look-delay-reveal/) — nguyên tắc chung, không chép tài sản cụ thể): cho người
+xem một lý do để nhìn, để lời giải thích bình thường có vẻ đủ, rồi mới cho thấy chi tiết chứng minh nó
+không đủ. `drawBe1()` cũ (đọc trước khi sửa) glitch + mặt phình to ngay từ `t=0.3s` — đúng kiểu "mặt lớn
+trôi nổi chung chung" mà `New GAME Fix.md` Phase 12.1 cảnh báo tránh ("avoid a generic large face floating
+toward the screen").
+
+Đã sửa `drawBe1()` trong `endings.js` thành 2 giai đoạn: `t < 0.5s` màn hình tối dần + nhiễu rất nhẹ (trông
+như màn hình tắt bình thường), từ `t = 0.5s` nhiễu tăng và mặt xuất hiện dần (reveal). Giữ nguyên
+`ENDINGS.be1.duration = 2,6s` — không đổi gameplay, chỉ đổi cách trình diễn cùng khoảng thời gian đó.
+
 ## 5. Khuyến nghị
 
 Plan này cần nhiều lượt làm việc tách biệt, có xác nhận từng phần bằng cách chơi thử thật (không chỉ đọc
