@@ -2652,44 +2652,53 @@ export function createCam3(renderer) {
 }
 
 // ====================== CAM 5: phòng bảo vệ nhìn từ góc trần (đêm 3) ======================
+// CAM 5 phải là CÙNG một phòng bảo vệ (createRoom), chỉ nhìn từ góc trần khác — không phải phòng dựng riêng.
+// Các hằng số dưới đây sao y kích thước/vị trí tường, sàn, bàn và cột CRT của createRoom để hai cảnh khớp nhau.
+const ROOM_W = 6.4, ROOM_FLOOR_Z = 0.3; // createRoom: wall(W=6.4,...), floor z=0.3, tường trước z=-2.2, tường sau z=2.8
+const DESK_POS = [0.2, 0, -1.45], DESK_RY = -0.08; // createRoom: desk.position/.rotation.y
+const STACK_POS = [1.15, 0, -1.8], STACK_RY = -0.38; // createRoom: stack (cột CRT 3x2)
 export function createCam5(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x040404);
   scene.fog = new THREE.Fog(0x040404, 5.6, 16.8); // +40% (Req 21.9)
+  // Góc trần nhìn xuống bàn + cột CRT, cùng hệ tọa độ phòng bảo vệ thật (createRoom).
   const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.1, 30);
-  camera.position.set(-2.3, 2.6, 2.6);
-  camera.lookAt(0.3, 0.9, -1.0);
+  camera.position.set(-2.0, 2.55, -0.3);
+  camera.lookAt(0.6, 0.8, -1.6);
   const view = makeView(camera);
 
   const wallMat = new THREE.MeshStandardMaterial({ map: ctex(wallCanvas(), 3, 1), roughness: 1, color: 0xa8a0a0 });
   const mk = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); };
-  mk(6, 2.8, 0, 1.4, -2.2, 0); mk(6, 2.8, -3, 1.4, 0.8, Math.PI / 2); mk(6, 2.8, 3, 1.4, 0.8, -Math.PI / 2);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({ map: ctex(floorCanvas(), 3, 3), roughness: 0.5 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.8); scene.add(floor);
+  mk(ROOM_W, 2.8, 0, 1.4, -2.2, 0); mk(5, 2.8, -3.2, 1.4, 0.3, Math.PI / 2); mk(5, 2.8, 3.2, 1.4, 0.3, -Math.PI / 2);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, 5), new THREE.MeshStandardMaterial({ map: ctex(floorCanvas(), 3, 2.5), roughness: 0.45 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, ROOM_FLOOR_Z); scene.add(floor);
 
   const wood = new THREE.MeshStandardMaterial({ map: ctex(woodCanvas('#2c1a10'), 2, 1), roughness: 0.5 });
-  const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 1.0), wood); top.position.set(0.2, 0.78, -1.5); scene.add(top);
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.74, 0.06), wood); apron.position.set(0.2, 0.4, -1.05); scene.add(apron);
-  // màn hình sáng nhấp nháy
+  const desk = new THREE.Group(); desk.position.set(...DESK_POS); desk.rotation.y = DESK_RY; scene.add(desk);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 1.3), wood); top.position.set(0, 0.78, 0); desk.add(top);
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.74, 0.06), wood); apron.position.set(0, 0.4, 0.6); desk.add(apron);
+  // Cột CRT 3x2 cùng vị trí/góc xoay với createRoom (stack), chỉ hiển thị trạng thái sáng nhấp nháy (không cần feed riêng ở CAM 5).
   const scr = [];
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+  const stack = new THREE.Group(); stack.position.set(...STACK_POS); stack.rotation.y = STACK_RY; scene.add(stack);
+  const stackGrid = [[-0.7, 1.12], [0, 1.12], [0.7, 1.12], [-0.7, 1.7], [0, 1.7], [0.7, 1.7]];
+  for (const [x, y] of stackGrid) {
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.48, 0.3), new THREE.MeshStandardMaterial({ color: 0x1c1210, roughness: 0.6 }));
-    body.position.set(-0.4 + c * 0.64, 1.07 + r * 0.54, -1.75); scene.add(body);
+    body.position.set(x, y, 0); stack.add(body);
     const m = new THREE.MeshBasicMaterial({ color: 0xaecab8 });
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.36), m); s.position.set(-0.4 + c * 0.64, 1.08 + r * 0.54, -1.595); scene.add(s); scr.push(m);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.36), m); s.position.set(x, y + 0.02, 0.155); stack.add(s); scr.push(m);
   }
   scene.add(new THREE.AmbientLight(0x54504e, 1.5));
-  const glow = new THREE.PointLight(0xb8d8d0, 8, 5, 1.6); glow.position.set(0.2, 1.4, -0.9); scene.add(glow);
+  const glow = new THREE.PointLight(0xb8d8d0, 8, 5, 1.6); glow.position.set(0.9, 1.9, -1.4); scene.add(glow);
   // Máy tính cũ + sách đặt trên bàn, ghế và cột phụ tải về
   placeProp(scene, 'Retro_Tv', { x: -1.2, y: 0.78, z: -1.45, ry: 0.35, s: 0.9, glow: 0.4 });
   placeProp(scene, 'BookWithBookStand', { x: -0.3, y: 0.78, z: -1.0, ry: 0.3, s: 1.5, glow: 0.4 });
   // Đèn rọi góc phòng nơi Minh đứng hóa sáp sau khi bị bắt (chỉ sáng trong cảnh kết thúc)
   const cornerSpot = new THREE.SpotLight(0xe8f0e4, 0, 9, 0.5, 0.5, 1.2);
-  cornerSpot.position.set(-0.6, 3.2, 0.6); cornerSpot.target.position.set(-2.4, 1.0, -1.7); scene.add(cornerSpot, cornerSpot.target);
-  const red = new THREE.PointLight(0xff1010, 3, 5, 1.8); red.position.set(-2.4, 2.5, -1.8); scene.add(red);
+  cornerSpot.position.set(-1.8, 2.7, -0.2); cornerSpot.target.position.set(-2.75, 1.0, -1.9); scene.add(cornerSpot, cornerSpot.target);
+  const red = new THREE.PointLight(0xff1010, 3, 5, 1.8); red.position.set(-2.75, 2.5, -1.9); scene.add(red);
 
-  // Minh ngồi quay lưng về phía camera
-  const minh = new THREE.Group(); minh.position.set(0.2, 0, -0.1); scene.add(minh);
+  // Minh ngồi ở ghế bảo vệ, cùng vị trí ghế thật trong createRoom (-1.55, 0.52, 0.25), quay lưng về phía camera trần.
+  const minh = new THREE.Group(); minh.position.set(-1.55, 0, 0.25); scene.add(minh);
   const chairM = new THREE.MeshStandardMaterial({ color: 0x15100f, roughness: 0.6 });
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.5), chairM); seat.position.set(0, 0.5, 0); minh.add(seat);
   const cback = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.07), chairM); cback.position.set(0, 0.88, 0.25); minh.add(cback);
@@ -2711,11 +2720,12 @@ export function createCam5(renderer) {
   const WAX = new THREE.Color(0xeeebe2);
   const waxParts = [];
   const GUARD_FWD = 1; // model security_male nhìn về +z (đổi thành -1 nếu thấy đùi gập ra sau)
-  const eyePos = new THREE.Vector3(0.2, 1.2, -0.2); let guardG = null, guardPoseApi = null, guardPose = 'sit';
+  const eyePos = new THREE.Vector3(-1.55, 1.2, 0.15); let guardG = null, guardPoseApi = null, guardPose = 'sit';
   // Sau khi bị bắt đi, Minh đứng hóa sáp ở góc phòng phía sau bàn bên trái, nhìn về phía ghế.
-  const CORNER = new THREE.Vector3(-2.4, 0, -1.7);
-  const cornerFace = Math.atan2(-(0.3 - CORNER.x), -(0.6 - CORNER.z)); // hướng nhìn: quay rig sao cho mặt hướng tới (0,3; 0,6)
-  const cornerRig = new THREE.Vector3(CORNER.x - 0.2, 0, CORNER.z + 0.1); // vị trí rig (con của minh tại (0,2; -0,1))
+  // Phải nằm trong phòng thật (x ∈ [-3.2, 3.2], z ∈ [-2.2, 2.8]) — góc gần tường trái, phía sau bàn/cột CRT.
+  const CORNER = new THREE.Vector3(-2.75, 0, -1.9);
+  const cornerFace = Math.atan2(-(DESK_POS[0] - CORNER.x), -(DESK_POS[2] - CORNER.z)); // hướng nhìn: quay rig về phía bàn
+  const cornerRig = new THREE.Vector3(CORNER.x - minh.position.x, 0, CORNER.z - minh.position.z); // vị trí rig (con của minh)
   const addWax = (m) => { if (m?.color) waxParts.push({ m, c0: m.color.clone(), map0: m.map || null, e0: m.emissive ? m.emissive.clone() : null }); };
   [jacket, hair.material, cap.material].forEach(addWax);
   function waxify(k) {
@@ -2797,7 +2807,8 @@ export function createCam5(renderer) {
     mq.clear(); mq.add(pivot);
   });
   const MQ_YAW = 0; // chỉnh nếu mặt ma-nơ-canh không hướng về phía nó đi
-  const MQ_A = new THREE.Vector3(2.8, 0, 1.7), MQ_B = new THREE.Vector3(0.95, 0, 0.1), MQ_C = new THREE.Vector3(3.3, 0, 0.9);
+  // Đường đi dịch theo cùng offset với ghế Minh (Δx=-1.75, Δz=+0.35) để điểm chộp (MQ_B) vẫn đúng cạnh ghế thật.
+  const MQ_A = new THREE.Vector3(1.05, 0, 2.05), MQ_B = new THREE.Vector3(-0.8, 0, 0.45), MQ_C = new THREE.Vector3(1.55, 0, 1.25);
   const mqFace = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
   function catchReset() {
     if (guardRig.parent !== minh) minh.add(guardRig);
