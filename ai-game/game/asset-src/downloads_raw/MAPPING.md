@@ -48,6 +48,17 @@ Cách xác nhận trong bảng:
 
 Các mục sau trong Downloads không phải model 3D cho game này, không xử lý: `Blender assets/` (file `.blend` mẫu StoryBash, không liên quan game), `ego_blur_face_gen2/`, `ego_blur_lp_gen2/` (công cụ làm mờ mặt, không liên quan), `gtavi-claudecode-main/` (project code khác), `grass_medium_01_4k.blend`, `island_tree_01_4k.blend` (file Blender nguồn — nếu cần dùng cho `Grass_Tuft.glb`/`Island_Trunk.glb` đang có trong `public/assets/props/nature/`, cần xử lý riêng, chưa copy vì là `.blend` không phải model xuất sẵn), các file văn bản/ảnh/âm thanh không phải model 3D.
 
+## Cập nhật lượt 3 — 2 model mới tải về, đã xử lý và đưa vào game
+
+| File gốc | Kích thước gốc | Xử lý | Kết quả dùng trong game |
+|---|---|---|---|
+| `medieval_table_free.glb` | 11,58 MB, 2138 tam giác, đơn vị **centimet** (kích thước thật 0,995 × 0,825 × 2,395 m — chiều dài theo Z) | `gltf-transform optimize` (meshopt + texture WebP 1024px) | `public/assets/props/Desk.glb` (294 KB, 1966 tam giác). Thay mặt bàn chính trong `createRoom` và `createCam5` (phòng bảo vệ), giữ diềm/chân bàn bằng code vì model nhỏ hơn mặt bàn code (4,6 m) nên chỉ phủ phần giữa. |
+| `antique_classical_pedestal_stands_type_d.glb` | 182,7 MB, chứa **4 biến thể** trong 1 file (Austere 01, 01B, 02, Ornate — mỗi biến thể 15.180 tam giác, cao 0,86 m) | Tách riêng biến thể "Austere 01" (sửa trực tiếp JSON glTF để bỏ 3 node còn lại), `prune` dọn dữ liệu không dùng (182,7 MB → 48,17 MB), `simplify --ratio 0.1` (gần như không đổi, hình phức tạp), `optimize` (meshopt + texture WebP 512px) | `public/assets/props/BustPedestal.glb` (158 KB, 3034 tam giác, kích thước thật 0,61 × 0,854 × 0,61 m). Thay bệ trưng bày + hộp kính + tượng bán thân nhỏ dựng bằng code trong hành lang CAM 2 (`createCam2`, biến `PZ = -17.4`). 3 biến thể còn lại (01B, 02, Ornate) chưa tách — bản gốc đầy đủ vẫn giữ trong `asset-src/downloads_raw/` nếu cần dùng sau. |
+
+Ghi chú kỹ thuật: cả 2 file dùng `EXT_meshopt_compression` + `KHR_mesh_quantization` (game đã hỗ trợ qua `MeshoptDecoder` có sẵn trong `world3d.js`) và `EXT_texture_webp` (trình duyệt hiện đại tự giải mã, không cần decoder riêng trong code game). Tool `tools/asset-audit.cjs` báo `maxTex=0`/`tex_mem_MB=0.0` cho 2 file này — đây là hạn chế của tool (chỉ nhận diện PNG/JPEG nhúng, không đọc được WebP), không phải asset thiếu texture.
+
+Đã sửa thêm 1 lỗi phát hiện trong lúc chỉnh code: biến `fountainCode` trước đây vô tình bao gồm luôn khối bệ trưng bày tượng bán thân (nằm ngay sau đài phun nước trong cùng 1 khối `scene.children.slice(fountainStart)`), khiến việc ẩn bệ trưng bày phụ thuộc nhầm vào việc tải `Fountain.glb` thay vì việc riêng của nó. Đã tách thành `pedestalCode`/`pedestalStart` riêng.
+
 ## Cập nhật sau khi xác nhận toàn bộ (lượt 2)
 
 Đã xác nhận xong cả 3 mục "Nghi vấn" ở trên bằng bằng chứng cụ thể (tên node/material trùng, chuỗi text FBX,

@@ -1064,6 +1064,12 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const top = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 1.3), wood); top.position.set(0, 0.78, 0); desk.add(top);
   const apron = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.74, 0.06), wood); apron.position.set(0, 0.4, 0.6); desk.add(apron);
   for (const sx of [-2.2, 2.2]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.74, 1.2), wood); leg.position.set(sx, 0.4, 0); desk.add(leg); }
+  // Desk.glb (medieval_table_free, kích thước thật 0,995 × 0,825 × 2,395 m — chiều dài đi theo Z của model)
+  // thay bộ 3 khối code trên khi nạp xong. Model nhỏ hơn mặt bàn code (4,6 m) nên chỉ phủ phần giữa bàn;
+  // giữ bộ khối code làm diềm/chân bàn phía dưới hai bên, model thật nổi trên làm mặt bàn chính.
+  const deskCode = [top, apron];
+  loadProp('Desk').then((src) => { if (src) deskCode.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'Desk', { parent: desk, x: 0, y: 0, z: -0.3, ry: Math.PI / 2, s: 1 });
 
   // ---- Cột 3x2 màn hình CRT cũ, viền nâu đỏ, xoay nhẹ hướng về người ngồi ----
   const casing = new THREE.MeshStandardMaterial({ color: 0x2a1512, roughness: 0.55, emissive: 0x000000 });
@@ -1998,8 +2004,14 @@ export function createCam2(renderer) {
   add(new THREE.TorusGeometry(0.38, 0.03, 6, 18), marbleMat, 0, 1.47, FZ).rotation.x = Math.PI / 2;
   add(new THREE.SphereGeometry(0.08, 10, 8), marbleMat, 0, 1.58, FZ);
 
-  // bệ trưng bày có hộp kính ở giữa, phía sau bồn đá
+  const fountainCode = scene.children.slice(fountainStart);
+  loadProp('Fountain').then((src) => { if (src) fountainCode.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'Fountain', { x: 0, z: FZ, s: 0.0085, glow: 0.45 });
+
+  // bệ trưng bày có hộp kính ở giữa, phía sau bồn đá. Tách riêng khỏi fountainCode (lỗi cũ: biến cờ của
+  // Fountain từng vô tình kiểm soát luôn việc ẩn bệ này, không liên quan tới Fountain.glb).
   const PZ = -17.4;
+  const pedestalStart = scene.children.length;
   add(box(0.7, 1.05, 0.7), plinthMat, 0, 0.525, PZ);
   add(box(0.8, 0.06, 0.8), trimMat, 0, 1.08, PZ);
   const caseGeo = box(0.6, 0.55, 0.6);
@@ -2008,10 +2020,11 @@ export function createCam2(renderer) {
   edges.position.set(0, 1.385, PZ); scene.add(edges);
   add(new THREE.SphereGeometry(0.12, 12, 10), marbleMat, 0, 1.35, PZ).scale.set(0.85, 1.1, 0.9); // tượng bán thân nhỏ
   add(box(0.18, 0.12, 0.14), marbleMat, 0, 1.17, PZ);
-
-  const fountainCode = scene.children.slice(fountainStart);
-  loadProp('Fountain').then((src) => { if (src) fountainCode.forEach((o) => { o.visible = false; }); });
-  placeProp(scene, 'Fountain', { x: 0, z: FZ, s: 0.0085, glow: 0.45 });
+  // BustPedestal.glb (antique_classical_pedestal_stands_type_d, biến thể Austere 01, kích thước thật
+  // 0,61 × 0,854 × 0,61 m) thay khối bệ + hộp kính + tượng nhỏ dựng bằng code khi nạp xong.
+  const pedestalCode = scene.children.slice(pedestalStart);
+  loadProp('BustPedestal').then((src) => { if (src) pedestalCode.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'BustPedestal', { x: 0, z: PZ, s: 1.2, glow: 0.4 });
   placeProp(scene, 'Vitrine', { x: 0, z: PZ, s: 0.5, glow: 0.45 });
 
   // cửa đôi cuối hành lang
@@ -2689,6 +2702,9 @@ export function createCam5(renderer) {
   const desk = new THREE.Group(); desk.position.set(...DESK_POS); desk.rotation.y = DESK_RY; scene.add(desk);
   const top = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 1.3), wood); top.position.set(0, 0.78, 0); desk.add(top);
   const apron = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.74, 0.06), wood); apron.position.set(0, 0.4, 0.6); desk.add(apron);
+  // Desk.glb cùng cách dùng với createRoom: thay phần mặt bàn chính, giữ diềm code làm viền dưới.
+  loadProp('Desk').then((src) => { if (src) top.visible = false; });
+  placeProp(scene, 'Desk', { parent: desk, x: 0, y: 0, z: -0.3, ry: Math.PI / 2, s: 1 });
   // Cột CRT 3x2 cùng vị trí/góc xoay với createRoom (stack), chỉ hiển thị trạng thái sáng nhấp nháy (không cần feed riêng ở CAM 5).
   const scr = [];
   const stack = new THREE.Group(); stack.position.set(...STACK_POS); stack.rotation.y = STACK_RY; scene.add(stack);
