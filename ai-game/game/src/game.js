@@ -462,16 +462,13 @@ export class Game {
     return { ok: false, reason: 'none' };
   }
 
-  // Bật/tắt não ruồi trên một camera. Tắt khi chưa bắt được gì thì được hoàn lại lượt dùng.
+  // Bấm Brain_Button. Chỉ gắn được, không gỡ được (Req 8.3, 8.14):
+  // camera đang gắn Fly_Brain → 'locked', không đổi brainLeft/armed/alerts; không có đường hoàn lượt.
   toggleBrain(cam) {
     if (this.status !== 'playing') return { ok: false, reason: 'inactive' };
     if (this.paused) return { ok: false, reason: 'paused' }; // Req 20.2
     if (!this.isActive(cam)) return { ok: false, reason: 'inactive' };
-    if (this.armed.has(cam)) {
-      this.armed.delete(cam);
-      this.brainLeft++;
-      return { ok: true, armed: false };
-    }
+    if (this.armed.has(cam)) return { ok: false, reason: 'locked' }; // Req 8.3
     if (this.brainLeft <= 0) return { ok: false, reason: 'empty' };
     this.brainLeft--;
     this.armed.add(cam);

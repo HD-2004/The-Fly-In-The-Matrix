@@ -70,7 +70,17 @@ const scenarioArb = fc.tuple(ticksArb, fc.array(fc.oneof(opsArb({ minLength: 1, 
 
 test('Property 4: variant hợp lệ theo camera và không đổi từ lúc sinh tới lúc bị xóa', () => {
   fc.assert(
-    fc.property(rngArb, fc.integer({ min: 1, max: 3 }), scenarioArb, (r, night, ops) => {
+    fc.property(rngArb, fc.integer({ min: 1, max: 3 }), scenarioArb, fc.integer({ min: 0, max: 0xffffffff }), (r, night, ops, covSeed) => {
+      // Qua 2000 lần sinh CAM 3 (rng mulberry32), mỗi loại trong CAM3_TYPES xuất hiện ít nhất một lần.
+      const gc = new Game(mulberry32(covSeed));
+      const typesSeen = new Set();
+      for (let i = 0; i < 2000; i++) {
+        const v = gc.pickVariant(3);
+        assertVariantValid(3, v);
+        typesSeen.add(v.type);
+      }
+      for (const t of CAM3_TYPES) assert.ok(typesSeen.has(t), `CAM 3: loại ${t} không xuất hiện trong 2000 lần sinh (seed ${covSeed})`);
+
       const g = new Game(makeRng(r));
       const events = collectEvents(g);
       g.startNight(night);

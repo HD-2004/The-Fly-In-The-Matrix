@@ -13,7 +13,7 @@ Thiết kế này mở rộng codebase hiện có tại `ai-game/game` (Vite 8 +
 | `src/audio.js` | `Sfx` WebAudio | `setVolume(0..100)`, `suspend()/resume()` khi tạm dừng |
 | `tests/game.test.mjs` | `node:test` | Thêm test ví dụ và property test bằng `fast-check` |
 
-Không đổi: tạo hình Room, mô hình tượng CAM 4 và tượng cao ở CAM 5. Bản 2.5D `?2d` chỉ cần không bị vỡ; tính năng hình ảnh mới chỉ làm cho bản 3D.
+Không đổi: tạo hình Room và tượng cao ở CAM 5. Phòng và tượng CAM 4 làm lại theo mục "Thay đổi sau chơi thử – đợt 6". Bản 2.5D `?2d` chỉ cần không bị vỡ; tính năng hình ảnh mới chỉ làm cho bản 3D.
 
 ### Tình trạng triển khai
 
@@ -302,7 +302,7 @@ Chữ ký mới: `render(v, t, active, state)`; `state` có thể thiếu (bản
   - Cánh tay ma-nơ-canh gắn vào bụi `variant.bush` như cũ: `arm.position` = vị trí bụi + offset hướng về lối đi; tính một lần khi `variant` đổi.
   - Nhãn overlay Camera_Feed là "CAM 01 - OUTDOOR".
   - `roamFigure` của CAM 1 đứng giữa sân; đường tiến lại của Approach_Step hướng thẳng về camera.
-- **CAM 2 – gallery** (Req 10): viết lại `createCam2` (giữ chữ ký): camera ngang tầm mắt (y 1,6) nhìn dọc hành lang dài 20 m; tường gạch đá (canvas `stoneCanvas`), trần vòm (`CylinderGeometry` nửa, mặt trong), 4 spotlight có chóp, 3–4 cửa gỗ hai bên (2 cửa khép hờ xoay 25° lộ hốc đen), tranh treo (dùng lại `faceCanvas`/khung), 2 tượng trên bệ, tủ gỗ, băng ghế, bồn đá (`CylinderGeometry` + `TorusGeometry`), bệ trưng bày ở giữa, sàn gạch xám, `fog` đậm dần theo khoảng cách. `CAM2_POSITIONS` (6–8 điểm `[x,z]` trên sàn, đã kiểm tra nằm trong frustum và không sau bệ). Một Wax_Figure dựng lại khi `variant` thay đổi (so sánh key), opacity/scale theo `v`.
+- **CAM 2 – gallery** (Req 10): viết lại `createCam2` (giữ chữ ký): camera ngang tầm mắt (y 1,6) nhìn dọc hành lang dài 20 m; tường gạch đá (canvas `stoneCanvas`), trần vòm (`CylinderGeometry` nửa, mặt trong), 4 spotlight có chóp, 3–4 cửa gỗ hai bên (2 cửa khép hờ xoay 25° lộ hốc đen), tranh treo (dùng lại `faceCanvas`/khung), 2 Knight_Statue trên bệ (một cầm thương, một cầm rìu; chi tiết ở mục "Thay đổi sau chơi thử – đợt 3"), tủ gỗ, băng ghế, bồn đá (`CylinderGeometry` + `TorusGeometry`), bệ trưng bày ở giữa, sàn gạch xám, `fog` đậm dần theo khoảng cách. `CAM2_POSITIONS` (6–8 điểm `[x,z]` trên sàn, đã kiểm tra nằm trong frustum và không sau bệ). Một Wax_Figure dựng lại khi `variant` thay đổi (so sánh key), opacity/scale theo `v`.
 - **CAM 3 – phòng tranh** (Req 11): viết lại `createCam3`: góc phòng nhìn chéo từ trần, `CAM3_PORTRAITS = 12` chân dung kích cỡ khác nhau trên hai tường (khung vàng: `MeshStandardMaterial` màu 0xb8902a + canvas hoa văn), ray đèn trên trần với 4 spotlight, băng ghế giữa phòng, sàn gạch hoa văn `roughness 0.2, metalness 0.3` để phản chiếu đèn, 2 tủ kính (box `transparent, opacity 0.25`) chứa búp bê nhỏ (mannequin `tall 0.3`). Mỗi chân dung là canvas riêng `portraitFigure(seed)` (người Victoria). Không thay đổi `CAM3_LAYOUT`, số 12 bức và cơ chế `swap`.
   - Độ rõ (Req 11.6): canvas chân dung 512×640 (thay cho canvas nhỏ trước đây); texture đặt `anisotropy = renderer.capabilities.getMaxAnisotropy()`, `minFilter = THREE.LinearMipmapLinearFilter`, `generateMipmaps = true`. Material chân dung dùng `emissive` trắng với `emissiveMap` = chính canvas đó, `emissiveIntensity ≈ 0.35`, để khuôn mặt, hai mắt và trang phục vẫn sáng rõ sau CCTV_Filter. Tăng cường độ spotlight chiếu tranh và tăng tương phản khung vàng (màu sáng hơn, hoa văn đậm hơn) để đường viền khung nổi trên tường.
 
@@ -311,7 +311,7 @@ Chữ ký mới: `render(v, t, active, state)`; `state` có thể thiếu (bản
   - `body` (Req 11.7): ma-nơ-canh 3D thật (`createMannequin`, trọc đầu, da nhợt, không áo) nhô thân trên ra khỏi khung tranh `a` theo `ease(v)` (z dương). Cánh tay khớp nối vươn xuống dưới; tay, khuỷu và đầu chuyển động theo `sin(t)` với biên độ ≥ 0,3 rad để nhìn thấy được. Ẩn hoàn toàn khi `v = 0`. Trong lúc đó tranh `a` hiển thị nền trống phía sau (canvas nền không có nhân vật).
   - `swap`: đổi `position` của mesh `a` và `b`; trả về vị trí gốc khi `variant` thành null (Req 11.5).
   - `paintingGone`: ẩn chân dung đó (Req 14.1). Painting_Woman là chân dung nữ index cố định khi là `a` (tranh bị ảnh hưởng luôn hiển thị người phụ nữ khi sự kiện nổ ra: renderer dùng canvas người phụ nữ cho tranh `a` trong lúc `stage==='painting'`).
-- **CAM 4** (Req 12, 15.1): giữ `createCam4`, lưu `home = statues.map(m => m.group.position.clone())` và `homeYaw`, `homeHead`. Mỗi render: reset tất cả về home rồi áp variant: `axe` → `poseAxe(ease(v))` (cũ); `swap` → đổi position hai tượng `a,b` khi `v > 0.5`; `move` → tượng `a` đặt tại `CAM4_SPOTS[spot]` (các điểm trống trong khung hình). `stage==='cam4turn'`: mọi tượng `head.lookAt(camera.position)` (với GLB đã thay thế: xoay `group.rotation.y` hướng camera); cuối pha thêm rung và nhiễu trắng (`stageT/CAM4_TURN`). Không đổi model.
+- **CAM 4** (Req 12, 15.1): giữ `createCam4`, lưu `home = statues.map(m => m.group.position.clone())` và `homeYaw`, `homeHead`. Mỗi render: reset tất cả về home rồi áp variant: `axe` → `poseAxe(ease(v))` (cũ); `swap` → đổi position hai tượng `a,b` khi `v > 0.5`; `move` → tượng `a` đặt tại `CAM4_SPOTS[spot]` (các điểm trống trong khung hình). `stage==='cam4turn'`: mọi tượng `head.lookAt(camera.position)` (với GLB đã thay thế: xoay `group.rotation.y` hướng camera); cuối pha thêm rung và nhiễu trắng (`stageT/CAM4_TURN`). Không đổi model (tạo hình tượng: xem đợt 6).
 - **Roaming_Scare** (Req 15.11–15.14, 15.27): `makeRoamFigure` tạo cho mỗi CAM 1/2/3/5 một `roamFigure` (Wax_Figure người lớn `form:'full'`, mặt `ghost`) ẩn sẵn, đặt ở điểm đứng xa định trước trong từng cảnh, quay mặt về camera. Khi `state.roam`:
   - `approach == null && lunging == null`: tượng đứng yên ở điểm xa.
   - `approach != null` (Approach_Phase): 4 Approach_Step tại `approach ∈ {0.35, 0.8, 1.25, 1.7}` giây. Mỗi bước, đèn cảnh tắt khoảng 0,12 giây (giảm `intensity` của đèn cảnh, hoặc phủ overlay đen trong `makeCctv`), rồi sáng lại với tượng ở điểm gần hơn. Vị trí là nội suy rời rạc từ điểm xa tới điểm cách ống kính ~1,2 m: sau bước k (k = 1..4) tượng ở tỉ lệ k/4 của đường đó. Bước cuối hoàn tất ở 1,82 giây, trước mốc 2 giây. Khi `approach` về `null` mà chưa lao, tượng về lại điểm xa (Req 15.14).
@@ -391,7 +391,7 @@ eft ∈ [0, duration]`, `startNight(n)` đặt `timeLeft = [300,180,150][n-1]` v
 
 ### Property 4: Biến thể hợp lệ và ổn định
 
-*For any* seed và chuỗi thao tác, mỗi Anomaly mới có `variant` nằm trong miền của camera đó (bush 0..7; tuổi/giới/dạng/vị trí CAM 2 hợp lệ; loại CAM 3/CAM 4 hợp lệ với `b ≠ a`), và `variant` của một Anomaly không đổi từ lúc sinh tới lúc bị xóa.
+*For any* seed và chuỗi thao tác, mỗi Anomaly mới có `variant` nằm trong miền của camera đó (bush 0..7; tuổi/giới/dạng/vị trí CAM 2 hợp lệ; loại CAM 3/CAM 4 hợp lệ với `b ≠ a`; CAM 4 thêm `a, b ∉ {0, CAM4_FIXED}`), và `variant` của một Anomaly không đổi từ lúc sinh tới lúc bị xóa.
 
 **Validates: Requirements 9.2, 9.4, 10.3, 10.4, 11.3, 11.4, 12.2**
 
@@ -409,9 +409,9 @@ eft ∈ [0, duration]`, `startNight(n)` đặt `timeLeft = [300,180,150][n-1]` v
 
 ### Property 7: Bất biến Brain_Charges
 
-*For any* seed và chuỗi thao tác qua nhiều Night (gồm gắn/gỡ Fly_Brain, CAM4_Destroyed, thắng, thua, thử lại đêm và `abandonNight`), sau mỗi bước `brainLeft + armed.size + brainCaught + brainLostCam4 + brainLostNight === 5` và `0 ≤ brainLeft ≤ 5`; mỗi khi Night kết thúc (thắng/thua), bị thử lại hoặc bị bỏ, `armed.size === 0`, `brainLostNight` tăng đúng bằng số Fly_Brain đang gắn ngay trước đó và `brainLeft` không tăng.
+*For any* seed và chuỗi thao tác qua nhiều Night (gồm bấm Brain_Button, kể cả bấm lại trên camera đang gắn Fly_Brain, CAM4_Destroyed, thắng, thua, thử lại đêm và `abandonNight`), sau mỗi bước `brainLeft + armed.size + brainCaught + brainLostCam4 + brainLostNight === 5` và `0 ≤ brainLeft ≤ 5`; mỗi khi Night kết thúc (thắng/thua), bị thử lại hoặc bị bỏ, `armed.size === 0`, `brainLostNight` tăng đúng bằng số Fly_Brain đang gắn ngay trước đó và `brainLeft` không tăng. Ngoài ra (đợt 5), *for any* trạng thái đang chơi, không tạm dừng, có camera đang hoạt động `cam` thuộc `armed`: `toggleBrain(cam)` trả `{ok:false, reason:'locked'}` và giữ nguyên `brainLeft`, `armed`, `alerts`; trong cả chuỗi thao tác, `brainLeft` không bao giờ tăng (không có đường hoàn lượt nào), và một camera chỉ rời `armed` khi Fly_Brain bắt Anomaly, CAM4_Destroyed hoặc Night kết thúc.
 
-**Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.10, 8.12, 8.13**
+**Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.10, 8.12, 8.13, 8.14**
 
 ### Property 8: Fly_Brain bỏ qua Roaming_Scare
 
@@ -758,7 +758,7 @@ return { type, a, b: a };                             // b không dùng; đặt 
 - `swap`: `a, b ∈ 0..11`, `a ≠ b`;
 - `intrude`: `CAM3_KINDS[a] === 'scene'`, `CAM3_KINDS[b] === 'figure'`, `b === CAM3_INTRUDER_SRC[a]`;
 
-CAM 4 loại hợp lệ, `a, b ∈ 1..7`, `b ≠ a`; và `variant` của một Anomaly không đổi từ lúc sinh tới lúc bị xóa. Thêm điều kiện thống kê: qua 2000 lần sinh CAM 3, mỗi loại trong 5 loại xuất hiện ít nhất một lần (Req 11.3 "mỗi loại có xác suất lớn hơn 0").
+CAM 4 loại hợp lệ, `a, b ∈ 1..7`, `a, b ∉ {0, CAM4_FIXED}` (tức `a, b ∈ CAM4_MOVABLE`, xem đợt 6), `b ≠ a`; và `variant` của một Anomaly không đổi từ lúc sinh tới lúc bị xóa. Thêm điều kiện thống kê: qua 2000 lần sinh CAM 3, mỗi loại trong 5 loại xuất hiện ít nhất một lần (Req 11.3 "mỗi loại có xác suất lớn hơn 0").
 
 **Validates: Requirements 9.2, 9.4, 10.3, 10.4, 11.3, 11.4, 12.2**
 
@@ -804,3 +804,566 @@ Không thêm property cho xoay/zoom, độ nét hay ảnh: các phần đó là 
 - **Ảnh tông màu**: ảnh màu sepia sau CCTV_Filter có thể bệt; prompt đã yêu cầu tương phản đọc được ở thang xám, kiểm lại sau khi đổi hệ số shader.
 
 Nếu chơi thử cho thấy cần thay đổi yêu cầu (ví dụ chọn phương án "Figure_Painting nguồn thành trống người" cho loại e, hoặc bỏ MSAA), cần quay lại cập nhật requirements.md trước.
+
+## Thay đổi sau chơi thử – đợt 3: Knight_Statue CAM 2
+
+Mục này bổ sung cho Req 10.1 và 10.5–10.10 và thay thế mô tả "2 tượng trên bệ" ở mục CAM 2 phía trên. Chỉ sửa `createCam2` trong `src/world3d.js`. `src/game.js` (kể cả `CAM2_POSITIONS`), `src/main.js` và Game_Logic không đổi.
+
+### 1. Hiện trạng
+
+`createCam2` có hàm `statue(s, z, seed)`: bệ `box(0.56, 1.0, 0.56)` và nắp `box(0.66, 0.06, 0.66)` tại `x = s*(HW - 0.48)` (`HW = 2.2`, tức x = ±1,72), trên đó là `createMannequin({ tall: 0.72, tone: 0x9a9892 })` tạo dáng bằng `poseMannequin` (tham số lấy từ `rng(seed)`), `yaw = -s*(π/2 - 0.5)` để quay mặt ra lối đi và hơi về camera. Hai lời gọi: `statue(1, -2.2, 12)` (bên phải, gần camera) và `statue(-1, -9.0, 19)` (bên trái, xa hơn).
+
+Ánh sáng hiện có: `AmbientLight(0x5c6660, 1.0)` và 4 spotlight ở `(0, 4.3, z)` với z ∈ {0,5; -4,5; -9,5; -14,5}, góc 0,62 rad, chiếu xuống `z - 1.2`. Góc từ trục đèn gần nhất tới vị trí mũ giáp (y ≈ 2,4 tại x = ±1,72) là khoảng 45–50° với cả hai bệ, lớn hơn nửa góc nón 35,5°, nên tượng hiện chỉ nhận ambient và ánh sáng tán xạ. Sau CCTV_Filter và fog, tượng xa (cách camera ≈ 11 m) dễ chìm. Vì vậy cần đèn riêng cho mỗi bệ (mục 4).
+
+### 2. Quyết định
+
+1. **Giữ nguyên bệ, vị trí và hướng.** Giữ hai khối bệ/nắp, `x = s*(HW - 0.48)`, z = -2,2 và -9,0 và `yaw = -s*(π/2 - 0.5)`. Thay phần tượng trên bệ bằng `createKnightStatue`. Bệ z = -2,2 (x = +1,72) cầm thương, bệ z = -9,0 (x = -1,72) cầm rìu (Req 10.6).
+2. **Dựng từ `createMannequin` cộng khối giáp nguyên thủy** (Sphere/Cylinder/Box/Cone) thay vì nạp model ngoài. Cách này giữ đúng tỉ lệ và khớp của tượng sáp, không thêm asset, và dễ chỉnh bằng mắt.
+3. **Vũ khí riêng cho CAM 2**, không dùng lại `makeAxe()` của CAM 4. `makeAxe` có cán nâu `0x4a3420` và lưỡi xanh xám, trái với Req 10.7 (toàn bộ tông xám không màu), và CAM 4 không được đổi. Hàm mới `makeKnightWeapon(kind, mats)` nằm cục bộ trong world3d.js, tham khảo tỉ lệ cán/lưỡi của `makeAxe` nhưng to hơn (rìu cán dài kiểu poleaxe).
+4. **Vũ khí đặt trong hệ tọa độ thế giới (không xoay theo yaw của thân)** và dựng thẳng đứng, chân cán tựa lên nắp bệ. Tay tượng được tạo dáng để bàn tay nằm sát cán. Như vậy vị trí vũ khí không phụ thuộc vào chuỗi khớp tay, nên dễ kiểm giới hạn ở mục 5.
+5. **Tĩnh hoàn toàn.** Tạo một lần khi dựng cảnh, không cập nhật trong `render`, không đọc `state`. Tư thế cố định (bỏ `rng(seed)` cho tượng) để tượng giống hệt nhau ở cả 3 Night (Req 10.9).
+6. **Không đổi Game_Logic.** Knight_Statue không có trong `game.js`, không phải Anomaly hay Fake_Anomaly. Report trên CAM 2 khi không có Anomaly hợp lệ vẫn đi qua nhánh False_Report hiện có của `Game.report` (Req 7.2), nên không cần mã mới.
+
+### 3. `
+createKnightStatue` (Req 10.6, 10.7)
+
+```js
+// world3d.js, cục bộ (không export). Gốc group tại lòng bàn chân (y = 0), tự đặt vị trí.
+function createKnightStatue({ weapon = 'spear', tall = 0.72 } = {})
+  // → { group, body: m /* mannequin */, weaponGroup, hand: 'L'|'R' }
+```
+
+Vật liệu dùng chung (tạo một lần trong `createCam2`, truyền vào):
+
+| Tên | Thông số | Dùng cho |
+|---|---|---|
+| `knightMat` | `MeshStandardMaterial({ color: 0xa3a19b, roughness: 0.5, metalness: 0.15, emissive: 0x161614 })` | Thân mannequin (`tone` 0xa3a19b), tabard, cán vũ khí |
+| `armorMat` | `color: 0x8f8d87, roughness: 0.38, metalness: 0.3, emissive: 0x121211` | Mũ, giáp ngực, giáp vai, găng, ống chân, mũi thương, lưỡi rìu |
+| `slitMat` | `MeshBasicMaterial({ color: 0x0a0a0a })` | Khe mắt trên tấm che mặt |
+
+Cả ba đều không màu (R ≈ G ≈ B). `metalness` nhẹ và roughness ~0,4–0,5 tạo vệt sáng đọc được qua CCTV_Filter; `armorMat` tối hơn `knightMat` một bậc để viền giáp nổi trên thân. `emissive` rất nhỏ giữ tượng xa không chìm hẳn trong fog (Req 10.8). Sau khi tạo mannequin, gán `knightMat` cho mọi mesh dùng `mat` của nó (khớp `jmat` giữ nguyên để có đường nối tối).
+
+Các mảnh giáp gắn vào nhóm khớp của mannequin để đi theo tư thế (`T = tall`):
+
+| Mảnh | Hình | Gắn vào |
+|---|---|---|
+| Mũ giáp | `CylinderGeometry(0.128, 0.12, 0.17)` + nửa cầu `SphereGeometry(0.128, 14, 8, 0, 2π, 0, π/2)` ở đỉnh, bao quanh `skull` | `m.head` |
+| Tấm che mặt + khe mắt | box mỏng phía trước mũ, khe `box(0.15, 0.016, 0.01)` `slitMat` ở ngang mắt (z ≈ +0,125) | `m.head` |
+| Chỏm lông | 3–4 `SphereGeometry` kéo dài (scale y 2,5) xếp nối từ đỉnh ra sau, hoặc một `ConeGeometry` mảnh cong | `m.head` |
+| Giáp ngực | `CylinderGeometry(0.205, 0.16, 0.5*T)` scale z 0,72, cộng một gờ dọc giữa (`box` mảnh) | `group`, tại y = 1,2T |
+| Giáp vai | nửa cầu `SphereGeometry(0.085, …, 0, π/2)` scale (1,2; 0,8; 1,1) | `m.arms.L.sh`, `m.arms.R.sh` |
+| Găng tay | `CylinderGeometry(0.05, 0.045, 0.1)` | `m.arms.*.hand` |
+| Ống chân | `CylinderGeometry(0.072, 0.064, 0.4*T)` ở nửa dưới mỗi chân | nhóm `hip` (lấy qua `group.children`, hoặc trả thêm `legs` từ `createMannequin` mà không đổi hành vi cũ) |
+| Tabard (tùy chọn) | `box(0.26, 0.42*T, 0.012)` trước hông, kéo xuống đùi | `group` |
+| Khiên (tùy chọn, chỉ Knight_Statue cầm thương) | `CylinderGeometry(0.2, 0.2, 0.03)` hoặc box hình thoi, áp vào cẳng tay trái phía ngoài | `m.arms.L.el` |
+
+Chiều cao Knight_Statue (gót tới đỉnh mũ, không tính chỏm lông) ≈ 1,58T + 0,24 ≈ 1,38 m với T = 0,72. Ký hiệu chiều cao này là `H_K` trong mục kế tiếp.
+
+### 4. Vũ khí `makeKnightWeapon(kind, mats)` (Req 10.7)
+
+Gốc group tại chân cán (y = 0), cán dọc trục +y.
+
+- **Thương (`spear`)**: cán `CylinderGeometry(0.018, 0.022, L)` với `L = 1.75` (≥ `H_K` ≈ 1,38, Req 10.7), `knightMat`. Đầu cán là mũi nhọn `ConeGeometry(0.045, 0.24, 4)` (4 cạnh để có mặt sáng/tối rõ) `armorMat`, dưới mũi một vòng `TorusGeometry(0.03, 0.012)`. Tổng cao ≈ 2,0 m.
+- **Rìu (`axe`)**, dạng rìu cán dài: cán `CylinderGeometry(0.02, 0.025, 1.45)`. Đầu cán gồm lưỡi rìu (khối `ExtrudeGeometry` từ `Shape` hình bán nguyệt, hoặc `box(0.3, 0.24, 0.03)` có cạnh cắt vát), đặt lệch một bên cán; mũi gai `ConeGeometry(0.03, 0.14, 4)` trên đỉnh và gai ngắn phía sau lưỡi, tất cả `armorMat`. Tỉ lệ cán:lưỡi tham khảo `makeAxe()` của CAM 4 nhưng không gọi hàm đó (khác màu, CAM 4 không đổi).
+
+Đặt vũ khí:
+
+1. Tạo tượng, gọi `poseMannequin` với tư thế cố định, đặt `group.position = (x, 1.06, z)` và `group.rotation.y = yaw`, rồi `group.updateMatrixWorld(true)`.
+2. Tay cầm là tay ở phía camera sau khi xoay. Với `yaw = -s*(π/2 - 0.5)`, tay phải (`R`) của tượng bên phải (s = 1) và tay trái (`L`) của tượng bên trái (s = -1) quay về phía +z (camera). Do đó thương ở tay `R`, rìu ở tay `L`.
+3. Tư thế tay cầm: vai đưa ra trước `shX ≈ -0.35`, khuỷu `≈ -1.0`, để bàn tay ở ngang ngực, hơi trước và cạnh thân. Tay còn lại buông xuôi (thương: tay trái mang khiên, hơi đưa ra trước; rìu: tay phải đặt trên chuôi kiếm/hông). Giá trị cuối chỉnh bằng mắt.
+4. Lấy `hand.getWorldPosition(p)`, đặt vũ khí (con trực tiếp của `scene`, không xoay theo thân) tại `(p.x, 1.09, p.z)` rồi kẹp `x, z` vào trong mặt nắp bệ: `|x - xBệ| ≤ 0.3`, `|z - zBệ| ≤ 0.3`. Cán đứng thẳng, chân cán chạm nắp bệ.
+5. Lưỡi rìu xòe theo trục x về phía tường (hướng `-s` ngược lối đi, tức x âm hơn với tượng trái), mặt phẳng lưỡi vuông góc trục z để mặt rộng quay về camera. Mũi thương không có hướng xòe.
+
+### 5. Không lấn vào CAM2_POSITIONS và nằm trong khung hình (Req 10.5, 10.8, 10.10)
+
+`CAM2_POSITIONS` (game.js, không đổi): `[-0.8,-3.2] [0.7,-3.8] [-0.6,-5] [0.9,-6.5] [-0.9,-8] [0.5,-9.5] [-0.4,-11.5] [0.6,-13]`. Mọi điểm có `|x| ≤ 0.9`.
+
+- **Vùng chiếm chỗ của Knight_Statue**: bệ, tượng và vũ khí nằm trong `|x| ≥ HW - 0.48 - 0.33 = 1.39` (mép nắp bệ), riêng lưỡi rìu xòe về phía tường (`|x|` lớn hơn, vẫn `< HW = 2.2`). Không mảnh nào được vượt mặt trong của nắp bệ về phía lối đi.
+- **Khoảng hở**: Wax_Figure dạng `full`/`half`/`head` có bán kính ngang ≤ ~0,35 m, nên mép xa nhất ở `|x| ≤ 1.25`, còn ≥ 0,14 m trước vùng Knight_Statue. Dạng `parts` rải bộ phận quanh điểm đặt; khi triển khai phải đọc bán kính rải trong `createWaxFigure(form:'parts')` và xác nhận `|x_điểm| + bán_kính_rải < 1.39` cho `[0.9,-6.5]` và `[-0.9,-8]` (hai điểm sát tường nhất). Nếu không đạt, thu bán kính rải ở phía tường cho hai điểm này trong world3d.js thay vì đổi `CAM2_POSITIONS` (Req 10.10).
+- **Không che Wax_Figure**: camera ở `(0, 1.6, 2.2)`. Tia từ camera tới mọi điểm `CAM2_POSITIONS` cắt mặt z của từng bệ ở `|x| ≤ 0.55` (ví dụ tới `[0.7,-3.8]`: tại z = -2,2 thì x ≈ 0,51; tới `[-0.4,-11.5]`: tại z = -9,0 thì x ≈ -0,33), nằm xa vùng `|x| ≥ 1.39`. Vì vậy Knight_Statue và vũ khí không che Wax_Figure ở vị trí nào (Req 10.5). Điểm `[0.5,-9.5]` và `[-0.9,-8]` nằm gần bệ trái về z nhưng ở phía lối đi, nên chỉ có thể đứng trước tượng, không bị tượng che.
+- **Trong khung hình ở Default_View**: FOV dọc 60°, tỉ lệ 16:9 → nửa góc ngang ≈ 45,7°. Bệ phải cách camera 4,4 m theo z: mép khung ngang ≈ ±4,5 m, mép trên ≈ y 3,9. Mũi thương ở y ≈ 3,05, x ≈ 1,6 nằm trong khung. Bệ trái cách 11,2 m nên còn dư nhiều. Vòm ở x = 1,6 cao ≈ 4,3 m, nên mũi thương không chạm trần.
+- **Không bị vật khác che**: bệ phải (z = -2,2) nằm giữa tranh phải z = -0,6 và tủ phải z ∈ [-5,25; -3,95]; bệ trái (z = -9,0) nằm giữa băng ghế trái z ∈ [-7,8; -6,2] (cao 0,45 m, thấp hơn nắp bệ) và cửa trái z ∈ [-11,5; -10,5]. Không vật nào nằm giữa camera và mũ/giáp ngực/đầu vũ khí. Kiểm lại khi bật Roaming_Scare ở `[0.3, -4.5]`: hình đó có thể che một phần, nhưng chỉ tạm thời và không phải "vật thể cố định".
+
+### 6. Ánh sáng (Req 10.8)
+
+Spotlight trần hiện có không phủ hai bệ (mục 1), nên thêm cho mỗi bệ một spotlight nhỏ cố định:
+
+```js
+const kl = new THREE.SpotLight(0xe6ece2, 22, 5, 0.42, 0.6, 1.5);
+kl.position.set(s * 1.0, 3.7, z + 0.9);          // dưới vòm, lệch về lối đi và về camera
+kl.target.position.set(s * 1.72, 1.9, z);        // ngang giáp ngực
+scene.add(kl, kl.target);
+```
+
+Đèn chiếu chéo từ trên-trước xuống, làm sáng mũ, giáp ngực và đầu vũ khí, để mặt sau tối tạo khối. Không thêm mesh chóp đèn (giữ trần gọn) và không đưa vào danh sách nhấp nháy `lights`, để tượng ổn định. Cường độ 22 là điểm bắt đầu; chỉnh sao cho sau CCTV_Filter mũ giáp không lóa (không có vùng `g ≥ 0.98` lớn) và tượng xa vẫn tách khỏi tường. Nếu fog CAM 2 vẫn làm tượng z = -9,0 quá tối, tăng `emissive` của `armorMat` lên 0x1c1c1a trước khi tăng đèn. Chi phí: thêm 2 SpotLight không bóng đổ, chấp nhận được với ngân sách fps của Req 21.1; nếu fps tụt, thay bằng `PointLight(…, 3)` đặt trước mặt tượng.
+
+### 7. Ánh xạ yêu cầu
+
+| Yêu cầu | Đáp ứng ở |
+|---|---|
+| 10.1 (2 tượng trên bệ là Knight_Statue) | mục 2.1, đoạn CAM 2 ở mục Rendering đã cập nhật |
+| 10.5 (Wax_Figure không bị Knight_Statue/vũ khí che hoàn toàn) | mục 5 |
+| 10.6 (đúng 2 bệ, mỗi bệ 1 tượng, một thương một rìu) | mục 2.1, 4 |
+| 10.7 (mũ, giáp ngực, giáp vai; tông xám; thương ≥ chiều cao tượng, có mũi; rìu có cán và lưỡi) | mục 3, 4 |
+| 10.8 (mũ, giáp ngực, đầu vũ khí trong khung, không bị che, không chìm tối) | mục 5, 6 |
+| 10.9 (đồ trang trí cố định, không ảnh hưởng Game_Logic) | mục 2.5, 2.6 |
+| 10.10 (giữ CAM2_POSITIONS, không xuyên) | mục 5 |
+
+### 8. Kiểm thử
+
+Không thêm property test. Thay đổi chỉ là hình ảnh tĩnh trong world3d.js, không có đầu vào biến thiên để định lượng "for all"; Req 10.9 được bảo đảm vì Game_Logic không đổi, và các test hiện có (`tests/*.test.mjs`, đặc biệt Property 4 và Property 5) phải tiếp tục pass không sửa (`npm test`).
+
+Smoke thủ công bằng debug hash ở bản 3D:
+
+- `#night=1&scene=monitor&cam=2`: CAM 2 không có Anomaly. Kiểm có đúng 2 Knight_Statue trên 2 bệ cũ, thương ở bệ phải gần camera, rìu ở bệ trái xa; thấy rõ mũ (khe mắt, chỏm lông), giáp ngực, giáp vai, mũi thương và lưỡi rìu sau CCTV_Filter; không lóa; không có vật che. Bấm Report ở đây phải ra False_Report.
+- `#night=1&scene=monitor&cam=2&anom=2&v2=adult,m,full,N` với N = 0..7: Wax_Figure ở mọi vị trí không xuyên qua tượng hay vũ khí và không bị chúng che.
+- Lặp với `v2=old,f,parts,3`, `v2=child,f,parts,4` (hai điểm sát tường nhất), `v2=adult,f,half,5`, `v2=adult,m,head,1` để phủ các dạng xuất hiện.
+- `#night=2&scene=monitor&cam=2` và `#night=3&scene=monitor&cam=2`: tượng giống hệt Night 1 (Req 10.9).
+- Đổi qua lại cam, thử zoom/xoay rồi quay về: ở Default_View tượng vẫn đúng như trên. Xem ô nhỏ CAM 2 và màn CRT trong Room để chắc tượng không phá bố cục ô nhỏ.
+- Đo fps ở Monitor_View CAM 2 trước và sau thay đổi (Req 21.1).
+
+### 9. File sẽ sửa và rủi ro
+
+| File | Thay đổi |
+|---|---|
+| `src/world3d.js` | Trong `createCam2`: vật liệu `knightMat/armorMat/slitMat`, `createKnightStatue`, `makeKnightWeapon`, thay thân hàm `statue(s, z, kind)` (giữ bệ/nắp), 2 spotlight bệ; gọi `statue(1, -2.2, 'spear')` và `statue(-1, -9.0, 'axe')`. Nếu cần truy cập chân, `createMannequin` trả thêm `legs` (thêm thuộc tính, không đổi hành vi). |
+
+Không sửa `src/game.js`, `src/main.js`, test, hay CAM 4.
+
+Rủi ro:
+
+- **Tay
+ không chạm cán**: vũ khí đặt theo thế giới, bàn tay theo chuỗi khớp, nên có thể hở vài cm. Chỉnh tư thế tay hoặc dịch nhẹ vũ khí trong giới hạn mặt nắp bệ.
+- **Giáp xuyên thân khi đổi tư thế**: các mảnh gắn vào khớp nên đi theo, nhưng giáp ngực gắn vào `group` có thể xuyên cánh tay khép sát; giữ vai mở `shZ ≥ 0.12`.
+- **Lóa hoặc chìm**: `armorMat` có metalness dễ lóa dưới đèn bệ gần camera, còn tượng xa dễ chìm trong fog. Chỉnh riêng cường độ từng đèn bệ (gần thấp hơn, xa cao hơn).
+
+Nếu chơi thử cho thấy cần đổi vị trí bệ hoặc cho phép vũ khí lấn vào lối đi, cần quay lại cập nhật requirements.md (Req 10.6, 10.10) trước.
+
+## Thay đổi sau chơi thử – đợt 4: Sổ trực 8 trang và Dự án MẮT KÉP
+
+Mục này bổ sung cho Req 3.2, 3.3 và 3.8–3.24, thay mảng `NOTEBOOK` 5 trang cố định trong `src/main.js` (~dòng 228). Khi có mâu thuẫn, mục này là bản hiện hành. `src/game.js` không đổi.
+
+### 1. Quyết định
+
+1. **Cả 8 trang đọc được ngay từ Đêm 1, không có cơ chế mở khóa** (Req 3.8). Lý do từ chơi thử: Đêm 2 và Đêm 3 quá ngắn để đọc, nên nếu trang 4–8 chỉ mở sau khi thắng thì người chơi gần như không đọc được. Bản thiết kế trước của mục này (trạng thái mở khóa `createNotebookState`, `UNLOCK_AFTER`, `onWin`, `firstPage`, `consumeToast`, `force`, Toast "Sổ trực có trang mới", debug `pages=`/`pagesnew=` và Property 15) bị bỏ hoàn toàn, kể cả các mục quyết định và sơ đồ mermaid liên quan.
+2. **`src/notebook.js` là module dữ liệu thuần**, chỉ export hằng `NOTEBOOK_PAGES` (8 mục `{ n, s, t }`). Không có trạng thái, không đụng DOM, không import main.js. Tách khỏi main.js để `tests/notebook.test.mjs` import được trong Node mà không kéo theo Three.js và DOM.
+3. **Nhịp chơi**: Đêm 1 dài 300 giây và Quota chỉ 2, nên người chơi có thời gian đọc sổ. Room và Monitor vẫn chạy trong lúc đọc (Req 3.7): Night_Timer chạy, Anomaly vẫn sinh và lớn dần. Đây là căng thẳng có chủ ý: đọc càng lâu càng dễ bỏ sót.
+4. **Không có trạng thái sống qua nhiều Night.** `startGame`, nhánh `'won'`/`'lost'`, `enterNight`, "THỬ LẠI ĐÊM N", "SANG ĐÊM N+1" và Pause_Menu không gọi gì của notebook, nên tập trang luôn giống nhau ở mọi Night (Req 3.8).
+
+### 2. Kiến trúc
+
+```mermaid
+flowchart LR
+  NB["src/notebook.js<br/>NOTEBOOK_PAGES (8 trang)"]
+  M["src/main.js"]
+  UI["Zoom_Modal"]
+  T["tests/notebook.test.mjs"]
+  NB -- "import" --> M
+  NB -- "import" --> T
+  M -- "openModal('CUỐN SỔ TRỰC', NOTEBOOK_PAGES, true)" --> UI
+```
+
+### 3. `src/notebook.js`
+
+```js
+// Dữ liệu thuần: 8 trang sổ trực của Tuấn. Không có trạng thái (Req 3.8).
+export const NOTEBOOK_PAGES = [ /* 8 mục { n, s, t }, xem mục 4 */ ];
+```
+
+`n` là số trang 1..8 theo thứ tự mảng (`NOTEBOOK_PAGES[i].n === i + 1`), `s` là chuỗi cssText, `t` là nội dung có `\n`.
+
+### 4. Nội dung 8 trang (Req 3.2, 3.3, 3.10–3.24)
+
+Giọng viết tay của Tuấn, ngôi thứ nhất. Các trang theo dòng thời gian 3 đêm trực của Tuấn (Req 3.20): trang 1–3 viết trong Đêm 1, trang 4–5 trong Đêm 2, trang 6–8 trong Đêm 3. Mỗi trang bắt đầu bằng dòng tiêu đề riêng "Đêm N – HH:MM" thay cho "Ngày X" cũ (Req 3.21). Trang 8 là trang cuối Tuấn viết, trước khi mất tích ở đêm cuối (Req 3.23). Nét chữ nghiêng và giãn dần: `|rotate|` và `letter-spacing` không giảm theo số trang (Req 3.2). Trang 1–3 giữ style của trang 1–3 cũ, trang 8 giữ style của trang cuối cũ. Trong bảng, `<br>` biểu thị dấu xuống dòng `\n` trong chuỗi `t`.
+
+| n | Style `s` | Nội dung `t` |
+|---|---|---|
+| 1 | `font-size:1em` | Đêm 1 – 00:40<br>Lương ca đêm gấp ba lần ca ngày. Bảo tàng vắng tanh, tôi thích thế.<br>Trong ngăn kéo bàn có mấy mẩu giấy cháy dở, nhật ký của những người bảo vệ trước tôi. Đọc được vài dòng: tòa nhà này trước kia là Viện Nghiên cứu Thần kinh.<br>Sao lại đốt? Có lẽ ai đi được thì đốt sổ trước khi đi.<br>Sếp dặn: thấy gì lạ thì báo cáo ngay qua hệ thống. |
+| 2 | `font-size:1em;transform:rotate(-0.6deg)` | Đêm 1 – 02:15<br>Có một cánh tay trắng thò ra từ bụi cây ngoài cổng. Đèn ở cổng cứ nhấp nháy.<br>Tôi báo cáo. Họ bảo tôi hoa mắt. |
+| 3 | `font-size:1.05em;transform:rotate(1.2deg);letter-spacing:1px` | Đêm 1 – 04:30<br>Anh kỹ thuật viên nói não ruồi trong hệ thống là não ruồi thật.<br>Người ta chép lại từng nơ-ron, khoảng 140.000 cái, rồi cho máy tính chạy.<br>Anh ấy cười. Tôi thì không. |
+| 4 | `font-size:1.08em;transform:rotate(-1.5deg);letter-spacing:1.5px` | Đêm 2 – 01:10<br>Dưới tầng hầm có tủ hồ sơ khóa hỏng. Bìa ghi: DỰ ÁN MẮT KÉP.<br>Họ cấy bản sao não ruồi vào người để làm "người gác cổng": không ngủ, không sợ, không bỏ sót một chuyển động nào.<br>Họ muốn tạo ra cái gì? Một giống người mới? Hay robot bằng thịt? |
+| 5 | `font-size:1.15em;transform:rotate(-2deg);letter-spacing:2px` | Đêm 2 – 03:50<br>Hồ sơ đối tượng số 9. Da cứng lại, bóng như sáp.<br>Ảnh kẹp kèm là pho tượng cầm rìu ở phòng tượng sáp. Là người đó. Vẫn là người đó.<br>Hãy quan sát thật kỹ. CHÚNG ĐANG THEO DÕI BẠN. |
+| 6 | `font-size:1.2em;transform:rotate(2.3deg);letter-spacing:2.3px` | Đêm 3 – 01:30<br>Người trong tranh ở phòng tranh đang cố nói. Môi họ mấp máy, không ra tiếng.<br>Tôi nghĩ tôi hiểu rồi. Họ là oan hồn, chết trong uất ức, nghẹn ngào, nên cứ muốn nói mà không nói được.<br>Các cụ bảo người chết oan phải tìm người thế chân thì mới được đầu thai.<br>Nhưng họ là oán linh, không bao giờ rời được bảo tàng này. Ai bị kéo vào cũng chỉ thành thêm một bức tranh. |
+| 7 | `font-size:1.25em;transform:rotate(-2.6deg);letter-spacing:2.6px` | Đêm 3 – 03:20<br>5 lượt não ruồi là 5 bản não ruồi cuối cùng của dự án.<br>Mỗi lần bấm nút đỏ, một bản thức dậy và học cách tôi nhìn.<br>Bật lên rồi thì không tắt được nữa. Dự án chưa xong.<br>Viện không thuê bảo vệ. Viện tuyển đối tượng. Ai trực đủ 3 đêm thì được trả tiền rồi đi.<br>Đi đâu? |
+| 8 | `font-size:1.3em;transform:rotate(3deg);letter-spacing:3px;font-weight:bold` | Đêm 3 – 05:10<br>đừng báo cáo bậy. hệ thống sẽ tê liệt.<br>và chúng biết lúc mày không nhìn được.<br>đêm thứ ba, còn có camera thứ năm.<br>phía sau mày |
+
+Kiểm nội dung theo tiêu chí:
+- Dòng đầu của mọi trang là tiêu đề "Đêm N – HH:MM" (dấu gạch giữa là en dash `–`), khớp `/^Đêm [123] – \d\d:\d\d/` (Req 3.21). Trang 1–3 thuộc Đêm 1, trang 4–5 thuộc Đêm 2, trang 6–8 thuộc Đêm 3 (Req 3.20). Giờ nằm trong 00:00–06:00 và tăng nghiêm ngặt trong cùng một đêm: 00:40 < 02:15 < 04:30; 01:10 < 03:50; 01:30 < 03:20 < 05:10 (Req 3.22). Bảng chỉ có 8 trang, trang 8 là trang có giờ muộn nhất của Đêm 3 (Req 3.23).
+- Tiêu đề là một dòng riêng đứng trước phần thân. Phần thân trang 8 (mọi thứ sau `<br>` đầu tiên) giữ nguyên văn trang cuối cũ, không đổi chữ hoa, dấu chấm hay xuống dòng (Req 3.17).
+- Trang 1 chứa "gấp ba", "cháy", "ngăn kéo" và "Viện Nghiên cứu Thần kinh" (Burnt_Notes trong ngăn kéo, Req 3.10), không còn "bác bảo vệ cũ". Câu "Có lẽ ai đi được thì đốt sổ trước khi đi." chỉ là phỏng đoán ("Có lẽ"); không trang nào xác nhận điều này (Req 3.24).
+- Trang 2 kể cánh tay ở bụi cây ngoài cổng và "hoa mắt" (Req 3.11); trang 3 kể kỹ thuật viên và não ruồi thật chép từng nơ-ron (Req 3.12); trang 4 có "DỰ ÁN MẮT KÉP" (Req 3.13); trang 5 có hồ sơ đối tượng số 9, da sáp và tượng cầm rìu (Req 3.14).
+- Trang 6 nói về oan hồn, oán linh, "thế chân" và "đầu thai" (Req 3.15) nhưng không nhắc "5 bản", "cuối cùng", "3 đêm" hay "được đi" (Req 3.18). Trang 6 không tiết lộ nội dung trang 7.
+- Trang 7 có "5 bản não ruồi cuối cùng", "3 đêm" và câu "Bật lên rồi thì không tắt được nữa. Dự án chưa xong." (Req 3.16), khớp luật mới ở mục "đợt 5".
+- Câu "CHÚNG ĐANG THEO DÕI BẠN" chuyển từ trang 4 cũ sang trang 5 (Req 3.3).
+- Trang 1–3 không nhắc "5 bản", "cuối cùng", "3 đêm" hay "được đi" (Req 3.18).
+- Câu hỏi về bản chất đối tượng ("giống người mới", "robot bằng thịt") chỉ có ở trang 4 và không có câu trả lời ở trang nào (Req 3.19). Trang 7 kết bằng câu hỏi "Đi đâu?" để không trả lời thay.
+- `|rotate|`: 0; 0,6; 1,2; 1,5; 2; 2,3; 2,6; 3 (độ). `letter-spacing`: 0; 0; 1; 1,5; 2; 2,3; 2,6; 3 (px). Cả hai dãy không giảm, và trang 8 nghiêng gấp 5 lần trang 2, giãn 3 px so với 0 px của trang 1 (Req 3.2). Dấu xoay đổi chiều giữa các trang chỉ để chữ trông lệch, phép so sánh dùng giá trị tuyệt đối.
+
+### 5. Nối vào `src/main.js`
+
+| Chỗ | Thay đổi |
+|---|---|
+| import | `import { NOTEBOOK_PAGES } from './notebook.js';` Xóa mảng `NOTEBOOK`. |
+| hotspot `notebook` | `openModal('CUỐN SỔ TRỰC', NOTEBOOK_PAGES, true)`. `openModal` hiện có đặt `modalIdx = 0`, nên sổ luôn mở ở trang 1 (Req 3.2). Không cần thêm tham số `start`. |
+| `#mPrev` / `#mNext` | giữ phép wrap modulo hiện có trên mảng 8 phần tử: trang sau của trang 8 là trang 1, trang trước của trang 1 là trang 8 (Req 3.9). `#mPage` hiện `${n}/8`. |
+| `startGame`, nhánh `'won'`/`'lost'`, `enterNight`, `beginNight` | không đổi (Req 3.8). |
+
+Zoom_Modal không tạm dừng Game_Logic (Req 3.7); hành vi này đã có và giữ nguyên.
+
+### 6. Data model
+
+```js
+// NotebookPage
+{ n: 1..8, s: string /* cssText */, t: string /* có \n */ }
+```
+
+### 7. Correctness Properties
+
+Không có property mới cho phần này. `NOTEBOOK_PAGES` là dữ liệu hằng, không có trạng thái hay đầu vào biến thiên để sinh ngẫu nhiên, nên test ví dụ trên chính dữ liệu đó là đủ. Điều hướng 8↔1 dùng phép modulo có sẵn trong main.js và được kiểm bằng smoke test.
+
+### 8. Error Handling
+
+| Tình huống | Xử lý |
+|---|---|
+| Notebook đang mở khi Painting_Woman bắt đầu | `closeModal()` hiện có; lần mở sau lại bắt đầu ở trang 1 |
+| Anomaly lớn dần trong lúc đọc sổ | Chủ ý (Req 3.7); không cảnh báo thêm |
+
+### 9. Testing
+
+`tests/notebook.test.mjs` (test ví dụ, `node:test`, không PBT):
+- Độ dài: `NOTEBOOK_PAGES.length === 8` và `NOTEBOOK_PAGES[i].n === i + 1`.
+- Nội dung: trang 1 chứa "gấp ba", "cháy", "ngăn kéo", "Viện Nghiên cứu Thần kinh" và "đốt sổ", không chứa "bác bảo vệ cũ" (Req 3.10, 3.24); trang 2 chứa "bụi cây" và "hoa mắt" (Req 3.11); trang 3 chứa "kỹ thuật viên" và "nơ-ron" (Req 3.12); trang 4 chứa "DỰ ÁN MẮT KÉP", "giống người mới" và "robot bằng thịt" (Req 3.13, 3.19); trang 5 chứa "CHÚNG ĐANG THEO DÕI BẠN", "đối tượng số 9" và "rìu" (Req 3.3, 3.14); trang 6 chứa "thế chân" và "đầu thai" (Req 3.15); trang 7 chứa "5 bản não ruồi cuối cùng", "3 đêm" và "không tắt được" (Req 3.16); phần thân trang 8 (sau dòng tiêu đề) bằng nguyên văn trang cuối cũ (Req 3.17); trang 1, 2, 3 và 6 không chứa "5 bản", "cuối cùng", "3 đêm", "được đi" (Req 3.18); không trang nào trả lời câu hỏi ở trang 4 (Req 3.19).
+- Tiêu đề (Req 3.20–3.23): dòng đầu mỗi trang (tách theo `\n`) khớp `/^Đêm [123] – \d\d:\d\d/`; N bằng 1 cho trang 1–3, 2 cho trang 4–5, 3 cho trang 6–8; HH:MM trong 00:00–06:00; trong cùng N, giờ (đổi ra phút) tăng nghiêm ngặt theo số trang; trang 8 có giờ muộn nhất của Đêm 3.
+- Style (Req 3.2): parse `rotate(...)` và `letter-spacing` của 8 trang (thiếu thì là 0), `|rotate|` và spacing không giảm, trang 8 lớn hơn trang 1.
+
+Smoke thủ công: `#night=1` mở sổ → trang 1, `1/8`; bấm trang sau 8 lần → về trang 1; ở trang 1 bấm trang trước → trang 8; `#night=3` mở sổ → vẫn đủ 8 trang, bắt đầu ở trang 1; đặt trang 1 cạnh trang 8 để so nét chữ.
+
+Tài liệu: thêm mục ngắn "Dự án MẮT KÉP" vào `ai-game/narrative/story.md` (chỉ là tài liệu, không ảnh hưởng code).
+
+### 10. Ánh xạ yêu cầu
+
+| Yêu cầu | Đáp ứng ở |
+|---|---|
+| 3.2 | mục 4 (style), mục 5 (`openModal` mở ở chỉ số 0); test style, smoke |
+| 3.3, 3.10–3.17 | mục 4; test nội dung |
+| 3.7 | mục 1.3, mục 5 (hành vi có sẵn) |
+| 3.8 | mục 1.1, 1.4, 3, 5; test độ dài, smoke |
+| 3.9 | mục 5 điều hướng modulo; smoke |
+| 3.18, 3.19, 3.24 | mục 4; test nội dung |
+| 3.20, 3.21, 3.22, 3.23 | mục 4 (tiêu đề "Đêm N – HH:MM", 8 trang); test tiêu đề |
+
+### 11. File sẽ sửa
+
+| File | Thay đổi |
+|---|---|
+| `src/notebook.js` (mới) | `NOTEBOOK_PAGES` |
+| `src/main.js` | import `NOTEBOOK_PAGES`, xóa `NOTEBOOK`, hotspot gọi `openModal('CUỐN SỔ TRỰC', NOTEBOOK_PAGES, true)` |
+| `tests/notebook.test.mjs` (mới) | mục 9 |
+| `ai-game/narrative/story.md` | mục Dự án MẮT KÉP |
+
+Không sửa `src/game.js`. Nếu chơi thử cho thấy cần quay lại cơ chế mở trang theo đêm, cần cập nhật requirements.md (Req 3.8) trước.
+
+## Thay đổi sau chơi thử – đợt 5: Não ruồi không tắt được
+
+Mục này bổ sung cho Req 3.5, 8.3, 8.10, 8.14 và 22.2. Khi có mâu thuẫn, mục này là bản hiện hành: mọi chỗ ở trên mô tả việc "gắn/gỡ" Fly_Brain bằng Brain_Button hoặc "tắt sớm thì hoàn lại" (sơ đồ Architecture `toggleBrain`, mục Pause và vòng đời, test ví dụ cũ) đều được thay bằng luật dưới đây. Property 7 trong phần Correctness Properties đã được cập nhật theo mục này.
+
+### 1. Luật mới
+
+Bấm Brain_Button trên camera đang gắn Fly_Brain không làm gì với trạng thái: Fly_Brain vẫn gắn, Brain_Charges giữ nguyên, Game phát âm thanh lỗi và hiện Toast "Không thể tắt não ruồi" (Req 8.3). Fly_Brain chỉ rời camera trong ba trường hợp của Req 8.14: bắt được Anomaly (Req 8.6), CAM4_Destroyed (Req 8.12), Night kết thúc / thử lại / về Start_Screen (Req 8.13). Không còn đường nào làm `brainLeft` tăng.
+
+Hệ quả về lối chơi: khó hơn. Gắn nhầm camera là mất lượt cho tới khi Fly_Brain bắt được gì đó hoặc Night kết thúc, nên Brain_Charges quý hơn và người chơi phải chọn camera cẩn thận. Bảng tin và trang 7 của Notebook (đợt 4, mục 4) báo trước luật này.
+
+### 2. `src/game.js`: `toggleBrain(cam)`
+
+Giữ tên `toggleBrain` để không phải sửa main.js, `tests/helpers.mjs` (`applyOp` op `'brain'`) và các test đang gọi nó. Có thể đổi tên thành `armBrain` cho đúng nghĩa, nhưng lợi ích chỉ là tên gọi trong khi phải sửa khoảng 8 file; khuyến nghị giữ tên và sửa comment.
+
+```js
+// Bấm Brain_Button. Chỉ gắn được, không gỡ được (Req 8.3, 8.14):
+// camera đang gắn Fly_Brain → 'locked', không đổi trạng thái.
+toggleBrain(cam) {
+  if (this.status !== 'playing') return { ok: false, reason: 'inactive' };
+  if (this.paused) return { ok: false, reason: 'paused' };          // Req 20.2
+  if (!this.isActive(cam)) return { ok: false, reason: 'inactive' };
+  if (this.armed.has(cam)) return { ok: false, reason: 'locked' };   // Req 8.3
+  if (this.brainLeft <= 0) return { ok: false, reason: 'empty' };
+  this.brainLeft--;
+  this.armed.add(cam);
+  return { ok: true, armed: true };
+}
+```
+
+Thứ tự kiểm giữ nguyên: `status`, `paused`, `isActive` đứng trước `locked`. Vì vậy khi tạm dừng vẫn trả `'paused'` (Property 14 không đổi), và camera không hoạt động vẫn trả `'inactive'`. Trường hợp camera vừa bị phá (CAM 4) không gặp `locked` vì CAM4_Destroyed đã xóa CAM 4 khỏi `armed`. `locked` kiểm trước `empty` để khi `brainLeft = 0` mà bấm lại camera đang gắn, Toast là "Không thể tắt não ruồi" chứ không phải "Hết năng lượng" (Req 8.3 so với 8.4: 8.4 chỉ áp dụng cho camera chưa gắn).
+
+### 3. `src/main.js`
+
+`onBrain(cam)`:
+
+```js
+function onBrain(cam) {
+  if (game.status !== 'playing') return;
+  const r = game.toggleBrain(cam);
+  if (!r.ok) {
+    sfx.error();
+    toast(r.reason === 'locked' ? 'Không thể tắt não ruồi'
+        : r.reason === 'empty' ? 'Hết năng lượng não ruồi'
+        : 'Camera này không hoạt động');
+    return;
+  }
+  sfx.brainOn(); toast(`Não ruồi đang giám sát CAM ${cam}`);
+}
+```
+
+Bỏ nhánh `sfx.click(); toast('Đã tắt não ruồi ở CAM N')`. Trường hợp `'paused'` không tới được đây vì Brain_Button bị chặn khi Pause_Menu mở; nếu tới thì rơi vào Toast mặc định, chấp nhận. Brain_Button đã hiển thị trạng thái đã gắn (Req 8.11), không cần đổi CSS; nút vẫn bấm được để phát lỗi và Toast theo Req 8.3 (không đặt `disabled` cho trạng thái đã gắn).
+
+`BOARD_TEXT` (Req 3.5) thêm một dòng vào phần hướng dẫn:
+
+```
+1. Bấm nút đỏ phía trên màn hình camera cần giám sát.
+   Đã bật thì không thể tắt.
+2. Hệ thống tự quan sát thay bạn. ...
+```
+
+### 4. Correctness Properties
+
+Không thêm property mới. Mệnh đề "bấm lại → `locked`, giữ nguyên `brainLeft`, `armed`, `alerts`" được thêm vào Property 7 (xem bản đã sửa ở phần Correctness Properties), vì nó cùng nói về bất biến Brain_Charges và dùng chung generator model-based. Bất biến tổng `brainLeft + armed.size + brainCaught + brainLostCam4 + brainLostNight === 5` vẫn đúng; op `'brain'` trên camera đang gắn giờ là no-op.
+
+Cách cài trong `tests/prop-07-brain-invariant.test.mjs` (vẫn là một test):
+- Trong nhánh `default` của `applyStep`, khi `op.op === 'brain'` và trước bước `g.status === 'playing' && !g.paused && g.isActive(op.cam) && g.armed.has(op.cam)`: kiểm kết quả `{ok:false, reason:'locked'}`, `brainLeft`, `[...armed]` và `[...alerts]` không đổi.
+- Thêm vào `checkStep`: `g.brainLeft <= before.brainLeft` ở mọi bước trong cùng game (chỉ `newGame` đặt lại 5).
+- Thêm một op `{op:'rearm'}` với trọng số nhỏ: chọn ngẫu nhiên một camera trong `armed` (nếu có) rồi gọi `toggleBrain`, để chắc chắn generator chạm nhánh `locked` thường xuyên.
+
+Cập nhật header `// **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.10, 8.12, 8.13, 8.14**`.
+
+Các property test khác không dựa vào việc hoàn lượt:
+- `prop-05-report`, `prop-14-pause`: gọi `toggleBrain` qua `applyOp`; Property 5 chỉ kiểm `report`, Property 14 kiểm trạng thái không đổi khi tạm dừng (vẫn trả `'paused'` trước `locked`). Không cần sửa.
+- `prop-08-brain-ignores-roam`: gọi `toggleBrain(c)` một lần trên camera chưa gắn và kiểm `ok: true`. Không cần sửa.
+- `prop-06-reported-count`, `prop-03`: op `'brain'` chỉ còn đường gắn; không cần sửa.
+
+### 5. Test ví dụ (`tests/game.test.mjs`)
+
+Đổi test `'não ruồi: tối đa 5 lần cho cả game, tắt sớm thì hoàn lại'` thành `'não ruồi: tối đa 5 lần cho cả game, đã bật thì không tắt được'`:
+
+```js
+const g = new Game();
+g.startNight(1);
+for (let c = 1; c <= 4; c++) assert.equal(g.toggleBrain(c).ok, true);
+assert.equal(g.brainLeft, BRAIN_TOTAL - 4);
+assert.deepEqual(g.toggleBrain(1), { ok: false, reason: 'locked' }); // Req 8.3
+assert.equal(g.brainLeft, BRAIN_TOTAL - 4);                          // không hoàn lượt
+assert.ok(g.armed.has(1));
+assert.equal(g.toggleBrain(5).ok, false);                            // CAM 5 chưa hoạt động đêm 1
+g.startNight(3);
+assert.equal(g.brainLeft, BRAIN_TOTAL - 4);                          // 4 Fly_Brain mất khi bỏ Night, không hồi
+```
+
+Thêm test ví dụ (Req 22.2): `brainLeft = 0`, bấm lại camera đang gắn → `'locked'` (không phải `'empty'`); camera đang gắn có Brain_Alert, bấm lại → `alerts` giữ nguyên; tạm dừng rồi bấm lại → `'paused'`.
+
+Các test khác trong file có gọi `toggleBrain` (CAM 5 bắt Anomaly, CAM 4 mất Fly_Brain, mất Fly_Brain khi Night kết thúc, paused) chỉ gắn mỗi camera một lần nên không đổi. Smoke thủ công: `#night=1&scene=monitor`, bấm nút đỏ CAM 1 hai lần → lần hai có tiếng lỗi và Toast "Không thể tắt não ruồi", số lượt không đổi; mở Bảng tin thấy dòng "Đã bật thì không thể tắt."
+
+### 6. Ánh xạ yêu cầu và file sẽ sửa
+
+| Yêu cầu | Đáp ứng ở |
+|---|---|
+| 3.5 | mục 3 `BOARD_TEXT` |
+| 8.3 | mục 2 `toggleBrain` → `locked`; mục 3 `onBrain`; Property 7; test ví dụ |
+| 8.10 | Property 7 (op `'brain'` và `'rearm'` trên camera đang gắn) |
+| 8.14 | mục 1; Property 7 (`brainLeft` không tăng, chỉ ba đường rời `armed`) |
+| 22.2 | mục 4, 5 |
+
+| File | Thay đổi |
+|---|---|
+| `src/game.js` | `toggleBrain`: nhánh `locked`, bỏ hoàn lượt, sửa comment |
+| `src/main.js` | `onBrain`: Toast `locked`, bỏ nhánh "Đã tắt"; `BOARD_TEXT` thêm dòng |
+| `tests/game.test.mjs` | đổi test "tắt sớm thì hoàn lại", thêm test `locked` |
+| `tests/prop-07-brain-invariant.test.mjs` | mệnh đề `locked`, `brainLeft` không tăng, op `rearm`, header Validates |
+
+## Thay đổi sau chơi thử – đợt 6: Tượng CAM 4 giống người thật
+
+Mục này bổ sung cho Req 12.1–12.21, 15.1, 15.6 và 16.3, thay mô tả "giữ nguyên 8 ma-nơ-canh" ở các mục trên. Khi có mâu thuẫn, mục này là bản hiện hành. Game_Logic chỉ đổi ở `pickVariant(4)` (mục 2). Phần còn lại nằm trong `createCam4` của `src/world3d.js` và debug hash trong `src/main.js`.
+
+### 1. Gán tượng vào 8 vị trí
+
+8 vị trí `[x, z]` giữ nguyên như hiện có (Req 12.1, 12.16).
+
+| Chỉ số | Vị trí | Tượng | Bệ (kích thước, chiều cao) | Lý do |
+|---|---|---|---|---|
+| 0 | [-3.6, -3.1], yaw 0.5 | Axe_Figure | không bệ | Giữ nguyên (Req 12.6) |
+| 1 | [-1.7, -3.7] | Hermes_Statue | vuông 0,7 × 0,7, cao 0,5 | Đứng sau bên trái; cánh tay cụt giơ lên nổi trên nền tường |
+| 2 | [0.1, -3.3] | Equestrian_Statue (`CAM4_FIXED`) | chữ nhật 1,4 (x) × 2,8 (z), cao 0,8 | Vị trí giữa và sâu nhất trong khung hình, hợp với "phía cuối phòng" (Req 12.13) |
+| 3 | [2.0, -3.7] | David_Statue | vuông 0,75 × 0,75, cao 0,9 ("bệ vuông cao") | Sau bên phải, bệ cao giúp không bị tượng phía trước che |
+| 4 | [-2.2, -0.7] | Victorian_Wax_Figure (lady) | không bệ | Vị trí cũ của tượng thời Victoria, gần camera, hợp với GLB |
+| 5 | [0.9, -0.9] | Flower_Maiden_Statue | tròn r 0,45, cao 0,35 | Gi
+ữa phòng, gần camera; váy và vòng hoa dễ thấy |
+| 6 | [3.3, -2.0] | Pickaxe_Labourer_Statue | không bệ (đứng trên tấm đá 0,6 × 0,6, cao 0,08) | Mép phải, cuốc chéo ngang thân không che tượng khác |
+| 7 | [3.0, 0.1] | Victorian_Wax_Figure (gent) | không bệ | Vị trí gần camera nhất, hợp với GLB |
+
+Hai Victorian_Wax_Figure ở chỉ số 4 và 7 vì cả hai đều là vị trí gần camera: mô hình GLB có chi tiết quần áo nên đặt gần thì có lợi nhất. Tượng cổ điển (1, 3) ở phía sau, hai bên con ngựa, tạo cảm giác phòng trưng bày.
+
+**Kiểm tra bệ ngựa với tượng bên cạnh** (bệ 1,4 × 2,8 đặt giữa tại [0.1, -3.3], tức x ∈ [-0.6, 0.8], z ∈ [-4.7, -1.9]):
+
+- Hermes (chỉ số 1) bệ x ∈ [-2.05, -1.35]: cách mép trái bệ ngựa 0,75 m. Không giao.
+- David (chỉ số 3) bệ x ∈ [1.625, 2.375]: cách mép phải bệ ngựa 0,825 m. Không giao.
+- Khi đổi chỗ (loại b), tượng di động chỉ đến các vị trí 1, 3–7, không bao giờ đến vị trí 2, nên chỉ cần kiểm bệ lớn nhất (Flower_Maiden r 0,45) tại vị trí 1 và 3: mép gần nhất cách bệ ngựa 1,1−0,45 = 0,65 m (vị trí 1) và 1,2−0,45 = 0,75 m (vị trí 3). Không giao.
+
+**Kiểm tra CAM4_SPOTS với bệ ngựa** (bán kính chiếm chỗ lớn nhất của tượng di động là 0,45 m, bệ Flower_Maiden):
+
+| Spot | [x, z] | Khoảng cách tới hình chữ nhật bệ ngựa (bệ giữa) | Kết quả |
+|---|---|---|---|
+| 0 | [-0.8, -2.1] | 0,20 m (z nằm trong [-4.7, -1.9], cách mép trái 0,2) | **Giao** (0,20 < 0,45) |
+| 1 | [1.5, -2.3] | 0,70 m | OK |
+| 2 | [-1.0, 0.6] | 2,53 m | OK |
+| 3 | [2.2, -1.0] | 1,67 m | OK |
+| 4 | [-2.8, -1.9] | 2,20 m | OK |
+
+**Đã chốt (người dùng chọn phương án A):** Spot 0 giao với bệ ngựa nếu bệ đặt giữa vị trí [0.1, -3.3] (vi phạm Req 12.16). Phương án đã chọn: giữ `group.position` của ngựa đúng tại [0.1, -3.3] (8 vị trí không đổi), nhưng dời bệ và ngựa lùi về sau trong group thêm 0,8 m theo trục z (offset con `z = -0.8`), tức footprint x ∈ [-0.6, 0.8], z ∈ [-5.5, -2.7]. Khi đó spot 0 (tượng chiếm z ∈ [-2.55, -1.65]) cách mép trước bệ 0,15 m và không giao; Hermes, David và spot 1 vẫn không giao. Phương án khác: thu bệ còn 0,9 m bề ngang (không đủ chỗ cho ngựa chồm nhìn chéo) hoặc bỏ spot 0 (vi phạm Req 12.16, cần sửa requirements). Mục 3 dưới đây tính khung hình theo phương án dời bệ lùi 0,8 m.
+
+### 2. Game_Logic: tượng cố định
+
+Trong `src/game.js`:
+
+```js
+export const CAM4_FIXED = 2;                     // Equestrian_Statue (Req 12.15)
+export const CAM4_MOVABLE = [1, 3, 4, 5, 6, 7];  // chỉ số dùng cho loại swap/move (Req 12.2)
+
+case 4: {
+  const type = pick(CAM4_TYPES);
+  const [i, j] = this.pickPair(0, CAM4_MOVABLE.length);  // i ≠ j trong 0..5
+  return { type, a: CAM4_MOVABLE[i], b: CAM4_MOVABLE[j], spot: this.pickIndex(CAM4_SPOTS.length) };
+}
+```
+
+- `pickPair(0, 6)` trả `[i, j]` khác nhau, nên `a ≠ b`, cả hai thuộc `CAM4_MOVABLE`, không bao giờ là 0 hoặc `CAM4_FIXED`.
+- Số lần gọi `rng()` không đổi: 1 (type) + 2 (pickPair) + 1 (spot) = 4, như bản cũ. Chỉ miền giá trị đổi (6 thay cho 7). Test nào ép `seq([...])` cho CAM 4 sẽ ra `a, b` khác bản cũ, nhưng `tests/game.test.mjs` hiện chỉ kiểm `stage`, `cam4.*` và `brainLostCam4`, không kiểm `a, b`, nên không phải sửa.
+- `spot` giữ nguyên miền `0..CAM4_SPOTS.length-1`; `CAM4_SPOTS` không đổi.
+- `createCam4.applyState`: `valid(k)` đổi thành `CAM4_MOVABLE.includes(k)` để debug hash cũng không thể di chuyển ngựa.
+- `src/main.js` `debugBoot`: `overridePair(v, a, b, 1, 7)` vẫn chấp nhận 1..7; thêm lọc: nếu `a` hoặc `b` là `CAM4_FIXED` thì bỏ qua giá trị đó (giữ variant đã sinh). Sửa chú thích "tượng a,b ∈ 1..6" thành "a,b ∈ CAM4_MOVABLE".
+
+**Property 4** (đã sửa ở trên): CAM 4 `a, b ∉ {0, CAM4_FIXED}`, `b ≠ a`. Trong `tests/prop-04-variants.test.mjs`, nhánh `case 4` thay `isIdx(v.a, 1, 7)` / `isIdx(v.b, 1, 7)` bằng `CAM4_MOVABLE.includes(v.a)` / `CAM4_MOVABLE.includes(v.b)`, giữ `assert.notEqual(v.a, v.b)`; import thêm `CAM4_MOVABLE`. Một test fast-check, tag giữ nguyên.
+
+### 3. Phòng CAM 4 và camera
+
+| Thông số | Cũ | Mới |
+|---|---|---|
+| Sàn | 14 × 12, tâm z = -1 | 16 × 16, tâm z = 0,5 (z ∈ [-7.5, 8.5]) |
+| Tường cuối | z = -5, 14 × 4,5 | z = -7,5, 16 × 7,5 |
+| Tường bên | x = ±6, cao 4,5 | x = ±7, 16 × 7,5 |
+| Trần | không có | plane 16 × 16 tại y = 7,5, mặt quay xuống, vật liệu tường tối (`roughness 1`) |
+| Fog | 6–
+16 | 8–22 (cùng màu 0x060706) |
+| Camera | fov 56, (2.6, 4.7, 3.8) nhìn (-0.2, 0.7, -1.7), far 40 | fov 60, (3.0, 6.0, 7.2) nhìn (-0.3, 2.4, -2.4), far 40 |
+| Spotlight | (1.5, 5, 1.5), cường độ 90, tầm 18 | (1.8, 7.0, 2.0) nhắm (0.1, 1.5, -3.5), cường độ 140, tầm 24; thêm spot phụ 60 tại (-2.5, 7.0, 0) nhắm Axe_Figure |
+
+Sàn kéo tới z = 8,5 để camera ở z = 7,2 vẫn đứng trên sàn; tường bên dài 16 m, tâm z = 0,5. Bụi lơ lửng: y ∈ [0, 6], z ∈ [-7, 4].
+
+**Chiều cao ngựa (Req 12.13):** Victorian_Wax_Figure cao 1,75 m, nên ngựa cùng người cưỡi phải cao 4,375–6,125 m. Chọn 5,25 m (3,0 lần): ngựa chồm cao ~3,6 m tới tai, người cưỡi ngồi trên lưng ở y ≈ 2,9 m trong group, đỉnh mũ ≈ 5,25 m. Cộng bệ 0,8 m: đỉnh mũ 6,05 m, mũi kiếm giơ cao nhất 6,35 m. Trần 7,5 m: còn 1,15 m. Mép sau bệ z = -5,5, tường cuối z = -7,5: còn 2,0 m (vó sau và đuôi ngựa nằm trên bệ). Tường bên x = ±7, bệ x ∈ [-0.6, 0.8]: còn hơn 6 m. Không phần nào giao trần hay tường (Req 12.20).
+
+**Kiểm khung hình (Req 12.4, 12.21):** Chiếu bằng ma trận nhìn của camera mới (fov dọc 60°, tỉ lệ 384/216, nửa góc ngang = atan(tan 30° × 1,778) ≈ 45,8°). Dùng hộp bao bảo thủ cho mọi tượng tại mọi vị trí 0–7 và mọi spot 0–4 (cạnh 0,8–1,2 m, cao 1,85–2,75 m kể cả bệ), và hộp bệ ngựa x ∈ [-0.6, 0.8], z ∈ [-5.5, -2.7], y ∈ [0, 6.35]. Kết quả bằng một script Node tạm (đã xóa): mọi góc hộp nằm trong khung, biên nhỏ nhất còn 16,6 % nửa chiều cao khung, tại chân hộp lớn nhất đặt ở vị trí 7 [3.0, 0.1] (tọa độ chuẩn hóa x = 0,34, y = -0,83). Đỉnh kiếm ngựa nằm ở nửa trên khung, không chạm mép trên. Camera cũ (fov 56, y 4,7) cắt đỉnh ngựa ở y ≈ 4,2, nên bắt buộc đổi camera.
+
+**Spot và khoảng hở:** Với bệ ngựa dời lùi 0,8 m (mục 1), cả 5 spot không giao bệ ngựa (khoảng cách nhỏ nhất 0,15 m ở spot 0, sau khi đã trừ bán kính 0,45 m của tượng lớn nhất). Khoảng cách giữa spot và các vị trí tượng khác giữ như bản cũ (≥ 1,3 m theo chú thích `CAM4_SPOTS`) vì cả spot lẫn vị trí đều không đổi. Bệ ngựa không che hoàn toàn tượng nào (Req 12.14): từ camera (3.0, 6.0, 7.2) nhìn xuống 26°, các tượng ở vị trí 1 và 3 nằm ngang hàng hai bên bệ ngựa, không nằm sau bệ; Axe_Figure ở [-3.6, -3.1] nằm hẳn bên trái bệ (cách mép trái 3,0 m).
+
+### 4. Bộ dựng `createSculptedFigure`
+
+Hàm mới trong `src/world3d.js` thay `createMannequin` cho chỉ số 0, 1, 3, 5, 6, người cưỡi ở chỉ số 2, và bản fallback của 4, 7 (Req 12.17, 12.19).
+
+```js
+createSculptedFigure({ sex: 'male' | 'female', tall = 1, build = 1, outfit, seed })
+// trả về cùng cấu trúc với createMannequin:
+// { group, head, neck, arms: { L: { sh, el, hand }, R: { sh, el, hand } }, legs: { L: { hip, knee }, R: { hip, knee } }, parts }
+```
+
+Kích thước (với `tall = 1`, chiều cao đứng H = 1,75 m): hông y = 0,92·T (giữ như ma-nơ-canh để `poseMannequin` và `poseAxe` dùng chung), vai y ≈ 1,43·T, đỉnh đầu ≈ 1,75·T. Chiều cao đầu H/7,5 ≈ 0,233 m (nằm trong khoảng 1/8–1/7 của Req 12.19). Nam: vai rộng 0,44 m, hông 0,34 m; nữ: vai 0,38 m, hông 0,37 m.
+
+Kỹ thuật dựng (không có khớp hộp/trụ lộ ra):
+
+- **Thân:** `LatheGeometry` từ profile 14 điểm (đáy chậu → eo → ngực → vai), scale x/z khác nhau để có thiết diện elip (dẹt trước–sau); 24 phân đoạn quanh trục. Ngực/cơ ngực nam: 2 sphere scale (0,13, 0,09, 0,07) chìm một nửa vào thân.
+- **Tay chân:** mỗi đoạn (cánh tay trên, cẳng tay, đùi, cẳng chân) là `LatheGeometry` profile thon dần có phình cơ (bắp tay, bắp chân), 16 phân đoạn. Tại vai, khuỷu, hông, gối đặt một sphere cùng bán kính đầu đoạn để bề mặt liền khi gập (khớp cầu che khe).
+- **Bàn tay:** khối găng (sphere scale 0,045 × 0,09 × 0,025) + 4 ngón là `CapsuleGeometry` r 0,009, dài 0,05, gập 20° + ngón cái tách riêng. Bàn chân: sphere kéo dài hoặc giày.
+- **Đầu:** sọ là `LatheGeometry` profile trán–gáy–cằm; thêm sphere nhỏ cho mũi (0,018 × 0,03 × 0,025), cung mày (dải capsule ngang), xương gò má, hàm (sphere scale, nam rộng hơn); hốc mắt bằng sphere tối màu chìm nhẹ để CCTV thấy bóng mắt.
+- **Tóc tạc:** sphere cap (nửa trên + gáy) đẩy đỉnh theo nhiễu giá trị (value noise 3D từ `rng(seed)`, biên độ 0,008–0,015) để có lọn; nữ thêm búi. Mũ (tricorn, mũ phớt) thay tóc khi có.
+- **Quần áo và vải:** `LatheGeometry` dạng ống quanh thân/chi, bán kính lớn hơn 0,01–0,03 m, đẩy đỉnh theo sin dọc trục (nếp gấp) với biên độ 0,006–0,012 m (Req 12.19 "nếp gấp").
+- **Vật liệu chung** (Req 12.7): `MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.45, metalness: 0, emissive: 0x141412 })`, một instance dùng cho mọi tượng code. Bệ: cùng màu, `roughness 0.7`, tông tối hơn 0xb8b4ac.
+- **Gộp mesh:** các khối tĩnh cùng một đoạn xương (ví dụ thân + vải hông + ngực) gộp bằng `BufferGeometryUtils.mergeGeometries` thành 1 mesh gắn vào joint của đoạn đó. Mỗi tượng còn khoảng 12–16 draw call.
+- **Tương thích:** `poseMannequin(m, { shL, shR, elL, elR, headX, headY, yaw })` dùng nguyên vì joint và trục xoay trùng ma-nơ-canh cũ. Thêm tùy chọn `hipL, hipR, kneeL, kneeR` (mặc định 0) cho tư thế contrapposto và người cưỡi.
+
+### 5. Thành phần và tư thế cố định từng tượng
+
+Mọi bệ là con của `m.group`, nên khi `swap`/`move` đổi `group.position` thì bệ đi cùng; các vị trí khác vẫn có tượng đứng trên bệ của chính nó. `group.position.y = 0`; thân tượng đặt trong group ở y = chiều cao bệ (dùng group con `body`), nên `cam4turn` vẫn xoay `group.rotation.y` quanh tâm bệ. Pitch đầu trong `cam4turn` dùng độ cao đầu thực: `g.position.y + baseH + 1.6·T` (lưu `m.headY0` thay cho hằng 1,6).
+
+| Tượng | Thành phần (mỗi chi tiết là mesh riêng) | Tư thế cố định |
+|---|---|---|
+| Hermes (1) | Nam, `build 1.05`, bệ vuông; cánh tay phải cụt ở giữa cẳng tay (cắt lathe, nắp tròn sần), giơ lên; vải vắt qua cánh tay trái (tấm `PlaneGeometry` 0,35 × 0,9 uốn bằng đẩy đỉnh, đôi mặt) rủ xuống; cột đỡ thân cây (trụ 0,08) cạnh chân trái; vải quấn hông (lathe có nếp) | `shR [-2.6, -0.15]`, `elR -0.3`, `shL [-0.2, 0.25]`, `elL -1.4`, `headY 0.35`, yaw 0.3 |
+| Equestrian (2) | Bệ lớn 1,4 × 2,8 × 0,8 có gờ; ngựa chồm (thân lathe nằm ngang, cổ, đầu, bờm tạc, 4 chân nhiều đốt: 2 chân sau chống bệ, 2 chân trước co lên, đuôi); người cưỡi `createSculptedFigure({ sex:'male' })` ngồi (hông −1,4, gối +1,6) gắn vào lưng ngựa; mũ ba góc (3 tấm cong quanh vành); áo khoác dài có vạt và nếp; kiếm lưỡi cong (`ExtrudeGeometry` từ đường cong, chuôi, chắn tay) trong tay phải giơ cao | Ngựa nghiêng thân 32° lên; người cưỡi `shR [-2.7, -0.2]`, `elR -0.4`, tay trái cầm cương ngang ngực; toàn tượng xoay yaw 0,25 về camera |
+| David (3) | Nam, bệ vuông cao 0,9; vải quấn hông; tóc xoăn tạc (nhiễu biên độ 0,015) | Contrapposto: `hipR 0`, `kneeR 0` (chân trụ), `hipL 0.18`, `kneeL 0.32` (chân thả, hai chân khác góc gập), thân nghiêng 4°; tay trái đặt ở vai trái (`shL [-1.9, 0.6]`, `elL -2.3`), tay phải buông; `headY -0.5` |
+| Flower_Maiden (5) | Nữ, bệ tròn r 0,45; váy dài rủ (lathe loe tới chân, 10 nếp dọc); tay phải giơ giữ vòng hoa (`TorusGeometry` r 0,13 + 10 sphere hoa) trên đầu; giỏ hoa (lathe có đan sọc + sphere hoa) dưới chân trái trên bệ | `shR [-2.9, -0.3]`, `elR -1.2`, `shL [0.1, 0.15]`, `elL -0.5`, `headX -0.1`, yaw -0.2 |
+| Pickaxe_Labourer (6) | Nam, `build 1.1`, tấm đá thấp; áo vải thô (lathe có nếp ngang ở khuỷu và nếp dọc ở thân, xắn tay áo), quần ống rộng, ủng; cuốc: cán trụ 0,022 × 0,9 m, lưỡi cuốc hai đầu nhọn (`ExtrudeGeometry` cong) | Hai tay nắm cán chéo trước ngực: `shR [-0.9, -0.2]`, `elR -1.3`, `shL [-1.1, 0.35]`, `elL -1.0`; cán gắn vào `arms.R.hand`, tay trái ôm cán; yaw -0,6 |
+
+**Người cưỡi và `cam4turn`** (Req 15.1): ngựa không xoay. Người cưỡi gắn trong group `riderTurn` (pivot ở hông trên lưng ngựa). Khi `stage==='cam4turn'`, nhánh chỉ số 2 xoay `riderTurn.rotation.y` về camera, giới hạn ±1,2 rad (vặn thân), và đầu người cưỡi ngẩng/quay theo pitch như tượng khác. `resetStatues` trả `riderTurn.rotation.y` và đầu người cưỡi về giá trị home. `group.rotation.y` của ngựa giữ nguyên trong mọi trạng thái (Req 12.15).
+
+### 6. Axe_Figure
+
+`statues[0] = createSculptedFigure({ sex: 'male', tall: 1.02, outfit: 'gent' })`, đặt tại [-3.6, -3.1], yaw 0,5 như cũ, không bệ. `const axe = makeAxe(); axeMan.arms.R.hand.add(axe);` giữ nguyên. `poseAxe(e)` giữ nguyên công thức và chỉ gọi `poseMannequin(axeMan, …)` với `shR, elR, shL, elL, headY, headX, yaw` — các joint `arms.{L,R}.{sh,el,hand}` và `head` có cùng tên, cùng trục và cùng điểm gốc ở `createSculptedFigure`, nên tư thế một tay → hai tay bổ xuống giữ đúng (Req 12.6). Kiểm bằng mắt tay trái chạm cán ở `e = 1`; nếu lệch, chỉ chỉnh độ dài cẳng tay trong builder, không đổi `poseAxe`.
+
+### 7. GLB
+
+Vòng `statues.forEach` trong callback GLB đổi điều kiện thành `if (![4, 7].includes(i)) return;` với `kind` của 4 là `'lady'` và 7 là `'gent'`. `glbYaw[i]` chỉ có giá trị khác 0 cho 4 và 7; nhánh `cam4turn` giữ dùng `glbYaw`. Các chỉ số 0, 1, 2, 3, 5, 6 không bao giờ bị thay children. Fallback khi GLB không tải được: 4 và 7 là `createSculptedFigure` mặc váy/áo đuôi tôm thời Victoria (Req 12.17), nên CAM 4 luôn có 8 tượng.
+
+### 8. Ngân sách hiệu năng
+
+| Tượng | Tam giác ước tính | Draw call |
+|---|---|---|
+| Axe_Figure, Hermes, David, Flower_Maiden, Pickaxe, 2 fallback Victorian | ~12 000 mỗi tượng (lathe 24×14 thân, 16×10 mỗi đoạn chi, đầu ~2 500, tóc ~1 500) | 12–16 mỗi tượng |
+| Equestrian (ngựa + người cưỡi + bệ + kiếm) | ~30 000 | ~25 |
+| Phòng (sàn, 3 tường, trần) + bụi | < 100 + 260 điểm | 6 |
+| **Tổng** (không GLB) | ~115 000 | ~130 |
+
+Cảnh render ở 384 × 216 nên chi phí pixel thấp; với ~115k tam giác và ~130 draw call, CAM 4 vẫn giữ ≥ 30 fps trên GPU tích hợp (Req 4.10). Kiểm bằng `renderer.info.render.triangles` và overlay fps. Nếu < 30 fps: giảm phân đoạn lathe còn 16/10 và gộp thêm mesh theo tượng cho các tượng không có cử động (Hermes, David, Flower_Maiden, Pickaxe chỉ cần xoay `group` và `head`).
+
+### 9. Kiểm thử
+
+PBT chỉ áp dụng cho phần Game_Logic (`pickVariant(4)`). Phần dựng hình 3D là rendering nên kiểm bằng smoke thủ công.
+
+- **Property 4** (bản đã sửa ở mục "Cập nhật Correctness Properties"): `tests/prop-04-variants.test.mjs` nhánh CAM 4 dùng `CAM4_MOVABLE.includes(v.a)`, `CAM4_MOVABLE.includes(v.b)`, `v.a !== v.b`. Một test fast-check, ≥ 100 lần chạy, giữ tag `// Feature: night-shift-horror, Property 4: Biến thể hợp lệ và ổn định`.
+- **Test ví dụ** (`tests/game.test.mjs`): `pickVariant(4)` với `seq` gồm giá trị biên 0 và 0,999999 cho mọi vị trí rng: `a, b ∈ CAM4_MOVABLE`, `a ≠ b`, không bao giờ bằng `CAM4_FIXED` hoặc 0; qua 2000 lần với `mulberry32`, mỗi phần tử của `CAM4_MOVABLE` xuất hiện làm `a`; `CAM4_MOVABLE` không chứa 0 và `CAM4_FIXED`.
+- **Smoke thủ công** (bản 3D, zoom 1 rồi W để zoom 2, so với Default_View):
+  - `#night=1&scene=monitor&cam=4`: 8 tượng đúng vị trí, ngựa và mũi kiếm không chạm mép khung, trần và tường cuối thấy được, mỗi chi tiết của Req 12.8–12.12 nhìn thấy sau CCTV_Filter, không tượng nào khỏa thân (Req 12.18).
+  - `#night=1&scene=monitor&cam=4&anom=4&v4=axe`: rìu một tay → hai tay.
+  - `&anom=4&v4=swap,a,b` cho mọi cặp `a, b ∈ {1,3,4,5,6,7}`: bệ đi cùng tượng, không chạm bệ ngựa, không ra ngoài khung.
+  - `&anom=4&v4=move,a,,spot` cho mọi `a ∈ {1,3,4,5,6,7}` và `spot ∈ 0..4`: không giao bệ ngựa, nằm trong khung.
+  - `&anom=4&v4=swap,2,5` và `v4=move,2,,0`: ngựa không di chuyển (debug hash bỏ qua `CAM4_FIXED`).
+  - `#night=3&scene=monitor&cam=4&anom=4`: chờ pha `cam4turn`, mọi tượng quay về camera, người cưỡi vặn thân còn ngựa đứng yên; sau khôi phục, tư thế về home.
+  - Đổi tên tạm `victorian_model.glb`: 4 và 7 là bản code thời Victoria, vẫn 8 tượng.
+- `npm test` phải pass toàn bộ.
+
+### 10. Ánh xạ yêu cầu, file cần sửa, rủi ro
+
+| Yêu cầu | Mục |
+|---|---|
+| 12.1, 12.16 | 1 (8 vị trí giữ nguyên, bảng gán, kiểm bệ) |
+| 12.2, 12.15 | 2 (`CAM4_FIXED`, `CAM4_MOVABLE`, `pickVariant`) |
+| 12.3, 12.5, 15.6 | `resetStatues` giữ nguyên + trả `riderTurn` về home (5) |
+| 12.4, 12.20, 12.21 | 3 (phòng, camera, kiểm khung hình) |
+| 12.6 | 6 |
+| 12.7, 12.19 | 4 |
+| 12.8–12.13, 12.18 | 5 |
+| 12.14 | 3 (bệ ngựa không che tượng khác) |
+| 12.17 | 7 |
+| 15.1 | 5 (`riderTurn`, pitch theo `headY0`) |
+| 16.3 | Không đổi luật phá CAM 4; `applyState` vẫn trả `p` cho rung camera |
+
+| File | Thay đổi |
+|---|---|
+| `src/game.js` | `CAM4_FIXED`, `CAM4_MOVABLE`, `pickVariant(4)` |
+| `src/world3d.js` | `createSculptedFigure`, các hàm dựng 5 tượng + bệ, phòng và camera mới trong `createCam4`, `valid(k)` theo `CAM4_MOVABLE`, GLB chỉ cho 4 và 7, `riderTurn` |
+| `src/main.js` | `debugBoot` bỏ qua `CAM4_FIXED` trong `v4`, sửa chú thích |
+| `tests/prop-04-variants.test.mjs` | Nhánh CAM 4 theo Property 4 mới |
+| `tests/game.test.mjs` | Test ví dụ `pickVariant(4)` |
+
+Rủi ro:
+
+- **Spot 0 sát bệ ngựa:** khoảng hở chỉ 0,15 m sau khi dời bệ lùi 0,8 m (phương án A đã chốt); kiểm bằng smoke `v4=move,5,,0` (Flower_Maiden, bệ lớn nhất).
+- **Tay trái Axe_Figure lệch cán rìu** do tỉ lệ chi mới: chỉnh độ dài cẳng tay trong builder (mục 6).
+- **Hiệu năng** nếu số tam giác vượt ước tính: giảm phân đoạn (mục 8).
+- **Độ rõ chi tiết sau CCTV_Filter ở 384 × 216:** chi tiết nhỏ (ngón tay, mũi, nếp áo) có thể mờ; ưu tiên khối lớn (vòng hoa, mũ ba góc, cuốc, kiếm) đủ dày ≥ 0,03 m và chỉnh spotlight khi chơi thử.
+- **Camera mới đổi bố cục quen thuộc của CAM 4:** người chơi đã quen bố cục cũ; đây là thay đổi có chủ đích theo Req 12.20–12.21.
+
+Nếu chơi thử cho thấy cần đổi vị trí tượng, bỏ spot hoặc đổi tỉ lệ ngựa, cần quay lại cập nhật requirements.md (Req 12.13, 12.16) trước.

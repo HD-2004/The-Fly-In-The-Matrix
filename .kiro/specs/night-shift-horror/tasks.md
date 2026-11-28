@@ -10,6 +10,14 @@ Task 15–18 thực hiện phần "Thay đổi sau chơi thử" của design: Ap
 
 Task 19–23 thực hiện phần "Thay đổi sau chơi thử – đợt 2" của design: CAM 3 có năm loại Anomaly (thêm `pose`, `intrude`), xoay và zoom camera ở Monitor_View, Main_Feed nét hơn (1280×720, MSAA, CRT nhẹ hơn, fog và CCTV_Filter mới), và 12 bức tranh CAM 3 dùng ảnh PNG tạo bằng `tools/gen-image.mjs`. Game_Logic chỉ đổi phần chọn biến thể CAM 3; phần còn lại nằm ở `main.js` và `world3d.js`.
 
+Task 24–25 thực hiện phần "Thay đổi sau chơi thử – đợt 3" của design: thay 2 tượng trên bệ ở CAM 2 bằng 2 Knight_Statue (một cầm thương, một cầm rìu) kèm đèn riêng cho mỗi bệ; chỉ sửa `createCam2` trong `world3d.js`, không đổi Game_Logic, `main.js`, test hay `CAM2_POSITIONS`.
+
+Task 26–27 thực hiện phần "Thay đổi sau chơi thử – đợt 4" của design: Notebook 8 trang đọc được ngay từ Đêm 1, không có trạng thái mở khóa (module dữ liệu mới `src/notebook.js` chỉ export `NOTEBOOK_PAGES`, nối vào `main.js`), kể về Dự án MẮT KÉP; mỗi trang mở đầu bằng tiêu đề "Đêm N – HH:MM" theo 3 đêm trực của Tuấn (Req 3.2, 3.3, 3.8–3.24); không sửa `game.js` và độc lập với task 24–25.
+
+Task 28–29 thực hiện phần "Thay đổi sau chơi thử – đợt 5: Não ruồi không tắt được" của design: `toggleBrain` trả `'locked'` khi bấm lại camera đang gắn Fly_Brain và không hoàn lượt, `main.js` hiện Toast "Không thể tắt não ruồi" và Bảng tin thêm dòng "Đã bật thì không thể tắt.", cập nhật test ví dụ và Property 7 (Req 3.5, 8.3, 8.10, 8.14, 22.2).
+
+Task 30–33 thực hiện phần "Thay đổi sau chơi thử – đợt 6: Tượng CAM 4 giống người thật" của design: `CAM4_FIXED`/`CAM4_MOVABLE` và `pickVariant(4)` trong `game.js` (Property 4), bộ dựng `createSculptedFigure`, phòng và camera CAM 4 lớn hơn, 5 loại tượng có bệ (ngựa dời lùi 0,8 m trong group theo phương án A), GLB chỉ cho chỉ số 4 và 7, debug hash `v4` bỏ qua `CAM4_FIXED` (Req 12.1–12.21, 15.1, 15.6, 16.3).
+
 Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` để các task test chạy song song không ghi đè lên nhau (thay cho file chung `tests/game.props.test.mjs` trong design). Mỗi property test là một test duy nhất, `numRuns ≥ 100`, có comment `// Feature: night-shift-horror, Property N: <tiêu đề>`.
 
 ## Tasks
@@ -320,7 +328,7 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     - Cập nhật nơi đang dùng `CAM3_TYPES` cũ: debug `v3` trong `main.js` `debugBoot` (comment liệt kê 5 loại; khi ép `type` mà `a` hiện tại không thuộc nhóm đúng thì chọn lại `a` trong `CAM3_FIGURES`/`CAM3_SCENES`, `intrude` đặt `b = CAM3_INTRUDER_SRC[a]`); chạy `npm test` và sửa test nào dựa trên chuỗi `rng` cố định của CAM 3 hoặc giả định chỉ có 3 loại
     - _Requirements: 11.1, 11.3, 11.4_
 
-  - [ ]* 19.2 Cập nhật property test biến thể và test ví dụ `pickVariant(3)`
+  - [x]* 19.2 Cập nhật property test biến thể và test ví dụ `pickVariant(3)`
     - `tests/prop-04-variants.test.mjs`: **Property 4: Biến thể hợp lệ và ổn định** (bản ở mục 4 của design): CAM 3 `type ∈ CAM3_TYPES`; `eyes | body | pose` → `CAM3_KINDS[a] === 'figure'`; `swap` → `a ≠ b` trong `0..11`; `intrude` → `CAM3_KINDS[a] === 'scene'` và `b === CAM3_INTRUDER_SRC[a]`; thêm điều kiện qua 2000 lần sinh CAM 3 mỗi loại xuất hiện ít nhất một lần; một test fast-check, `numRuns ≥ 100`, giữ comment tag
     - `tests/game.test.mjs`: test ví dụ `pickVariant(3)` với `rng` ép (`seq`) cho từng loại, kiểm `a` thuộc đúng nhóm và `b` đúng quy tắc
     - **Validates: Requirements 9.2, 9.4, 10.3, 10.4, 11.3, 11.4, 12.2**
@@ -346,7 +354,7 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     - `new THREE.WebGLRenderer({ canvas, antialias: true })`; shader CRT thêm uniform `calm` (1 ở Monitor_View, 0 ở Room_View/Rear_View) với các giá trị nền theo bảng mục 2, giữ nguyên phần tăng theo `noise`/`shake`
     - _Requirements: 2.3, 4.10, 4.11, 4.12, 4.13, 4.14, 4.15, 4.16, 4.17, 4.18, 4.19, 18.1, 21.6, 21.8_
 
-  - [ ]* 21.3 Viết unit test cho `zoomFov` và `clampPan`
+  - [x]* 21.3 Viết unit test cho `zoomFov` và `clampPan`
     - File `tests/view.test.mjs`: `zoomFov(60, 2) ≈ 32.2`; `tan(zoomFov(f,2)/2) = tan(f/2)/2` với vài giá trị `f`; `zoomFov(f, 1) = f`; `clampPan` bước 5, không vượt ±25 khi nhấn liên tục, quay về từ biên
     - _Requirements: 4.11, 4.13, 4.14_
 
@@ -386,12 +394,173 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
   - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild23` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục `.tmpbuild23`
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 24. Knight_Statue CAM 2
+  - [x] 24.1 `createKnightStatue` và `makeKnightWeapon` trong `world3d.js`
+    - Hàm cục bộ (không export) `createKnightStatue({ weapon = 'spear', tall = 0.72 }, mats)` trả `{ group, body, weaponGroup, hand }`, gốc group tại lòng bàn chân; dựng từ `createMannequin({ tall, tone: 0xa3a19b })`, gán `knightMat` cho mọi mesh dùng `mat` của mannequin, giữ `jmat` của khớp
+    - Vật liệu không màu (R ≈ G ≈ B) theo bảng mục 3 của design: `knightMat` (0xa3a19b, roughness 0,5, metalness 0,15, emissive 0x161614), `armorMat` (0x8f8d87, roughness 0,38, metalness 0,3, emissive 0x121211), `slitMat` (`MeshBasicMaterial` 0x0a0a0a); tạo một lần và truyền vào qua `mats`
+    - Mảnh giáp gắn vào khớp theo bảng mục 3: mũ giáp (cylinder + nửa cầu) và tấm che mặt có khe mắt và chỏm lông trên `m.head`; giáp ngực có gờ dọc trên `group` tại y = 1,2T; giáp vai trên `m.arms.L.sh`/`m.arms.R.sh`; găng trên `m.arms.*.hand`; ống chân trên nhóm hông (nếu cần, `createMannequin` trả thêm `legs` mà không đổi hành vi cũ); tabard và khiên (chỉ tượng cầm thương, trên `m.arms.L.el`) là tùy chọn
+    - `makeKnightWeapon(kind, mats)`, gốc tại chân cán, cán dọc +y: `spear` gồm cán `CylinderGeometry(0.018, 0.022, 1.75)` `knightMat` (≥ chiều cao tượng ≈ 1,38 m), mũi `ConeGeometry(0.045, 0.24, 4)` và vòng `TorusGeometry(0.03, 0.012)` `armorMat`; `axe` dạng poleaxe gồm cán `CylinderGeometry(0.02, 0.025, 1.45)`, lưỡi rìu lệch một bên cán, gai đỉnh `ConeGeometry(0.03, 0.14, 4)` và gai sau lưỡi, tất cả `armorMat`; không gọi và không sửa `makeAxe()` của CAM 4
+    - Tư thế cố định (không dùng `rng(seed)`): tay cầm vai `shX ≈ -0.35`, khuỷu `≈ -1.0`, vai mở `shZ ≥ 0.12`; tay còn lại buông xuôi (thương: tay trái mang khiên hơi đưa ra trước; rìu: tay phải đặt ở hông)
+    - _Requirements: 10.6, 10.7, 10.9_
+
+  - [x] 24.2 Thay `statue()` trong `createCam2` bằng Knight_Statue và thêm đèn bệ
+    - Giữ bệ `box(0.56, 1.0, 0.56)`, nắp `box(0.66, 0.06, 0.66)`, `x = s*(HW - 0.48)`, `yaw = -s*(π/2 - 0.5)`; đổi thân hàm thành `statue(s, z, kind)` và gọi `statue(1, -2.2, 'spear')` (bên phải, gần camera, cầm tay `R`) và `statue(-1, -9.0, 'axe')` (bên trái, xa, cầm tay `L`)
+    - Đặt vũ khí theo mục 4 của design: sau `group.updateMatrixWorld(true)` lấy `hand.getWorldPosition(p)`, thêm vũ khí làm con trực tiếp của `scene` tại `(p.x, 1.09, p.z)`, kẹp `|x - xBệ| ≤ 0.3`, `|z - zBệ| ≤ 0.3`, cán thẳng đứng; lưỡi rìu xòe về phía tường (hướng `-s`), mặt lưỡi vuông góc trục z; không mảnh nào vượt `|x| < 1.39` về phía lối đi
+    - Mỗi bệ một `SpotLight(0xe6ece2, 22, 5, 0.42, 0.6, 1.5)` tại `(s*1.0, 3.7, z + 0.9)`, target `(s*1.72, 1.9, z)`; không thêm mesh chóp đèn, không đưa vào danh sách nhấp nháy `lights`; nếu tượng z = -9,0 vẫn quá tối thì tăng `emissive` của `armorMat` lên 0x1c1c1a trước khi tăng đèn
+    - Đọc bán kính rải của `createWaxFigure({ form: 'parts' })` và kiểm `|x_điểm| + bán_kính_rải < 1.39` tại `[0.9,-6.5]` và `[-0.9,-8]`; nếu không đạt thì thu bán kính rải về phía tường trong `world3d.js`, không đổi `CAM2_POSITIONS` trong `game.js`
+    - Knight_Statue tĩnh: tạo một lần khi dựng cảnh, `render` không cập nhật và không đọc `state`; không sửa `game.js`, `main.js`, test hay CAM 4
+    - _Requirements: 10.1, 10.5, 10.6, 10.8, 10.9, 10.10_
+
+- [x] 25. Final checkpoint - Chạy `npm test`, build thử và kiểm hình CAM 2
+  - Chạy `npm test` (các test hiện có, gồm Property 4 và Property 5, phải pass mà không sửa), rồi `npx vite build --outDir .tmpbuild24` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild24`
+  - Nhờ người dùng kiểm bằng mắt ở bản 3D: `#night=1&scene=monitor&cam=2` (đủ 2 Knight_Statue, thương ở bệ phải gần, rìu ở bệ trái xa, thấy rõ mũ, giáp ngực, đầu vũ khí, không lóa, Report ra False_Report) và `#night=1&scene=monitor&cam=2&anom=2&v2=adult,m,full,N` với N = 0..7 (Wax_Figure không xuyên và không bị tượng hay vũ khí che)
+  - _Requirements: 10.5, 10.8, 10.9, 10.10_
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 26. Sổ trực 8 trang
+  - [x] 26.1 Tạo `src/notebook.js` (chỉ dữ liệu)
+    - Module dữ liệu thuần theo mục 3 của design đợt 4: chỉ `export const NOTEBOOK_PAGES` (8 mục `{ n, s, t }`), không có trạng thái, không DOM, không import `main.js` hay `game.js`
+    - Không tạo `createNotebookState`, `UNLOCK_AFTER`, `onWin`, `firstPage`, `consumeToast`, `force` hay bất kỳ trạng thái mở khóa nào: cả 8 trang đọc được ngay từ Đêm 1
+    - Chép đúng nguyên văn style `s` và nội dung `t` theo bảng mục 4 của design (`<br>` trong bảng → `\n`); `NOTEBOOK_PAGES[i].n === i + 1`
+    - Dòng đầu của mỗi `t` là tiêu đề riêng "Đêm N – HH:MM" (en dash `–`) thay cho "Ngày X" cũ: trang 1–3 Đêm 1 (00:40, 02:15, 04:30), trang 4–5 Đêm 2 (01:10, 03:50), trang 6–8 Đêm 3 (01:30, 03:20, 05:10)
+    - Giữ các điểm nội dung của mục 4: trang 1 có Burnt_Notes cháy dở trong ngăn kéo bàn, "Viện Nghiên cứu Thần kinh", câu phỏng đoán "Có lẽ ai đi được thì đốt sổ trước khi đi.", không còn "bác bảo vệ cũ"; trang 5 chứa "CHÚNG ĐANG THEO DÕI BẠN"; trang 6 về oan hồn, oán linh, "thế chân", "đầu thai" (không nhắc "5 bản", "cuối cùng", "3 đêm", "được đi"); trang 7 có câu "Bật lên rồi thì không tắt được nữa. Dự án chưa xong." và kết bằng "Đi đâu?"
+    - Phần thân trang 8 (sau dòng tiêu đề) giữ nguyên văn trang cuối của mảng `NOTEBOOK` hiện tại trong `main.js`
+    - _Requirements: 3.2, 3.3, 3.8, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24_
+
+  - [ ]* 26.2 Viết unit test ví dụ cho Notebook
+    - File `tests/notebook.test.mjs` (`node:test`, không PBT) theo mục 9 của design đợt 4
+    - Độ dài: `NOTEBOOK_PAGES.length === 8` và `NOTEBOOK_PAGES[i].n === i + 1` (Req 3.8)
+    - Nội dung: trang 1 chứa "gấp ba", "cháy", "ngăn kéo", "Viện Nghiên cứu Thần kinh", "đốt sổ" và không chứa "bác bảo vệ cũ" (Req 3.10, 3.24); trang 2 chứa "bụi cây", "hoa mắt" (Req 3.11); trang 3 chứa "kỹ thuật viên", "nơ-ron" (Req 3.12); trang 4 chứa "DỰ ÁN MẮT KÉP", "giống người mới", "robot bằng thịt" (Req 3.13, 3.19); trang 5 chứa "CHÚNG ĐANG THEO DÕI BẠN", "đối tượng số 9", "rìu" (Req 3.3, 3.14); trang 6 chứa "thế chân", "đầu thai" (Req 3.15); trang 7 chứa "5 bản não ruồi cuối cùng", "3 đêm", "không tắt được" (Req 3.16); phần thân trang 8 (sau dòng tiêu đề) bằng nguyên văn trang cuối cũ (Req 3.17); trang 1, 2, 3 và 6 không chứa "5 bản", "cuối cùng", "3 đêm", "được đi" (Req 3.18); không trang nào trả lời câu hỏi ở trang 4 (Req 3.19)
+    - Tiêu đề: dòng đầu mỗi trang (tách theo `\n`) khớp `/^Đêm [123] – \d\d:\d\d/` (Req 3.21)
+    - Nhóm đêm: N bằng 1 cho trang 1–3, 2 cho trang 4–5, 3 cho trang 6–8 (Req 3.20)
+    - Giờ tăng: HH:MM trong 00:00–06:00; trong cùng N, giờ đổi ra phút tăng nghiêm ngặt theo số trang; trang 8 có giờ muộn nhất của Đêm 3 (Req 3.22, 3.23)
+    - Style: parse `rotate(...)` và `letter-spacing` của 8 trang (thiếu → 0), `|rotate|` và spacing không giảm theo `n`, trang 8 lớn hơn trang 1 (Req 3.2)
+    - _Requirements: 3.2, 3.3, 3.8, 3.10, 3.11, 3.12, 3.13, 3.14, 3.15, 3.16, 3.17, 3.18, 3.19, 3.20, 3.21, 3.22, 3.23, 3.24_
+
+  - [x] 26.3 Nối Notebook vào `main.js`
+    - `import { NOTEBOOK_PAGES } from './notebook.js';` và xóa mảng `NOTEBOOK` cũ (~dòng 228)
+    - Hotspot `notebook`: `openModal('CUỐN SỔ TRỰC', NOTEBOOK_PAGES, true)`; `openModal` hiện có đặt `modalIdx = 0` nên sổ luôn mở ở trang 1, không thêm tham số `start`
+    - Giữ phép wrap modulo hiện có của `#mPrev`/`#mNext` trên mảng 8 phần tử (trang sau của 8 là 1, trang trước của 1 là 8); `#mPage` hiện `${n}/8`
+    - Không đổi `startGame`, nhánh `'won'`/`'lost'`, `enterNight`, `beginNight`; không thêm Toast "Sổ trực có trang mới"; không thêm debug hash `pages=`/`pagesnew=`
+    - _Requirements: 3.2, 3.8, 3.9_
+
+  - [x] 26.4 Thêm mục "Dự án MẮT KÉP" vào `ai-game/narrative/story.md`
+    - Mục ngắn mô tả Compound_Eye_Project (bản sao não ruồi từ FlyWire khoảng 140.000 nơ-ron cấy vào "người gác cổng"), Tuấn, đối tượng số 9 và việc cả 8 trang sổ đọc được ngay từ Đêm 1 (không mở dần theo đêm); giữ câu hỏi "giống người mới hay robot bằng thịt" không có câu trả lời
+    - Ghi rõ các trang theo dòng thời gian 3 đêm trực của Tuấn (tiêu đề "Đêm N – HH:MM"), Burnt_Notes trong ngăn kéo, oan hồn tìm người thế chân ở CAM 3, và việc não ruồi đã bật thì không tắt được
+    - Chỉ là tài liệu, không ảnh hưởng code
+    - _Requirements: 3.8, 3.13, 3.14, 3.15, 3.16, 3.19, 3.20, 3.23, 3.24_
+
+- [x] 27. Final checkpoint - Chạy `npm test`, build thử và kiểm Notebook
+  - Chạy `npm test` (gồm `tests/notebook.test.mjs` nếu đã viết), rồi `npx vite build --outDir .tmpbuild26` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild26`
+  - Nhờ người dùng kiểm bằng mắt: `#night=1` mở sổ → trang 1, `#mPage` hiện `1/8`; bấm trang sau 8 lần → về trang 1; ở trang 1 bấm trang trước → trang 8; `#night=3` mở sổ → vẫn đủ 8 trang, bắt đầu ở trang 1, mỗi trang mở đầu bằng dòng "Đêm N – HH:MM"; đặt trang 1 cạnh trang 8 để so nét chữ (trang 8 nghiêng và giãn rõ hơn)
+  - _Requirements: 3.2, 3.8, 3.9, 3.21_
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 28. Não ruồi không tắt được
+  - [x] 28.1 Sửa `toggleBrain(cam)` trong `src/game.js`
+    - Giữ tên `toggleBrain`; thứ tự kiểm theo mục 2 của design đợt 5: `status !== 'playing'` → `inactive`, `paused` → `paused`, `!isActive(cam)` → `inactive`, `armed.has(cam)` → `{ok:false, reason:'locked'}`, `brainLeft <= 0` → `empty`; còn lại `brainLeft--`, `armed.add(cam)`, trả `{ok:true, armed:true}`
+    - Bỏ nhánh gỡ Fly_Brain và hoàn lượt (không còn đường nào làm `brainLeft` tăng); nhánh `locked` không đổi `brainLeft`, `armed`, `alerts`
+    - Sửa comment của hàm: chỉ gắn được, không gỡ được (Req 8.3, 8.14)
+    - _Requirements: 8.3, 8.10, 8.14_
+
+  - [x] 28.2 Cập nhật `onBrain` và `BOARD_TEXT` trong `src/main.js`
+    - `onBrain(cam)`: khi `!r.ok` gọi `sfx.error()` và Toast `r.reason === 'locked'` → "Không thể tắt não ruồi", `'empty'` → "Hết năng lượng não ruồi", còn lại → "Camera này không hoạt động"; bỏ nhánh `sfx.click(); toast('Đã tắt não ruồi ở CAM N')`; Brain_Button đã gắn vẫn bấm được (không đặt `disabled`)
+    - `BOARD_TEXT`: thêm dòng "Đã bật thì không thể tắt." ngay sau bước 1 "Bấm nút đỏ phía trên màn hình camera cần giám sát."
+    - _Requirements: 3.5, 8.3_
+
+  - [x] 28.3 Cập nhật test ví dụ não ruồi trong `tests/game.test.mjs`
+    - Bắt buộc, làm ngay sau 28.1: test cũ "tắt sớm thì hoàn lại" sẽ fail khi `toggleBrain` không còn gỡ được
+    - Đổi test `'não ruồi: tối đa 5 lần cho cả game, tắt sớm thì hoàn lại'` thành `'não ruồi: tối đa 5 lần cho cả game, đã bật thì không tắt được'` theo mục 5 của design đợt 5: gắn CAM 1–4, bấm lại CAM 1 → `{ok:false, reason:'locked'}`, `brainLeft` vẫn `BRAIN_TOTAL - 4`, `armed.has(1)`; CAM 5 không gắn được ở Đêm 1; `startNight(3)` không hồi lượt
+    - Thêm test `locked`: `brainLeft = 0` rồi bấm lại camera đang gắn → `'locked'` (không phải `'empty'`); camera đang gắn có Brain_Alert, bấm lại → `alerts` giữ nguyên; `paused = true` rồi bấm lại → `'paused'`
+    - _Requirements: 8.3, 8.14, 22.2_
+
+  - [ ]* 28.4 Cập nhật property test cho bất biến Brain_Charges
+    - File `tests/prop-07-brain-invariant.test.mjs`, vẫn là một test fast-check, `numRuns ≥ 100`
+    - Op `'brain'` trên camera đang gắn (khi `status === 'playing' && !paused && isActive(cam) && armed.has(cam)`): kiểm kết quả `{ok:false, reason:'locked'}`, `brainLeft`, `[...armed]`, `[...alerts]` không đổi
+    - `checkStep`: `brainLeft` không tăng giữa hai bước trong cùng game (chỉ `newGame` đặt lại 5); thêm op `{op:'rearm'}` trọng số nhỏ, gọi `toggleBrain` trên một camera ngẫu nhiên trong `armed` (nếu có)
+    - Cập nhật header thành `// **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.10, 8.12, 8.13, 8.14**`
+    - **Property 7: Bất biến Brain_Charges**
+    - **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.10, 8.12, 8.13, 8.14**
+
+- [x] 29. Final checkpoint - Chạy `npm test`, build thử và kiểm não ruồi
+  - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild28` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild28`
+  - Nhờ người dùng kiểm bằng mắt: `#night=1&scene=monitor`, bấm nút đỏ CAM 1 hai lần → lần hai có tiếng lỗi và Toast "Không thể tắt não ruồi", số lượt không đổi; mở Bảng tin thấy dòng "Đã bật thì không thể tắt."
+  - _Requirements: 3.5, 8.3_
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 30. Game_Logic: tượng cố định CAM 4
+  - [ ] 30.1 `CAM4_FIXED`, `CAM4_MOVABLE` và `pickVariant(4)` trong `src/game.js`
+    - Xuất `CAM4_FIXED = 2` (Equestrian_Statue) và `CAM4_MOVABLE = [1, 3, 4, 5, 6, 7]` theo mục 2 của design đợt 6
+    - `pickVariant(4)`: `type = pick(CAM4_TYPES)`, `[i, j] = this.pickPair(0, CAM4_MOVABLE.length)`, trả `{ type, a: CAM4_MOVABLE[i], b: CAM4_MOVABLE[j], spot: this.pickIndex(CAM4_SPOTS.length) }`; `a ≠ b`, không bao giờ là 0 hay `CAM4_FIXED`
+    - Số lần gọi `rng()` giữ nguyên 4 (1 type + 2 pickPair + 1 spot); không đổi `CAM4_SPOTS`, `CAM4_TYPES` và luật Đêm 3 của CAM 4
+    - Chạy `npm test`; test hiện có không kiểm `a, b` của CAM 4 nên phải pass mà không sửa
+    - _Requirements: 12.2, 12.15_
+
+  - [ ]* 30.2 Cập nhật property test biến thể cho CAM 4
+    - File `tests/prop-04-variants.test.mjs`: import thêm `CAM4_MOVABLE`; nhánh `case 4` thay `isIdx(v.a, 1, 7)` / `isIdx(v.b, 1, 7)` bằng `CAM4_MOVABLE.includes(v.a)` / `CAM4_MOVABLE.includes(v.b)`, giữ `assert.notEqual(v.a, v.b)`
+    - Vẫn một test fast-check, `numRuns ≥ 100`, giữ comment tag `// Feature: night-shift-horror, Property 4: Biến thể hợp lệ và ổn định`
+    - **Property 4: Biến thể hợp lệ và ổn định**
+    - **Validates: Requirements 12.2, 12.15**
+
+  - [ ]* 30.3 Viết unit test ví dụ cho `pickVariant(4)`
+    - `tests/game.test.mjs`: `CAM4_MOVABLE` không chứa 0 và `CAM4_FIXED`; `pickVariant(4)` với `seq` gồm giá trị biên 0 và 0,999999 ở mọi vị trí rng → `a, b ∈ CAM4_MOVABLE`, `a ≠ b`, không bằng 0 hoặc `CAM4_FIXED`
+    - Qua 2000 lần với `mulberry32`, mỗi phần tử của `CAM4_MOVABLE` xuất hiện ít nhất một lần làm `a`
+    - _Requirements: 12.2, 12.15_
+
+- [ ] 31. Checkpoint - Chạy `npm test`
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 32. Tượng CAM 4 giống người thật trong `world3d.js`
+  - [ ] 32.1 Bộ dựng `createSculptedFigure`
+    - Hàm cục bộ trong `src/world3d.js` `createSculptedFigure({ sex, tall = 1, build = 1, outfit, seed })` theo mục 4 của design đợt 6, trả cùng cấu trúc `createMannequin`: `{ group, head, neck, arms: { L/R: { sh, el, hand } }, legs: { L/R: { hip, knee } }, parts }`; hông y = 0,92·T, vai ≈ 1,43·T, đỉnh đầu ≈ 1,75·T, đầu ≈ H/7,5; số đo vai/hông riêng cho nam và nữ
+    - Thân `LatheGeometry` 14 điểm thiết diện elip, 24 phân đoạn (ngực nam bằng sphere chìm); tay chân lathe thon có phình cơ, 16 phân đoạn; sphere tại vai, khuỷu, hông, gối che khe khi gập
+    - Bàn tay găng + 4 ngón `CapsuleGeometry` gập 20° + ngón cái; bàn chân hoặc giày; đầu lathe trán–gáy–cằm với mũi, cung mày, gò má, hàm, hốc mắt tối; tóc tạc bằng sphere cap đẩy đỉnh theo value noise từ `rng(seed)`, nữ có búi; mũ thay tóc khi `outfit` có mũ
+    - Quần áo lathe dạng ống đẩy đỉnh theo sin (nếp gấp 0,006–0,012 m); một instance `MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.45, metalness: 0, emissive: 0x141412 })` cho mọi tượng code, vật liệu bệ 0xb8b4ac `roughness 0.7`
+    - Gộp khối tĩnh cùng đoạn xương bằng `BufferGeometryUtils.mergeGeometries` (khoảng 12–16 draw call mỗi tượng)
+    - `poseMannequin`: thêm tùy chọn `hipL, hipR, kneeL, kneeR` (mặc định 0, không đổi hành vi hiện có của các cảnh khác); joint và trục xoay trùng ma-nơ-canh cũ
+    - _Requirements: 12.7, 12.19_
+
+  - [ ] 32.2 Phòng và camera mới trong `createCam4`
+    - Sàn 16 × 16 tâm z = 0,5 (z ∈ [-7.5, 8.5]); tường cuối z = -7,5 cỡ 16 × 7,5; tường bên x = ±7 cao 7,5 dài 16 tâm z = 0,5; trần plane 16 × 16 ở y = 7,5 mặt quay xuống, vật liệu tường tối `roughness 1`
+    - Fog 8–22 (giữ màu 0x060706); camera fov 60 tại (3.0, 6.0, 7.2) `lookAt` (-0.3, 2.4, -2.4), far 40; cập nhật `fov0`/`homeQuat` để `setView`/`resetView` dùng camera mới
+    - Spotlight chính (1.8, 7.0, 2.0) nhắm (0.1, 1.5, -3.5), cường độ 140, tầm 24; spot phụ 60 tại (-2.5, 7.0, 0) nhắm Axe_Figure; bụi lơ lửng y ∈ [0, 6], z ∈ [-7, 4]
+    - _Requirements: 12.4, 12.14, 12.20, 12.21_
+
+  - [ ] 32.3 Dựng 5 loại tượng và bệ
+    - Theo bảng mục 5 của design đợt 6: Hermes_Statue (cánh tay phải cụt giơ lên, vải vắt tay trái, cột thân cây, vải quấn hông), Equestrian_Statue (ngựa chồm, người cưỡi ngồi, mũ ba góc, áo khoác dài, kiếm cong `ExtrudeGeometry` giơ cao), David_Statue (contrapposto bằng `hipL/kneeL`, tóc xoăn, vải quấn hông), Flower_Maiden_Statue (váy dài 10 nếp, vòng hoa trên đầu, giỏ hoa), Pickaxe_Labourer_Statue (áo vải thô xắn tay, quần ống rộng, ủng, cuốc chéo trước ngực); tư thế cố định đúng các giá trị trong bảng; không tượng nào khỏa thân
+    - Bệ theo bảng mục 1 (Hermes 0,7 × 0,7 × 0,5; ngựa 1,4 × 2,8 × 0,8 có gờ; David 0,75 × 0,75 × 0,9; Flower_Maiden tròn r 0,45 cao 0,35; Pickaxe tấm đá 0,6 × 0,6 × 0,08) là con của `m.group`; thân đặt trong group con `body` ở y = chiều cao bệ; `group.position.y = 0`; lưu `m.headY0` = độ cao đầu thực (bệ + 1,6·T)
+    - Equestrian: bệ và ngựa dời lùi trong group bằng offset con `z = -0.8` (phương án A, footprint x ∈ [-0.6, 0.8], z ∈ [-5.5, -2.7]); người cưỡi `createSculptedFigure({ sex: 'male' })` ngồi (hông −1,4, gối +1,6) trong group `riderTurn` có pivot ở hông trên lưng ngựa; tổng chiều cao ngựa + người cưỡi ≈ 5,25 m, đỉnh kiếm ≤ 6,35 m kể cả bệ
+    - _Requirements: 12.8, 12.9, 12.10, 12.11, 12.12, 12.13, 12.16, 12.18, 12.20_
+
+  - [ ] 32.4 Gán tượng vào 8 vị trí, Axe_Figure, GLB và `cam4turn`
+    - Giữ nguyên 8 vị trí `[x, z]`; gán theo mục 1 của design đợt 6: 0 Axe_Figure, 1 Hermes, 2 Equestrian (`CAM4_FIXED`), 3 David, 4 Victorian lady, 5 Flower_Maiden, 6 Pickaxe_Labourer, 7 Victorian gent
+    - Axe_Figure: `createSculptedFigure({ sex: 'male', tall: 1.02, outfit: 'gent' })` tại [-3.6, -3.1], yaw 0,5, không bệ; giữ `makeAxe()` gắn vào `arms.R.hand` và `poseAxe(e)` không đổi công thức; nếu tay trái lệch cán ở `e = 1` thì chỉ chỉnh độ dài cẳng tay trong builder
+    - GLB: callback chỉ thay children cho `[4, 7]` (`kind` 4 `'lady'`, 7 `'gent'`), `glbYaw` chỉ khác 0 cho 4 và 7; fallback khi GLB lỗi là `createSculptedFigure` mặc váy/áo đuôi tôm thời Victoria, luôn đủ 8 tượng
+    - Import `CAM4_MOVABLE` (và `CAM4_FIXED` nếu cần) từ `game.js`; `applyState` đổi `valid(k)` thành `CAM4_MOVABLE.includes(k)`; `swap`/`move` vẫn đổi `group.position` nên bệ đi cùng tượng; `group.position` và `group.rotation.y` của ngựa không đổi trong mọi trạng thái
+    - `stage === 'cam4turn'`: nhánh chỉ số 2 xoay `riderTurn.rotation.y` về camera, kẹp ±1,2 rad, đầu người cưỡi ngẩng/quay như tượng khác; pitch đầu mọi tượng dùng `m.headY0` thay hằng 1,6; vẫn trả `p` cho rung và nhiễu cuối pha
+    - `resetStatues` trả `riderTurn.rotation.y` và đầu người cưỡi về home cùng các tượng khác
+    - _Requirements: 12.1, 12.3, 12.5, 12.6, 12.14, 12.15, 12.16, 12.17, 15.1, 15.6, 16.3_
+
+  - [ ] 32.5 Debug hash `v4` trong `src/main.js`
+    - `debugBoot`: `overridePair(v, a, b, 1, 7)` giữ miền 1..7, nhưng nếu `a` hoặc `b` bằng `CAM4_FIXED` (import từ `game.js`) thì bỏ qua giá trị đó và giữ variant đã sinh, nên `v4=swap,2,5` và `v4=move,2,,0` không di chuyển ngựa
+    - Sửa chú thích "tượng a,b ∈ 1..6" thành "a,b ∈ CAM4_MOVABLE"
+    - _Requirements: 12.15_
+
+- [ ] 33. Final checkpoint - Chạy `npm test`, build thử và kiểm hình CAM 4
+  - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild30` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild30`
+  - Nhờ người dùng kiểm bằng mắt ở bản 3D (zoom 1 rồi W để zoom 2) theo mục 9 của design đợt 6: `#night=1&scene=monitor&cam=4` (8 tượng đúng vị trí, ngựa và mũi kiếm không chạm mép khung, thấy trần và tường cuối, chi tiết Req 12.8–12.12 rõ sau CCTV_Filter, không tượng khỏa thân); `&anom=4&v4=axe` (rìu một tay → hai tay); `&anom=4&v4=swap,a,b` cho mọi cặp trong {1,3,4,5,6,7} (bệ đi cùng tượng, không chạm bệ ngựa, nằm trong khung); `&anom=4&v4=move,a,,spot` cho mọi `a` di động và `spot` 0..4, đặc biệt `v4=move,5,,0`; `v4=swap,2,5` và `v4=move,2,,0` (ngựa đứng yên); `#night=3&scene=monitor&cam=4&anom=4` chờ `cam4turn` (người cưỡi vặn thân, ngựa đứng yên, sau khôi phục về home); đổi tên tạm `victorian_model.glb` (4 và 7 là bản code, vẫn 8 tượng); fps ≥ 30 qua overlay fps và `renderer.info.render.triangles`
+  - _Requirements: 12.4, 12.14, 12.15, 12.16, 12.17, 12.21, 15.1_
+  - Ensure all tests pass, ask the user if questions arise.
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP
 - Mỗi task tham chiếu yêu cầu cụ thể để truy vết
 - Property test kiểm các tính chất tổng quát của Game_Logic; unit test kiểm các ví dụ và biên cụ thể
 - Phần UI và hình ảnh (Content_Warning_Screen, Settings_Menu, Pause_Menu, CAM 2/CAM 3 mới, Painting_Woman, be3) không có property test; kiểm bằng debug hash của task 11.8
+- Task 24.x (chỉ sửa `world3d.js`) và 26.x (`notebook.js`, `main.js`, test mới, `story.md`) không ghi chung file nào nên được xếp cùng wave
+- Task 28.3 không đánh dấu `*` vì test cũ "tắt sớm thì hoàn lại" sẽ fail ngay sau 28.1; 28.3 nằm ở wave liền sau 28.1. Task 26.3 và 28.2 cùng sửa `main.js` nên nằm ở hai wave khác nhau
+- Task 30.2 (Property 4) và 30.3 đánh dấu `*` vì test hiện có vẫn pass sau 30.1 (không test nào kiểm `a, b` của CAM 4 với `rng` cố định). Task 32.1–32.4 cùng sửa `world3d.js` nên chạy tuần tự ở các wave khác nhau; 32.5 sửa `main.js` và import `CAM4_FIXED` nên chạy sau 30.1. Phần dựng hình CAM 4 không có property test, kiểm bằng smoke thủ công ở task 33
 - Req 23.2, 23.4–23.6 (Dev_Workflow tự ghi lỗi) cần một hook Kiro riêng, ngoài phạm vi task code này
 
 ## Task Dependency Graph
@@ -428,7 +597,14 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     { "id": 26, "tasks": ["19.1", "21.1", "22.1"] },
     { "id": 27, "tasks": ["19.2", "21.2", "21.3", "22.2"] },
     { "id": 28, "tasks": ["22.3", "22.5"] },
-    { "id": 29, "tasks": ["22.4"] }
+    { "id": 29, "tasks": ["22.4"] },
+    { "id": 30, "tasks": ["24.1", "26.1", "28.1"] },
+    { "id": 31, "tasks": ["24.2", "26.2", "26.3", "26.4", "28.3"] },
+    { "id": 32, "tasks": ["28.2", "28.4"] },
+    { "id": 33, "tasks": ["30.1", "32.1"] },
+    { "id": 34, "tasks": ["30.2", "30.3", "32.2", "32.5"] },
+    { "id": 35, "tasks": ["32.3"] },
+    { "id": 36, "tasks": ["32.4"] }
   ]
 }
 ```

@@ -358,6 +358,112 @@ function makeAxe() {
   return g;
 }
 
+// ---------- Knight_Statue CAM 2 (Req 10.6, 10.7) ----------
+// Vật liệu không màu dùng chung cho cả hai tượng; tạo một lần trong createCam2 rồi truyền vào.
+function createKnightMats() {
+  return {
+    knightMat: new THREE.MeshStandardMaterial({ color: 0xa3a19b, roughness: 0.5, metalness: 0.15, emissive: 0x161614 }),
+    armorMat: new THREE.MeshStandardMaterial({ color: 0x8f8d87, roughness: 0.38, metalness: 0.3, emissive: 0x121211 }),
+    slitMat: new THREE.MeshBasicMaterial({ color: 0x0a0a0a }),
+  };
+}
+
+// Vũ khí của Knight_Statue. Gốc group tại chân cán (y = 0), cán dọc trục +y.
+// Không dùng makeAxe() của CAM 4 (khác màu). Lưỡi rìu xòe về phía -x (phía tường của bệ trái).
+function makeKnightWeapon(kind, { knightMat, armorMat }) {
+  const g = new THREE.Group();
+  const add = (geo, mt, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); g.add(o); return o; };
+  if (kind === 'axe') {
+    const L = 1.45;
+    add(new THREE.CylinderGeometry(0.02, 0.025, L, 10), armorMat, 0, L / 2, 0);
+    add(new THREE.CylinderGeometry(0.032, 0.032, 0.2, 10), armorMat, 0, L - 0.16, 0); // ống chụp đầu cán
+    // lưỡi rìu: hình thang, cạnh ngoài cong, đặt lệch về -x, mặt rộng vuông góc trục z
+    const s = new THREE.Shape();
+    s.moveTo(0, -0.06);
+    s.lineTo(-0.28, -0.13);
+    s.quadraticCurveTo(-0.36, 0, -0.28, 0.13);
+    s.lineTo(0, 0.06);
+    s.closePath();
+    const bladeGeo = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false });
+    bladeGeo.translate(-0.02, 0, -0.015);
+    add(bladeGeo, armorMat, 0, L - 0.16, 0);
+    add(new THREE.ConeGeometry(0.03, 0.14, 4), armorMat, 0, L + 0.07, 0); // gai trên đỉnh
+    add(new THREE.ConeGeometry(0.022, 0.11, 4), armorMat, 0.075, L - 0.16, 0).rotation.z = -Math.PI / 2; // gai sau lưỡi
+  } else {
+    const L = 1.75;
+    add(new THREE.CylinderGeometry(0.018, 0.022, L, 10), knightMat, 0, L / 2, 0);
+    add(new THREE.TorusGeometry(0.03, 0.012, 6, 14), armorMat, 0, L, 0).rotation.x = Math.PI / 2;
+    add(new THREE.ConeGeometry(0.045, 0.24, 4), armorMat, 0, L + 0.12, 0); // mũi thương
+  }
+  return g;
+}
+
+// Tư thế cố định (không rng) để tượng giống hệt nhau ở mọi Night (Req 10.9).
+// Góc z của vai theo dấu của poseMannequin: dương = mở ra ngoài với tay R, âm = mở ra ngoài với tay L.
+function poseKnight(m, weapon) {
+  if (weapon === 'axe') {
+    // tay L cầm rìu ngang ngực; tay R đặt ở hông
+    poseMannequin(m, { shL: [-0.35, -0.14], elL: -1.0, shR: [0.05, 0.2], elR: -0.55 });
+    return 'L';
+  }
+  // tay R cầm thương ngang ngực; tay L mang khiên, hơi đưa ra trước
+  // (tay L gần như buông, khuỷu gập nhẹ: với shL [-0.18,…], elL -0.45 bàn tay và khiên vượt |x| < 1.39 về phía lối đi)
+  poseMannequin(m, { shL: [0.05, -0.14], elL: -0.2, shR: [-0.35, 0.14], elR: -1.0 });
+  return 'R';
+}
+
+// Knight_Statue: mannequin + giáp nguyên thủy. Gốc group tại lòng bàn chân (y = 0), tự đặt vị trí/yaw.
+// weaponGroup chưa gắn vào cảnh; caller đặt nó trong hệ tọa độ thế giới cạnh m.arms[hand].hand.
+function createKnightStatue({ weapon = 'spear', tall = 0.72 } = {}, mats) {
+  const { knightMat, armorMat, slitMat } = mats;
+  const T = tall;
+  const m = createMannequin({ tall: T, tone: 0xa3a19b });
+  const group = m.group;
+  // thay `mat` riêng của mannequin bằng knightMat dùng chung (giữ jmat cho khớp)
+  const bodyMat = m.head.children[0].material;
+  group.traverse((o) => { if (o.isMesh && o.material === bodyMat) o.material = knightMat; });
+  bodyMat.dispose();
+  const add = (parent, geo, mt, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mt); o.position.set(x, y, z); parent.add(o); return o; };
+
+  // mũ giáp: trụ + nửa cầu ở đỉnh, bao quanh skull
+  add(m.head, new THREE.CylinderGeometry(0.128, 0.12, 0.17, 16), armorMat, 0, 0.07, 0);
+  add(m.head, new THREE.SphereGeometry(0.128, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), armorMat, 0, 0.155, 0);
+  // tấm che mặt + khe mắt
+  add(m.head, new THREE.BoxGeometry(0.19, 0.13, 0.016), armorMat, 0, 0.075, 0.128);
+  add(m.head, new THREE.BoxGeometry(0.15, 0.016, 0.01), slitMat, 0, 0.1, 0.138);
+  add(m.head, new THREE.BoxGeometry(0.012, 0.13, 0.03), armorMat, 0, 0.075, 0.138); // gờ dọc giữa mặt nạ
+  // chỏm lông: chuỗi cầu kéo dài từ đỉnh ra sau
+  [[0, 0.3, 0.0, 0.1], [0, 0.295, -0.06, 0.45], [0, 0.275, -0.115, 0.8], [0, 0.24, -0.16, 1.15]].forEach(([x, y, z, rx]) => {
+    const p = add(m.head, new THREE.SphereGeometry(0.028, 8, 6), knightMat, x, y, z);
+    p.scale.set(1, 2.5, 1); p.rotation.x = -rx;
+  });
+
+  // giáp ngực + gờ dọc giữa
+  add(group, new THREE.CylinderGeometry(0.205, 0.16, 0.5 * T, 14), armorMat, 0, 1.2 * T, 0).scale.z = 0.72;
+  add(group, new THREE.BoxGeometry(0.022, 0.48 * T, 0.02), armorMat, 0, 1.2 * T, 0.14);
+  // giáp vai + găng tay
+  for (const side of ['L', 'R']) {
+    const pd = add(m.arms[side].sh, new THREE.SphereGeometry(0.085, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), armorMat, 0, 0.005, 0);
+    pd.scale.set(1.2, 0.8, 1.1);
+    add(m.arms[side].hand, new THREE.CylinderGeometry(0.05, 0.045, 0.1, 10), armorMat, 0, 0.03, 0);
+  }
+  // ống chân: nửa dưới mỗi chân (nhóm hip ở y = 0.92T, x = ±0.1)
+  group.children
+    .filter((o) => o.isGroup && Math.abs(o.position.y - 0.92 * T) < 1e-6 && Math.abs(Math.abs(o.position.x) - 0.1) < 1e-6)
+    .forEach((hip) => add(hip, new THREE.CylinderGeometry(0.072, 0.064, 0.4 * T, 10), armorMat, 0, -0.69 * T, 0));
+  // tabard trước hông
+  add(group, new THREE.BoxGeometry(0.26, 0.42 * T, 0.012), knightMat, 0, 0.79 * T, 0.11);
+  // khiên trên cẳng tay trái phía ngoài (chỉ tượng cầm thương)
+  if (weapon === 'spear') {
+    // bán kính 0,16 và lùi 5 cm để mép khiên không vượt |x| < 1.39 (mép nắp bệ phía lối đi)
+    add(m.arms.L.el, new THREE.CylinderGeometry(0.16, 0.16, 0.03, 18), armorMat, -0.065, -0.14 * T, -0.05).rotation.z = Math.PI / 2;
+  }
+
+  const hand = poseKnight(m, weapon);
+  const weaponGroup = makeKnightWeapon(weapon, mats);
+  return { group, body: m, weaponGroup, hand };
+}
+
 // ====================== CAM 4: phòng hình sáp ======================
 export function createCam4(renderer) {
   const W = 384, H = 216;
@@ -1493,20 +1599,32 @@ export function createCam2(renderer) {
   }
   bench(-1, -7.0); bench(1, -10.3);
 
-  // 2 tượng đá trên bệ, quay mặt ra lối đi (hơi về phía camera)
-  function statue(s, z, seed) {
-    const x = s * (HW - 0.48), Rs = rng(seed);
+  // 2 Knight_Statue trên bệ, quay mặt ra lối đi (hơi về phía camera). Tĩnh: dựng một lần, render không đụng tới (Req 10.9).
+  const knightMats = createKnightMats();
+  const handPos = new THREE.Vector3();
+  function statue(s, z, kind) {
+    const x = s * (HW - 0.48), yaw = -s * (Math.PI / 2 - 0.5);
     add(box(0.56, 1.0, 0.56), plinthMat, x, 0.5, z);
     add(box(0.66, 0.06, 0.66), plinthMat, x, 1.03, z);
-    const m = createMannequin({ tall: 0.72, tone: 0x9a9892 });
-    m.group.position.set(x, 1.06, z);
-    poseMannequin(m, {
-      shL: [-0.3 - Rs() * 0.8, 0.15], elL: -0.6 - Rs() * 0.6, shR: [0.1, -0.12], elR: -0.2,
-      headY: (Rs() - 0.5) * 0.5, headX: 0.1, yaw: -s * (Math.PI / 2 - 0.5),
-    });
-    scene.add(m.group);
+    const k = createKnightStatue({ weapon: kind }, knightMats);
+    k.group.position.set(x, 1.06, z);
+    k.group.rotation.y = yaw;
+    scene.add(k.group);
+    k.group.updateMatrixWorld(true);
+    // vũ khí theo hệ thế giới (không xoay theo thân), cán đứng trên nắp bệ cạnh bàn tay cầm
+    k.body.arms[k.hand].hand.getWorldPosition(handPos);
+    const clamp = (v, c) => Math.max(c - 0.3, Math.min(c + 0.3, v));
+    k.weaponGroup.position.set(clamp(handPos.x, x), 1.09, clamp(handPos.z, z));
+    // lưỡi rìu dựng sẵn ở phía -x; với bệ phải (s = 1) xoay π để vẫn xòe về phía tường
+    if (s > 0) k.weaponGroup.rotation.y = Math.PI;
+    scene.add(k.weaponGroup);
+    // đèn bệ cố định, không nằm trong danh sách nhấp nháy, không có chóp đèn (Req 10.8)
+    const kl = new THREE.SpotLight(0xe6ece2, 22, 5, 0.42, 0.6, 1.5);
+    kl.position.set(s * 1.0, 3.7, z + 0.9);
+    kl.target.position.set(s * 1.72, 1.9, z);
+    scene.add(kl, kl.target);
   }
-  statue(1, -2.2, 12); statue(-1, -9.0, 19);
+  statue(1, -2.2, 'spear'); statue(-1, -9.0, 'axe');
 
   // bồn đá/đài phun nước giữa lối đi, sau mọi điểm CAM2_POSITIONS (z ≥ -13) để không che Wax_Figure
   const FZ = -15.2;
@@ -1548,6 +1666,22 @@ export function createCam2(renderer) {
   });
   const stepDust = makeDust(scene, 160, HW * 2, 4.5, 20, -18, 4);
 
+  // Dạng 'parts' rải bộ phận tới ~0,9 m quanh điểm đặt, chân tay nằm ngang dài thêm tới ~0,9 m, nên ở điểm sát tường
+  // ([0.9,-6.5], [-0.9,-8]) có thể lấn vào vùng Knight_Statue (|x| ≥ 1.39). Dịch bộ phận nào vượt PARTS_XMAX về phía lối đi
+  // (Req 10.10, không đổi CAM2_POSITIONS).
+  const PARTS_XMAX = 1.3;
+  const partBox = new THREE.Box3(), partQ = new THREE.Quaternion(), partD = new THREE.Vector3();
+  function keepPartsOffPlinths(g) {
+    g.updateMatrixWorld(true);
+    g.getWorldQuaternion(partQ).invert();
+    for (const part of g.children) {
+      if (!part.visible) continue;
+      partBox.setFromObject(part);
+      const dx = partBox.max.x > PARTS_XMAX ? PARTS_XMAX - partBox.max.x : partBox.min.x < -PARTS_XMAX ? -PARTS_XMAX - partBox.min.x : 0;
+      if (dx) { part.position.add(partD.set(dx, 0, 0).applyQuaternion(partQ)); part.updateMatrixWorld(true); }
+    }
+  }
+
   // Wax_Figure của Anomaly CAM 2: dựng lại khi key variant đổi, gỡ khi variant null
   let fig = null, figKey = null;
   function setVariant(vr) {
@@ -1561,6 +1695,7 @@ export function createCam2(renderer) {
     fig = createWaxFigure({ age: vr.age, sex: vr.sex, form: vr.form, seed: (Math.abs(h) % 9973) + 1 });
     fig.group.position.set(p[0], 0, p[1]);
     fig.group.rotation.y = Math.atan2(camera.position.x - p[0], camera.position.z - p[1]); // nhìn về camera
+    if (vr.form === 'parts') keepPartsOffPlinths(fig.group);
     scene.add(fig.group);
   }
 

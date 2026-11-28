@@ -15,7 +15,7 @@
 - **Không gian chính:** Phòng bảo vệ của bảo tàng. Người chơi có thể di chuyển/xoay góc nhìn để tương tác với các đồ vật trong phòng, hoặc ngồi vào bàn điều khiển để quan sát hệ thống camera.
 - **Các đồ vật tương tác trong phòng:**
   - **Bàn điều khiển (5 màn hình CRT):** Trung tâm điều khiển hệ thống camera và chế độ giám sát tự động.
-  - **Cuốn sổ trực (trên bàn làm việc):** Ghi chép của người bảo vệ tiền nhiệm về các hiện tượng bất thường trong bảo tàng và lời cảnh báo hãy quan sát kỹ vì _"chúng đang theo dõi bạn"_.
+  - **Cuốn sổ trực (trên bàn làm việc):** 8 trang ghi chép của Tuấn, người bảo vệ tiền nhiệm (xem mục IV), về các hiện tượng bất thường trong bảo tàng và lời cảnh báo hãy quan sát kỹ vì _"chúng đang theo dõi bạn"_.
   - **Bức tranh (trên tường):** Khi bấm vào sẽ phóng to. Hiển thị 6 người mặc đồng phục bảo vệ đứng trước bảo tàng nhưng không thấy mặt, ngụ ý các nhân viên tiền nhiệm đã mất tích và là điềm báo nguy hiểm cho nhân vật chính.
   - **Bảng tin (trên tường):** Khi bấm vào sẽ phóng to. Hiển thị hướng dẫn sử dụng hệ thống não ruồi và cảnh báo giới hạn năng lượng của hệ thống.
   - **Quay đầu nhìn phía sau:** Cho phép người chơi quay đầu quan sát không gian phía sau lưng trong phòng bảo vệ.
@@ -37,7 +37,7 @@
 ### 4. Hệ thống Não Ruồi (Auto-Anomaly Detection)
 
 - **Chức năng:** Khi bật chế độ não ruồi trên một camera đang hoạt động, hệ thống sẽ tự quan sát thay người chơi, phát hiện sự kiện bất thường và phát cảnh báo để người trực ca đêm xử lý/báo cáo.
-- **Giới hạn năng lượng:** Tổng số lần sử dụng tối đa là **5 lần cho toàn bộ trò chơi** (không tự hồi đầy lại; cần phân bổ hợp lý qua 3 đêm).
+- **Giới hạn năng lượng:** Tổng số lần sử dụng tối đa là **5 lần cho toàn bộ trò chơi** (không tự hồi đầy lại; cần phân bổ hợp lý qua 3 đêm). Đã bật não ruồi trên một camera thì không tắt được và không được hoàn lại lượt (xem mục IV).
 
 ---
 
@@ -85,7 +85,7 @@
   - **Đêm 1:** Cần tìm và báo cáo **2** sự kiện bất thường.
   - **Đêm 2:** Cần tìm và báo cáo **4** sự kiện bất thường.
   - **Đêm 3:** Cần tìm và báo cáo **6** sự kiện bất thường.
-- **Thời gian thực hiện nhiệm vụ của mỗi đêm:** Đồng hồ đếm ngược được hiển thị ở góc trên bên trái của màn hình người chơi, đếm ngược 5 phút về 0 phút. Khi đồng hồ về 0 phút mà người chơi chưa hoàn thành nhiệm vụ của đêm đó, trò chơi sẽ dẫn đến **Bad Ending số 1**.
+- **Thời gian thực hiện nhiệm vụ của mỗi đêm:** Đồng hồ đếm ngược được hiển thị ở góc trên bên trái của màn hình người chơi, đếm ngược về 0. Thời lượng ngắn dần theo đêm: **Đêm 1: 5 phút**, **Đêm 2: 3 phút**, **Đêm 3: 2 phút 30 giây**. Khi đồng hồ về 0 mà người chơi chưa hoàn thành nhiệm vụ của đêm đó, trò chơi sẽ dẫn đến **Bad Ending số 1**.
 - **Khi phát hiện hiện tượng lạ:**
   - **Nếu người quan sát:** Nếu nhân vật bấm vào CAM cụ thể để quan sát và phát hiện thấy hiện tượng lạ thì nhân vật sẽ bấm nút **Báo cáo**. Nếu chưa có hiện tượng lạ mà bấm **Báo cáo** thì hệ thống sẽ tê liệt 5 giây khiến nhân vật không thể bấm **Báo cáo**.
   - **Nếu hệ thống não ruồi quan sát:** Nhân vật bật nút đỏ tại CAM cụ thể để hệ thống não ruồi tự động giám sát. Nếu bắt gặp hiện tượng lạ, não ruồi sẽ tự động gửi **Báo cáo**. Sau đó, đèn báo hiệu nhấp nhanh liên tục để nhân vật có thể chuyển qua CAM đang gắn não ruồi để xem được chính xác não ruồi đã phát hiện ra hiện tượng gì. Độ chính xác của hệ thống giám sát bằng não ruồi đạt 100%, nhưng chỉ được sử dụng tối đa 5 lần trong toàn bộ game.
@@ -104,3 +104,36 @@
 
 - **Điều kiện kích hoạt:** Hoàn thành tất cả thử thách của các đêm.
 - **Hiển thị:** Cảnh người chơi lên xe taxi với một túi tiền và rời khỏi bảo tàng đáng sợ này.
+
+---
+
+## IV. DỰ ÁN MẮT KÉP (CỐT TRUYỆN NỀN)
+
+### 1. Viện Nghiên cứu Thần kinh
+
+- Tòa bảo tàng trước kia là **Viện Nghiên cứu Thần kinh**. Phòng trưng bày, hành lang và tầng hầm vẫn giữ nguyên từ thời đó.
+- Viện từng chạy **Dự án MẮT KÉP** (Compound_Eye_Project): chép lại bộ não ruồi giấm theo bản đồ **FlyWire** (khoảng **140.000 nơ-ron**), cho chạy được trên máy tính, rồi cấy bản sao đó vào người để làm **"người gác cổng"**: không ngủ, không sợ, không bỏ sót một chuyển động nào.
+- Câu hỏi "họ muốn tạo ra một giống người mới hay robot bằng thịt?" được để ngỏ. Game không đưa ra câu trả lời.
+
+### 2. Dấu vết dự án ở từng camera
+
+- **CAM 1 (Cổng vào):** Cánh tay thò ra từ bụi cây là tay của một đối tượng thí nghiệm bị chôn ở khu vườn trước cổng.
+- **CAM 2 (Hành lang):** Những chiếc đầu và bộ phận người rời rạc là phần còn lại của các đối tượng.
+- **CAM 3 (Phòng tranh):** Người trong tranh là oan hồn, chết trong uất ức nên cứ mấp máy môi mà không nói ra tiếng. Họ tìm người thế chân để được đầu thai, nhưng là oán linh không rời được bảo tàng, nên ai bị kéo vào cũng chỉ thành thêm một bức tranh.
+- **CAM 4 (Phòng tượng sáp):** Các tượng sáp là những đối tượng hỏng: da cứng lại, bóng như sáp. **Đối tượng số 9** chính là pho tượng cầm rìu.
+
+### 3. Não ruồi trong phòng bảo vệ
+
+- **5 lượt não ruồi là 5 bản não ruồi cuối cùng** của dự án. Mỗi lần bấm nút đỏ, một bản thức dậy và học cách người trực nhìn.
+- Đã bật thì không tắt được, vì dự án chưa xong.
+- Viện không thuê bảo vệ mà **tuyển đối tượng**. Ai trực đủ 3 đêm thì được trả tiền rồi đi. Đi đâu thì không ai biết.
+
+### 4. Tuấn và cuốn sổ trực
+
+- **Tuấn** là người bảo vệ tiền nhiệm của Minh. Anh viết cuốn sổ trực **8 trang** theo dòng thời gian 3 đêm trực của mình, mỗi trang mở đầu bằng tiêu đề **"Đêm N – HH:MM"**:
+  - Trang 1–3: Đêm 1 (00:40, 02:15, 04:30).
+  - Trang 4–5: Đêm 2 (01:10, 03:50).
+  - Trang 6–8: Đêm 3 (01:30, 03:20, 05:10).
+- Đêm 1, Tuấn tìm thấy **mấy mẩu nhật ký cháy dở** (Burnt_Notes) của những người bảo vệ trước trong ngăn kéo bàn. Anh phỏng đoán ai đi được thì đốt sổ trước khi đi.
+- Tuấn thất bại ở đêm thứ 3 và mất tích. Nét chữ trong sổ nghiêng và giãn dần qua từng trang, trang cuối gần như chỉ còn là lời cảnh báo "phía sau mày".
+- **Cả 8 trang đọc được ngay từ Đêm 1 của Minh**, không mở dần theo đêm. Lý do: Đêm 2 và Đêm 3 quá ngắn để người chơi kịp đọc sổ.

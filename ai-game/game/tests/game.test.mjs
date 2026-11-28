@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, anomalyVisibility, gameClockSecs, CLOCK_SPAN, PARALYSIS, BRAIN_TOTAL } from '../src/game.js';
+import { Game, anomalyVisibility, gameClockSecs, CLOCK_SPAN, PARALYSIS, BRAIN_TOTAL, CAM3_FIGURES, CAM3_SCENES, CAM3_INTRUDER_SRC } from '../src/game.js';
 import { seq, run } from './helpers.mjs';
 
 test('đêm 1 cần 2, đêm 2 cần 4, đêm 3 cần 6; CAM 5 chỉ có ở đêm 3', () => {
@@ -89,16 +89,54 @@ test('báo cáo khi chưa có gì: tê liệt 5 giây, không báo được', ()
   assert.equal(g.paralysis, 0);
 });
 
-test('não ruồi: tối đa 5 lần cho cả game, tắt sớm thì hoàn lại', () => {
+test('não ruồi: tối đa 5 lần cho cả game, đã bật thì không tắt được', () => {
   const g = new Game();
   g.startNight(1);
   for (let c = 1; c <= 4; c++) assert.equal(g.toggleBrain(c).ok, true);
   assert.equal(g.brainLeft, BRAIN_TOTAL - 4);
-  assert.equal(g.toggleBrain(1).armed, false); // tắt => hoàn lại
-  assert.equal(g.brainLeft, BRAIN_TOTAL - 3);
+  assert.deepEqual(g.toggleBrain(1), { ok: false, reason: 'locked' }); // Req 8.3
+  assert.equal(g.brainLeft, BRAIN_TOTAL - 4); // không hoàn lượt
+  assert.ok(g.armed.has(1));
   assert.equal(g.toggleBrain(5).ok, false); // CAM 5 chưa hoạt động đêm 1
   g.startNight(3);
-  assert.equal(g.brainLeft, BRAIN_TOTAL - 3); // không hồi đầy khi sang đêm
+  assert.equal(g.brainLeft, BRAIN_TOTAL - 4); // không hồi lượt khi sang đêm
+});
+
+// Req 8.3, 8.14, 22.2: bấm lại camera đang gắn Fly_Brain → 'locked', không đổi trạng thái.
+test('não ruồi locked: hết lượt vẫn trả locked (không phải empty) cho camera đang gắn', () => {
+  const g = new Game();
+  g.startNight(1);
+  assert.equal(g.toggleBrain(1).ok, true);
+  g.brainLeft = 0;
+  assert.deepEqual(g.toggleBrain(1), { ok: false, reason: 'locked' });
+  assert.deepEqual(g.toggleBrain(2), { ok: false, reason: 'empty' });
+  assert.equal(g.brainLeft, 0);
+  assert.deepEqual([...g.armed], [1]);
+});
+
+test('não ruồi locked: camera đang gắn có Brain_Alert, bấm lại thì alerts giữ nguyên', () => {
+  const g = new Game(seq([0]));
+  g.startNight(1);
+  g.toggleBrain(1);
+  run(g, 8); // Fly_Brain bắt Anomaly CAM 1 → Brain_Alert, rời armed
+  assert.equal(g.alerts.has(1), true);
+  assert.equal(g.toggleBrain(1).ok, true); // gắn lại khi đèn báo còn nháy
+  const alerts = [...g.alerts].sort();
+  const left = g.brainLeft;
+  assert.deepEqual(g.toggleBrain(1), { ok: false, reason: 'locked' });
+  assert.deepEqual([...g.alerts].sort(), alerts);
+  assert.equal(g.brainLeft, left);
+  assert.ok(g.armed.has(1));
+});
+
+test('não ruồi locked: tạm dừng thì bấm lại camera đang gắn trả paused', () => {
+  const g = new Game();
+  g.startNight(1);
+  g.toggleBrain(1);
+  g.paused = true;
+  assert.deepEqual(g.toggleBrain(1), { ok: false, reason: 'paused' });
+  assert.equal(g.brainLeft, BRAIN_TOTAL - 1);
+  assert.ok(g.armed.has(1));
 });
 
 test('não ruồi tự báo cáo, chính xác 100%, rồi đèn báo nháy đến khi xem camera', () => {
@@ -535,4 +573,26 @@ test('feedState: v, variant, stage, roam, paintingGone', () => {
   g.roam = { active: { cam: 2, kind: 'main', t: 0.5, approach: 0.3, lunging: null } };
   assert.deepEqual(g.feedState(2).roam, { kind: 'main', t: 0.5, approach: 0.3, lunging: null });
   assert.equal(g.feedState(1).roam, null);
+});
+
+// pickVariant(3): rng thứ nhất chọn loại floor(r·5) trong CAM3_TYPES = [eyes, body, swap, pose, intrude].
+test('pickVariant(3) với rng ép cho từng loại: a thuộc đúng nhóm, b đúng quy tắc', () => {
+  const pv = (vals) => new Game(seq(vals)).pickVariant(3);
+
+  // eyes | body | pose: a = CAM3_FIGURES[floor(r·8)], b = a.
+  assert.deepEqual(pv([0.1, 0.5]), { type: 'eyes', a: 6, b: 6 });   // floor(0.5·8)=4 → 6
+  assert.deepEqual(pv([0.3, 0]), { type: 'body', a: 0, b: 0 });     // 0 → 0
+  assert.deepEqual(pv([0.7, 0.99]), { type: 'pose', a: 10, b: 10 }); // 7 → 10
+  for (const v of [pv([0.1, 0.5]), pv([0.3, 0]), pv([0.7, 0.99])]) assert.ok(CAM3_FIGURES.includes(v.a));
+
+  // swap: pickPair(0, 12): a = floor(r·12), b = (a + 1 + floor(r'·11)) % 12, a ≠ b.
+  assert.deepEqual(pv([0.5, 0.5, 0]), { type: 'swap', a: 6, b: 7 });
+  assert.deepEqual(pv([0.5, 0.99, 0.99]), { type: 'swap', a: 11, b: 10 });
+
+  // intrude: a = CAM3_SCENES[floor(r·4)], b = CAM3_INTRUDER_SRC[a].
+  const iv = pv([0.9, 0.6]); // floor(2.4)=2 → 9
+  assert.deepEqual(iv, { type: 'intrude', a: 9, b: 8 });
+  assert.ok(CAM3_SCENES.includes(iv.a));
+  assert.equal(iv.b, CAM3_INTRUDER_SRC[iv.a]);
+  assert.deepEqual(pv([0.9, 0]), { type: 'intrude', a: 3, b: 0 });
 });

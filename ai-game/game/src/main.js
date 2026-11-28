@@ -10,6 +10,7 @@ import {
 } from './game.js';
 import { Sfx } from './audio.js';
 import { ENDINGS, drawEnding } from './endings.js';
+import { NOTEBOOK_PAGES } from './notebook.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -224,17 +225,11 @@ function fadeOutIn(mid, ms = 450) {
 }
 
 // ---------- Cuốn sổ, tranh, bảng tin ----------
-const NOTEBOOK = [
-  { s: 'font-size:1em', t: 'Ngày 1.\nLương ca đêm gấp ba lần ca ngày. Bảo tàng vắng tanh, tôi thích thế.\nSếp dặn: thấy gì lạ thì báo cáo ngay qua hệ thống.' },
-  { s: 'font-size:1em;transform:rotate(-0.6deg)', t: 'Ngày 3.\nCó một cánh tay trắng thò ra từ bụi cây ngoài cổng. Đèn ở cổng cứ nhấp nháy.\nTôi báo cáo. Họ bảo tôi hoa mắt.' },
-  { s: 'font-size:1.05em;transform:rotate(1.2deg);letter-spacing:1px', t: 'Ngày 5.\nCái đầu ma-nơ-canh ở cuối hành lang. Hôm qua nó chưa ở đó!\nĐôi mắt trong bức tranh ở phòng tranh nhìn theo tôi.' },
-  { s: 'font-size:1.15em;transform:rotate(-2deg);letter-spacing:2px', t: 'Ngày 6.\nTượng sáp trong góc tối phòng hình sáp. Hôm qua nó cầm rìu một tay. Giờ nó cầm hai tay.\nHãy quan sát thật kỹ. CHÚNG ĐANG THEO DÕI BẠN.' },
-  { s: 'font-size:1.3em;transform:rotate(3deg);letter-spacing:3px;font-weight:bold', t: 'đừng báo cáo bậy. hệ thống sẽ tê liệt.\nvà chúng biết lúc mày không nhìn được.\nđêm thứ ba, còn có camera thứ năm.\nphía sau mày' },
-];
-
+// Nội dung 8 trang sổ nằm ở src/notebook.js (NOTEBOOK_PAGES, Req 3.2, 3.8).
 const BOARD_TEXT = `HƯỚNG DẪN HỆ THỐNG NÃO RUỒI
 
 1. Bấm nút đỏ phía trên màn hình camera cần giám sát.
+   Đã bật thì không thể tắt.
 2. Hệ thống tự quan sát thay bạn. Thấy bất thường là tự gửi báo cáo. Độ chính xác 100%.
 3. Khi đèn báo nhấp nhanh, hãy chuyển sang camera đó để xem hệ thống đã thấy gì.
 
@@ -269,7 +264,7 @@ $('#mClose').onclick = () => { closeModal(); sfx.click(); };
 function activate(id) {
   sfx.click();
   if (id === 'console') enterMonitor();
-  else if (id === 'notebook') openModal('CUỐN SỔ TRỰC', NOTEBOOK, true);
+  else if (id === 'notebook') openModal('CUỐN SỔ TRỰC', NOTEBOOK_PAGES, true); // luôn mở ở trang 1, lật vòng 8↔1 (Req 3.9)
   else if (id === 'board') openModal('BẢNG TIN', [BOARD_TEXT]);
   else if (id === 'painting') {
     const c = mkCanvas(700, 460); c.getContext('2d').drawImage(art.painting_zoom, 0, 0, 700, 460);
@@ -338,10 +333,13 @@ function onBrain(cam) {
   const r = game.toggleBrain(cam);
   if (!r.ok) {
     sfx.error();
-    toast(r.reason === 'empty' ? 'Hết năng lượng não ruồi' : 'Camera này không hoạt động');
+    // Req 8.3: camera đã gắn → 'locked', không gỡ được.
+    toast(r.reason === 'locked' ? 'Không thể tắt não ruồi'
+      : r.reason === 'empty' ? 'Hết năng lượng não ruồi'
+      : 'Camera này không hoạt động');
     return;
   }
-  if (r.armed) { sfx.brainOn(); toast(`Não ruồi đang giám sát CAM ${cam}`); } else { sfx.click(); toast(`Đã tắt não ruồi ở CAM ${cam}`); }
+  sfx.brainOn(); toast(`Não ruồi đang giám sát CAM ${cam}`);
 }
 
 function onReport() {
