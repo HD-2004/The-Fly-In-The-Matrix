@@ -152,6 +152,36 @@ Nguồn tham khảo (nguyên tắc, không phải tài sản):
 2. **Hạ mức ambience theo camera** từ gain 0,16 xuống hằng số `AMB_LEVEL = 0,1`: tăng khoảng cách tương
    phản (contrast) giữa trạng thái "yên tĩnh" và lúc `duckAmbience`/jumpscare xảy ra.
 
+## 4.8 Phase 6 (Lighting) — áp dụng được, Phase 6.3 (camera composition) — thử nhưng KHÔNG áp dụng
+
+Tra cứu thêm nguyên tắc lighting/composition (nguồn: kreonit.com "How Fear Is Designed Visually",
+lensviewing.com "Techniques To Build Tension In Film", filmdaft.com về negative space — chỉ nguyên tắc,
+không chép tài sản).
+
+**Đã áp dụng (lighting, `createRoom` trong `world3d.js`):**
+- Nguyên tắc "CRT monitors as important source of illumination" + "avoid making every light red" khớp
+  nguyên văn với cảnh báo trong `New GAME Fix.md` Phase 6.2. Audit thấy: ánh sáng phòng bảo vệ có 2 đèn
+  đỏ (`redA` cường độ 3,5, `redB` cường độ 4, bán kính 5m) nhưng KHÔNG có nguồn sáng lạnh đặt đúng tại vị
+  trí cột CRT thật — `tube` (nguồn sáng xanh xám duy nhất) đặt ở (0,2; 2,6; -0,6), cách cột CRT thật
+  (1,15; -1,8) khá xa.
+- Thêm `monitorGlow` (PointLight xanh lạnh 0x8fd8c8, cường độ 4,2, bán kính 3,2m) đặt đúng tại vị trí cột
+  CRT (khớp `STACK_POS` dùng ở `createCam5`), có nhấp nháy rất nhẹ mô phỏng quét dòng CRT thật.
+- Giảm cường độ/bán kính đèn đỏ (`redA` 3,5→2,2, `redB` 4→2,5; bán kính 5m→3,5m) theo đúng tỉ lệ trong
+  cả giá trị khởi tạo và công thức `update()` (đã kiểm tra kỹ để không bị `update()` ghi đè ngược lại giá
+  trị cũ — đây là lỗi dễ mắc khi sửa nửa chừng).
+
+**Đã THỬ nhưng KHÔNG áp dụng (camera composition, Phase 6.3 "off-center framing"):**
+- Nguyên tắc "đặt chủ thể lệch tâm, chừa negative space 1 bên" rất khớp với CAM 5 (Minh + khoảng tối nơi
+  ma-nơ-canh xuất hiện). Đã thử tính lại góc camera CAM 5 bằng chiếu NDC (xem lịch sử thử nghiệm trong quá
+  trình làm việc) để đưa Minh từ NDC x≈-0,02 (gần giữa tuyệt đối) ra khoảng -0,3 đến -0,4 (lệch rõ).
+- KẾT QUẢ: mọi phương án đủ lệch để rõ rệt đều làm `MQ_A`/`MQ_C` (2 điểm trên đường đi ma-nơ-canh, ở độ
+  cao sát sàn, xa camera) rơi ra ngoài khung (|NDC y| > 0,95). Đánh đổi giữa "composition đẹp hơn" và
+  "camera duy nhất của cảnh kết thúc bị mất điểm mốc quan trọng" — chọn AN TOÀN hơn: GIỮ NGUYÊN camera đã
+  verify đủ 9 điểm từ lượt sửa lỗi nghiêm trọng trước (xem mục 2.1 lịch sử trước), KHÔNG đổi thêm.
+- Lý do không tiếp tục dò số: không có công cụ render ảnh thật trong môi trường này để xác nhận bằng mắt
+  — chỉ tính NDC không đủ để biết composition "đẹp" hay không, và rủi ro làm hỏng framing đã xác minh cao
+  hơn lợi ích chưa chắc có. Ghi NOT_TESTED, cần người chơi thật xem và góp ý nếu muốn thử tiếp.
+
 ## 5. Khuyến nghị
 
 Plan này cần nhiều lượt làm việc tách biệt, có xác nhận từng phần bằng cách chơi thử thật (không chỉ đọc

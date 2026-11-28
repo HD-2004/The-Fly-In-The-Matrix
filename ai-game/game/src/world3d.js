@@ -1035,11 +1035,18 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const crown = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.1), trimMat); crown.position.set(0, 2.74, -2.15); scene.add(crown);
 
   // ---- Ánh sáng: tối, đỏ, ánh xanh lạnh từ màn hình ----
+  // Nguyên tắc thiết kế horror chung (tham khảo, không chép tài sản cụ thể): màn hình CRT nên là nguồn
+  // sáng quan trọng của phòng giám sát; tránh biến mọi nguồn sáng thành màu đỏ (giảm cảm giác báo động giả).
+  // monitorGlow đặt đúng vị trí cột CRT thật (STACK_POS ở createCam5, cùng toạ độ (1.15,-1.8) ở đây) để
+  // ánh xanh lạnh hắt lên mặt/tay người chơi đúng như lúc nhìn màn hình thật, thay vì đèn trần chung xa.
   scene.add(new THREE.AmbientLight(0x5c5654, 2.2));
+  const monitorGlow = new THREE.PointLight(0x8fd8c8, 4.2, 3.2, 1.8); monitorGlow.position.set(1.1, 1.5, -1.5); scene.add(monitorGlow);
   const tube = new THREE.PointLight(0xaab8b0, 5, 8, 1.6); tube.position.set(0.2, 2.6, -0.6); scene.add(tube);
   { const fl = placeProp(scene, 'Fluorescent', { x: 0.83, y: 2.74, z: -0.6, s: 1.0, glow: 1.0 }); fl.rotation.z = Math.PI / 2; } // đèn huỳnh quang nằm ngang trên trần
-  const redA = new THREE.PointLight(0xff1010, 3.5, 5, 1.8); redA.position.set(-0.4, 2.45, -2.0); scene.add(redA);
-  const redB = new THREE.PointLight(0xff1010, 4, 5, 1.8); redB.position.set(2.7, 2.4, -1.8); scene.add(redB);
+  // Đèn đỏ giảm cường độ/bán kính (từ 3.5/5 và 4/5 xuống 2.2/3.5) — vẫn giữ cảnh báo đỏ có chủ đích
+  // (đêm càng về sau càng đỏ hơn qua update()), nhưng không lấn hết màu xanh lạnh của màn hình khi ở mức nghỉ.
+  const redA = new THREE.PointLight(0xff1010, 2.2, 3.5, 1.8); redA.position.set(-0.4, 2.45, -2.0); scene.add(redA);
+  const redB = new THREE.PointLight(0xff1010, 2.5, 3.5, 1.8); redB.position.set(2.7, 2.4, -1.8); scene.add(redB);
 
 
   const backLight = new THREE.PointLight(0x9fb0b8, 6, 7, 1.5); backLight.position.set(0.3, 2.5, 1.2); scene.add(backLight); // đèn mờ phía sau lưng
@@ -1217,8 +1224,11 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   function update(t, st) {
     const f = Math.sin(t * 37) * Math.sin(t * 11.3) > 0.7 ? 0.3 : 1;
     tube.intensity = 5 * f;
+    monitorGlow.intensity = 4.2 * (0.92 + 0.08 * Math.sin(t * 1.4)); // CRT nhấp nháy rất nhẹ, như quét dòng thật
     const pulse = 0.55 + 0.45 * Math.sin(t * 2.6);
-    redA.intensity = 3.5 * pulse; redB.intensity = 4 * (1.15 - pulse * 0.6);
+    // Hệ số giảm theo cùng tỉ lệ với mức khởi tạo mới (2.2/3.5 thay 3.5/4) để không bị đèn trần/đỏ lấn
+    // ánh xanh lạnh của màn hình CRT khi ở mức nghỉ (nguyên tắc "avoid making every light red").
+    redA.intensity = 2.2 * pulse; redB.intensity = 2.5 * (1.15 - pulse * 0.6);
     lampMat.color.setRGB(0.6 + pulse * 0.4, 0.1, 0.08);
     for (const s of screens) {
       const alert = s.cam && st.alerts?.has(s.cam) && Math.floor(t * 6) % 2 === 0;
