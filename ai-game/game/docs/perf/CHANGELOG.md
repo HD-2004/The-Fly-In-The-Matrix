@@ -27,8 +27,10 @@ còn một phần là tài liệu/QA mở rộng, xem REMAINING_ISSUES.md.
 
 - 55/55 unit + property test qua (`npm test`), xác nhận ổn định qua nhiều lần chạy lại.
 - `npm run build` qua, không lỗi (chunk JS 839 kB / gzip 230 kB — cảnh báo kích thước, không phải lỗi).
-- Tam giác `knight.glb` (đo thật bằng `tools/asset-audit.cjs`, xem `docs/perf/ASSET_AUDIT.csv`): 31.601 tam giác,
-  1 mesh/1 material, không xương. Số "237k→14k" ghi trước đây trong changelog này SAI, đã sửa theo số đo thật.
+- Tam giác `knight.glb`: 31.601 (bản Tripo gốc, backup tại `asset-src/other/knight_31k_pre_simplify.glb`) →
+  **12.624** sau khi giảm mặt bằng `gltf-transform simplify --ratio 0.4 --error 0.01` (sai số hình học < 1%
+  kích thước model, verify bằng `gltf-transform inspect`: bounding box lệch < 0,01, giữ nguyên material/texture).
+  Số "237k→14k" ghi trước đây trong changelog này SAI (không phải số đo của asset này), đã sửa theo số đo thật.
 - Tam giác tượng Victoria: 3.798–3.800 mặt/tượng (8 tượng dùng trong CAM 4, dùng chung vật liệu).
 - Cỏ/cây: nhiều mesh riêng → 1 draw call (`InstancedMesh`).
 

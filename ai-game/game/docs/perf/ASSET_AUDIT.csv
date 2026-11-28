@@ -1,9 +1,9 @@
 asset,bytes,sha1_8,triangles,vertices,meshes,primitives,materials,textures,max_tex,tex_mem_MB,transparent_mats,double_sided_mats,skins,joints,anim_clips,priority_score
 props/Fountain.glb,5045860,bd34beae,4540,3278,1,6,6,18,512,25.1,0,6,0,0,0,57
-props/knight.glb,3705288,9ae15014,31601,58416,1,1,1,3,512,4.2,0,1,0,0,0,40
 props/Bookshelf.glb,762132,470c77ed,3000,5861,1,2,2,8,512,11.2,1,2,0,0,0,26
 props/street/Hand_Cart.glb,485508,2a5f292f,5576,8212,6,16,5,5,512,7.0,0,5,0,0,0,24
 museum.glb,1365804,0442e0a5,18102,23460,9,10,10,11,0,0.0,0,10,0,0,0,21
+props/knight.glb,2056584,1fe2d394,12624,26443,1,1,1,3,512,4.2,0,1,0,0,0,21
 props/street/Ale_Cask.glb,303808,8360ffbf,3716,3791,3,6,4,4,512,5.6,0,4,0,0,0,17
 props/street/Gas_Street_Lamp.glb,386312,14a30d3e,2980,3779,4,8,4,4,512,5.6,2,4,0,0,0,17
 props/Glove.glb,1076648,35be3ef6,4499,2444,1,1,1,4,512,5.6,0,1,0,0,0,16
