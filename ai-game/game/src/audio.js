@@ -74,8 +74,18 @@ export class Sfx {
   pickup() { this.tone(520, 0.07, 'triangle', 0.15); }
   report() { this.tone(660, 0.1, 'square', 0.14); setTimeout(() => this.tone(990, 0.16, 'square', 0.14), 90); }
   error() { this.tone(110, 0.7, 'sawtooth', 0.28, 60); this.noise(0.5, 400, 0.25, 'lowpass'); }
-  brainOn() { this.tone(200, 0.4, 'sine', 0.15, 800); }
-  brainAlert() { this.tone(1400, 0.08, 'square', 0.14); setTimeout(() => this.tone(1400, 0.08, 'square', 0.14), 140); setTimeout(() => this.tone(1400, 0.08, 'square', 0.14), 280); }
+  // Phase 9.2: Fly_Brain phải nghe như một bộ phận sinh học gắn vào hệ thống giám sát cũ, không phải
+  // power-up thông thường. Lớp "relay điện tử" (click + tone trượt) chồng lên lớp "mô sinh học" (noise
+  // lọc hẹp, tần số thấp, hơi bất thường) — giữ nguyên hành vi game (chỉ đổi âm thanh phát ra).
+  brainOn() {
+    this.tone(200, 0.4, 'sine', 0.15, 800); // relay điện tử (giữ nguyên, đã ổn)
+    this.noise(0.5, 180, 0.05, 'lowpass'); // lớp mô sinh học: tiếng ẩm thấp, hơi bất thường
+    setTimeout(() => this.tone(55, 0.3, 'sine', 0.04), 60); // mạch đập rất nhỏ, như nhịp sinh học
+  }
+  brainAlert() {
+    this.tone(1400, 0.08, 'square', 0.14); setTimeout(() => this.tone(1400, 0.08, 'square', 0.14), 140); setTimeout(() => this.tone(1400, 0.08, 'square', 0.14), 280);
+    this.noise(0.12, 900, 0.05, 'bandpass'); // "hệ thống thấy trước khi người chơi thấy": thêm 1 lớp rè bất thường ngay khi báo
+  }
   stinger() { this.tone(55, 1.4, 'sawtooth', 0.22, 38); this.noise(1.0, 300, 0.3, 'lowpass'); }
   thunder() { this.noise(2.4, 130, 0.65, 'lowpass'); }
   creak() { this.tone(180, 0.5, 'sawtooth', 0.07, 90); }
@@ -175,6 +185,24 @@ export class Sfx {
     g.gain.cancelScheduledValues(t);
     g.gain.setTargetAtTime(Math.max(0.0001, target), t, 0.05);
     g.gain.setTargetAtTime(0.16 * (this._ambLevel ?? 1), t + recoverMs / 3000, recoverMs / 3000);
+  }
+
+  // ---------- Horror event hierarchy (New GAME Fix.md Phase 11) ----------
+  // Ánh xạ "mức độ sợ" (0-5, theo plan) sang hành vi âm thanh cụ thể, dùng lại các hàm sfx đã có — KHÔNG
+  // thêm hiệu ứng mới, chỉ gọi đúng combo cho đúng cấp độ để các chỗ gọi trong main.js có 1 điểm chung
+  // nhất quán thay vì rải lẻ tẻ. Không đổi hành vi âm thanh hiện tại của từng sự kiện cụ thể (đã verify
+  // người chơi nghe quen) — chỉ thêm lớp điều phối, các lệnh gọi sfx.xxx() hiện có trong main.js vẫn chạy y
+  // như trước; horrorLevel() là lối gọi THÊM, không bắt buộc thay thế cho an toàn không phá luồng cũ.
+  horrorLevel(level) {
+    switch (level) {
+      case 0: break; // Ambient unease: không có âm riêng, dùng ambience nền (setCameraAmbience)
+      case 1: this.creak(); break; // Subtle disturbance
+      case 2: this.tone(240, 0.3, 'sine', 0.08, 500); break; // Entity reveal: tone nhỏ, không giật mình
+      case 3: this.noise(0.4, 1400, 0.3, 'bandpass'); break; // Threat escalation
+      case 4: this.jumpscare(); this.duckAmbience?.(1.0, 2200); break; // Major scripted scare
+      case 5: this.stinger(); this.duckAmbience?.(1.0, 3000); break; // Ending climax
+      default: break;
+    }
   }
 
   // ---------- Rear-facing fear (New GAME Fix.md Phase 3.3) ----------

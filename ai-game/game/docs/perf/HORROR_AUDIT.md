@@ -57,6 +57,21 @@ Thêm `Sfx.maybeRearSound()`: dùng RNG riêng (`_rearRng`, LCG độc lập ho�
 trong 4 âm rất nhỏ: tiếng ghế kêu xa, vải sột soạt, 1 tiếng gõ sàn gỗ cô lập, hoặc tiếng gần giống hơi thở.
 Không có hậu quả gameplay nào — không trừ điểm, không spawn Anomaly, không đổi `game.js`.
 
+### Phase 9.2 — Fly_Brain presentation
+
+`Sfx.brainOn()` và `brainAlert()` giờ phát 2 lớp chồng: lớp "relay điện tử" (giữ nguyên tone cũ) + lớp
+"mô sinh học" (noise lowpass tần số thấp, hơi bất thường) — đúng yêu cầu "unsettling biological component
+integrated into an old surveillance system", không phải power-up thông thường. KHÔNG đổi behavior game
+(`BRAIN_TOTAL`, độ chính xác 100%, điều kiện khóa) — chỉ đổi âm thanh phát ra.
+
+### Phase 11 — Jumpscare direction (hệ thống hoá, không thay nội dung)
+
+Thêm `Sfx.horrorLevel(0-5)`: điểm gọi tập trung ánh xạ "mức độ sợ" sang 1 combo âm thanh cụ thể, dùng lại
+100% các hàm sfx đã có (không tạo âm thanh mới). Đây là hạ tầng để code sau dễ gọi nhất quán — CHƯA thay
+các lệnh gọi `sfx.xxx()` rời rạc hiện có trong `main.js` (rủi ro thấp nhất: không đổi hành vi người chơi
+đã quen). `horrorLevel()` hiện chưa được gọi ở đâu trong `main.js` — sẵn sàng dùng khi làm Phase 12
+(ending cinematic) hoặc Phase 2 (Horror Director) ở lượt sau.
+
 ## 3. Xác minh
 
 - `npm test`: 55/55 pass (không có test nào chạm `audio.js`/`main.js` nên đây chỉ xác nhận KHÔNG làm vỡ
