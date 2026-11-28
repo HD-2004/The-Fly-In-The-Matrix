@@ -114,6 +114,27 @@ Phạm vi gốc rất lớn. Những phần sau CHƯA được triển khai tron
 - Phase 17 (Testing/QA mở rộng: event scheduling test, camera QA ảnh chụp, playtest thật).
 - Phase 18 Stage 4-11.
 
+## 4.5 Phase 10 (Roaming_Scare) — audit riêng, không sửa
+
+Đọc `makeRoamFigure()` (`world3d.js` dòng 1414-1486): logic Approach/Lunge đã dùng ease-in bậc 3
+(`k = u*u*u`), quỹ đạo mắt tính theo tỉ lệ bước (`STEP_FACE`), rung Lunge_Hold giới hạn trong phần dư
+2,5% mỗi mép khung hình (không lộ mép, không stretch hình học vào camera) — đã đáp ứng đúng yêu cầu
+10.2 ("avoid stretching geometry", "avoid excessive camera shake"). KHÔNG tìm thấy lỗi kỹ thuật cần sửa.
+Cải thiện thêm (biến thể tư thế/âm thanh mỗi lần lao, Phase 10.3) là việc thẩm mỹ, cần người chơi thật
+nghe/xem để góp ý trước khi đổi — không tự làm mù.
+
+## 4.6 Phase 17.1 — Regression test chính thức (sau toàn bộ thay đổi lượt này)
+
+| Lệnh | Kết quả | Thời gian |
+|---|---|---|
+| `npm test` | 55/55 PASS, 0 FAIL | 900 ms |
+| `npm run build` | Thành công, 0 lỗi | 344 ms |
+| Kích thước chunk JS | 844,55 kB (gzip 231,91 kB) — tăng ~5 kB so với trước khi thêm code audio (839 kB), không đáng kể | — |
+
+Không có test nào trong `tests/` chạm `audio.js`, `main.js` hay `style.css` — con số 55/55 xác nhận
+`game.js`/`view.js` (logic authoritative) không bị ảnh hưởng, KHÔNG xác nhận các hiệu ứng âm thanh/CSS
+mới hoạt động đúng như mô tả. Cần nghe/xem trực tiếp để xác nhận phần đó (ghi NOT_TESTED, không bịa).
+
 ## 5. Khuyến nghị
 
 Plan này cần nhiều lượt làm việc tách biệt, có xác nhận từng phần bằng cách chơi thử thật (không chỉ đọc
