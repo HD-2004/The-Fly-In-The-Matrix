@@ -1,6 +1,8 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
 import { ASSETS, loadOverride, FW, FH, mkCanvas } from './art.js';
 import { drawFeed, camName, overlay, drawNoSignal } from './feeds.js';
+import { createPerf, ISO } from './perf.js';
+import { createQuality } from './quality.js';
 import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5, setRoamReducedFlash, makeMainCctv } from './world3d.js';
 import { PAN_STEP, clampPan } from './view.js';
 import {
@@ -36,6 +38,12 @@ try {
   throw e;
 }
 renderer.setPixelRatio(1);
+const perf = createPerf(renderer);
+let thumbEveryN = 1, thumbAcc = 0; // chất lượng thích ứng: nhịp vẽ ô nhỏ
+let quality = null;
+// mất/khôi phục ngữ cảnh WebGL: chặn mặc định để có thể khôi phục, tải lại trang khi được khôi phục
+renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); });
+renderer.domElement.addEventListener('webglcontextrestored', () => location.reload());
 renderer.setSize(W, H, false);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
@@ -111,8 +119,11 @@ if (use3d) {
   feedTex[4] = cam4.texture;
   cams3d[1] = createCam1(renderer); cams3d[2] = createCam2(renderer); cams3d[3] = createCam3(renderer); cams3d[5] = createCam5(renderer);
   for (const c of [1, 2, 3, 5]) feedTex[c] = cams3d[c].texture;
+  cams3d[5].linkWaxRoom(cam4); // cảnh kết thúc be2: Minh bị lôi sang phòng tượng sáp (CAM 4)
   room3d = createRoom({ feedTex, art, noiseCanvas });
+  if (perf.on) window.__dbg = { cams3d, cam4, room3d }; // chỉ khi ?perf=1: để script đo duyệt cảnh
   mainCctv = makeMainCctv(renderer); // Main_Feed 1280x720, MSAA (Req 4.19)
+  quality = createQuality((tier) => { mainCctv.setQuality(tier.feedScale, tier.feedMsaa); thumbEveryN = tier.thumbEveryN; });
 }
 // Bản 3D: Main_Feed luôn dùng texture của mainCctv; bản 2D đổi map theo camera như cũ.
 const mainFeedMat = new THREE.MeshBasicMaterial({ map: use3d ? mainCctv.texture : feedTex[1] });
@@ -475,14 +486,18 @@ function showPauseMenu() {
   });
   $('#screen').classList.add('pause');
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else { last = performance.now(); fpsLast = null; } }); // tránh dt khổng lồ khi quay lại tab
 
 let endAnim = null;
 function startEnding(kind, retry) {
   closeModal(); hideScreen();
   setMode('ending');
-  endAnim = { kind, t: 0, shown: false, retry, sfxDone: false };
+  // be2 (3D): cảnh ma-nơ-canh bắt Minh diễn ngay trong CAM 5 thật, không dùng canvas 2D
+  end3d = use3d && kind === 'be2' && !!cams3d[5]?.catchUpdate;
+  if (end3d) { show($('#endCanvas'), false); cam5Dirty = true; }
+  endAnim = { kind, t: 0, shown: false, retry, sfxDone: false, flashed: false };
 }
+let end3d = false, cam5Dirty = false;
 
 function finishEnding() {
   const { kind, retry } = endAnim;
@@ -568,6 +583,7 @@ const feedLast = {}; // lần vẽ cuối của mỗi camera (bản 2D)
 let fpsLast = null, fpsSum = 0, thumbNext = 0; // fps ước lượng và ô nhỏ kế tiếp (bản 3D)
 const fpsWin = [];
 function frame(now) {
+  perf.frameStart(now);
   // Khi paused: dt = 0 nên Game_Logic, sét và `elapsed` animation đều đứng yên; cảnh vẫn render dưới Pause_Menu.
   const dt = paused ? 0 : Math.min(0.1, (now - last) / 1000); last = now; elapsed += dt;
   const playing = !paused && game.status === 'playing' && ['room', 'rear', 'monitor'].includes(mode);
@@ -595,6 +611,7 @@ function frame(now) {
     if (Math.abs(view.panTarget - view.pan) < 0.05) view.pan = view.panTarget;
   }
 
+  perf.mark('feeds');
   const feedsOn = mode === 'monitor' || (use3d && (mode === 'room' || mode === 'rear'));
   const dur = game.cfg?.duration ?? NIGHT_TIME;
   // mỗi đêm chạy 00:00:00 -> 06:00:00 bất kể thời lượng (Req 4.8)
@@ -613,8 +630,10 @@ function frame(now) {
     }
     const monitor = mode === 'monitor';
     const list = [];
-    const per = Math.max(1, Math.ceil(50 / Math.max(1, fpsEst)));
-    for (let i = 0, guard = 0; i < per && guard < 5; guard++) {
+    // ô nhỏ cập nhật theo THỜI GIAN (tổng ~32 ô/giây chia cho các camera, ~8 Hz mỗi camera), không theo số khung: máy chậm không bị đẩy thêm tải
+    thumbAcc = Math.min(0.25, thumbAcc + Math.max(0, rawDt) / 1000);
+    const thumbInterval = thumbEveryN / 32, per = Math.min(2, Math.floor(thumbAcc / thumbInterval)); thumbAcc -= per * thumbInterval;
+    for (let i = 0, guard = 0; i < per && guard < 5 && !ISO.has('nothumbs'); guard++) {
       thumbNext = (thumbNext % 5) + 1;
       if (monitor && thumbNext === activeCam) continue; // camera đang xem đã vẽ mỗi khung
       list.push(thumbNext); i++;
@@ -698,9 +717,10 @@ function frame(now) {
     const yawT = -(camXTarget / 250) * (70 * Math.PI / 180);
     const pitchT = -0.1 + (mode === 'room' && !modalOpen ? mouse.ny * 0.28 : 0);
     const turnT = mode === 'rear' ? Math.PI : 0;
-    look3d.yaw += (yawT - look3d.yaw) * Math.min(1, dt * 7);
-    look3d.pitch += (pitchT - look3d.pitch) * Math.min(1, dt * 7);
-    look3d.turn += (turnT - look3d.turn) * Math.min(1, dt * 5);
+    const a7 = 1 - Math.exp(-7 * dt), a5 = 1 - Math.exp(-5 * dt); // giảm chấn theo thời gian thật, không phụ thuộc FPS
+    look3d.yaw += (yawT - look3d.yaw) * a7;
+    look3d.pitch += (pitchT - look3d.pitch) * a7;
+    look3d.turn += (turnT - look3d.turn) * a5;
     room3d.look(look3d.yaw, look3d.pitch, look3d.turn);
     const tall = game.night === 3 && game.status === 'playing' && game.visibility(5) > 0.3;
     room3d.update(elapsed, { alerts: game.alerts, tall });
@@ -720,9 +740,43 @@ function frame(now) {
 
   // màn hình kết thúc
   if (mode === 'ending' && endAnim) {
-    endAnim.t += dt;
-    const ctx = $('#endCanvas').getContext('2d');
-    const done = drawEnding(ctx, endAnim.kind, endAnim.t, { cam5: feedBg[5], reducedFlash: settings.reducedFlash });
+    if (!endAnim.hold) endAnim.t += dt;
+    let done;
+    if (end3d) {
+      const sc = cams3d[5];
+      sc.resetView();
+      const info = sc.catchUpdate(endAnim.t);
+      const MW = mainCctv.width, MH = mainCctv.height;
+      const mctx = mainCctv.overlayCanvas.getContext('2d');
+      mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, MW, MH);
+      if (info.showRec) {
+        mctx.setTransform(MW / FW, 0, 0, MH / FH, 0, 0);
+        overlay(mctx, info.camNo ?? 5, '05:59:59', true);
+        mctx.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      if (info.eyelid > 0.01) { // mí mắt khép/mở (POV của Minh)
+        const h = (MH / 2) * info.eyelid;
+        mctx.fillStyle = '#000';
+        mctx.fillRect(0, 0, MW, h); mctx.fillRect(0, MH - h, MW, h);
+        const gt = mctx.createLinearGradient(0, h, 0, h + 70); gt.addColorStop(0, 'rgba(0,0,0,0.9)'); gt.addColorStop(1, 'rgba(0,0,0,0)');
+        mctx.fillStyle = gt; mctx.fillRect(0, h, MW, 70);
+        const gb = mctx.createLinearGradient(0, MH - h, 0, MH - h - 70); gb.addColorStop(0, 'rgba(0,0,0,0.9)'); gb.addColorStop(1, 'rgba(0,0,0,0)');
+        mctx.fillStyle = gb; mctx.fillRect(0, MH - h - 70, MW, 70);
+      }
+      if (info.caption) {
+        mctx.font = 'italic 34px Georgia, serif'; mctx.textAlign = 'center';
+        mctx.fillStyle = 'rgba(0,0,0,0.55)'; mctx.fillRect(0, MH - 120, MW, 64);
+        mctx.fillStyle = '#e6e6e0'; mctx.fillText(info.caption, MW / 2, MH - 77);
+        mctx.textAlign = 'start';
+      }
+      mainCctv.render(info.scene ?? sc.scene, info.cam, mainCctv.overlayCanvas, 1, 0);
+      fx.noise = Math.max(fx.noise, endAnim.t < 5.4 ? 0.1 + (endAnim.t / 5.4) * 0.4 : 0.05);
+      if (!endAnim.flashed && endAnim.t > 5.3) { endAnim.flashed = true; fx.flash = flashScale(); }
+      done = endAnim.t >= ENDINGS.be2.duration;
+    } else {
+      const ctx = $('#endCanvas').getContext('2d');
+      done = drawEnding(ctx, endAnim.kind, endAnim.t, { cam5: feedBg[5], reducedFlash: settings.reducedFlash });
+    }
     if (endAnim.kind === 'be2' && !endAnim.sfxDone && endAnim.t > 4.7) { sfx.jumpscare(); endAnim.sfxDone = true; }
     if (endAnim.kind === 'be3' && !endAnim.sfxDone && endAnim.t > 0.2) { sfx.jumpscare(); endAnim.sfxDone = true; }
     if (endAnim.kind === 'good' && !endAnim.sfxDone) { sfx.win(); endAnim.sfxDone = true; }
@@ -730,18 +784,24 @@ function frame(now) {
   }
 
   // render
+  perf.mark('render');
+  quality?.update(fpsEst, now, !paused && ['room', 'rear', 'monitor'].includes(mode));
   const u = post.material.uniforms;
   u.time.value = elapsed; u.noise.value = Math.min(1, fx.noise + 0.03);
   u.flash.value = fx.flash; u.red.value = fx.red; u.shake.value = fx.noise;
   u.calm.value = mode === 'monitor' ? 1 : 0; // CRT nhẹ hơn ở Monitor_View (Req 18.1)
-  if (mode !== 'ending' && mode !== 'warning') {
-    const scene = mode === 'monitor' ? monScene : mode === 'rear' ? rearScene : roomScene;
+  if (mode !== 'ending' && cam5Dirty) { cams3d[5]?.catchReset?.(); cam5Dirty = false; end3d = false; }
+  if ((mode !== 'ending' || end3d) && mode !== 'warning') {
+    const scene = mode === 'monitor' || mode === 'ending' ? monScene : mode === 'rear' ? rearScene : roomScene;
+    perf.gpuBegin();
     renderer.setRenderTarget(rt);
     if (use3d && (mode === 'room' || mode === 'rear')) renderer.render(room3d.scene, room3d.camera);
     else renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCam);
+    perf.gpuEnd();
   }
+  perf.frameEnd();
   requestAnimationFrame(frame);
 }
 
@@ -829,7 +889,7 @@ function debugBoot() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (![...p.keys()].length) return false;
   const night = Number(p.get('night') || 1);
-  if (p.get('end')) { startEnding(p.get('end'), night); endAnim.t = Number(p.get('t') || 0); return true; }
+  if (p.get('end')) { startEnding(p.get('end'), night); endAnim.t = Number(p.get('t') || 0); endAnim.hold = p.get('hold') === '1'; return true; }
   game.newGame(); game.startNight(night);
   game.spawnTimer = 9999;
   // Cùng dạng Anomaly mà Game.update sinh ra (variant chọn bằng pickVariant).

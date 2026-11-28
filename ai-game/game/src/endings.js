@@ -9,7 +9,7 @@ export const ENDINGS = {
     text: 'Hết giờ. Anh chưa tìm đủ bất thường.',
   },
   be2: {
-    duration: 9, glitch: false, title: 'BAD ENDING',
+    duration: 15.5, glitch: false, title: 'BAD ENDING',
     text: 'Khi mở mắt ra, Minh đã trở thành một người sáp. Một bức tượng nữa trong bảo tàng.',
   },
   good: {
