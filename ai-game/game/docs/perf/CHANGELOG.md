@@ -12,7 +12,7 @@ còn một phần là tài liệu/QA mở rộng, xem REMAINING_ISSUES.md.
 | `src/world3d.js` | Gộp mesh tĩnh đứng yên bằng `mergeGeometries`; cỏ/cây dùng `InstancedMesh`; dùng material chung cho các bản copy cùng model; giảm chấn chuyển động tượng theo thời gian thực (`alpha = 1 - exp(-lambda*dt)`) | Phase 9 (draw call), Phase 3.3 (camera/transform smoothing), Phase 7.5 (tượng) | `git diff` file này, revert từng đoạn theo hunk |
 | `src/main.js` | Gắn `perf.js`/`quality.js` vào vòng lặp render; raycast hover chỉ quét danh sách `hotspots`, không quét toàn scene | Phase 2.1, 15.2 | `git diff`, revert đoạn liên quan |
 | `src/endings.js` | Điều chỉnh nhỏ theo thay đổi asset mannequin/model dùng chung | Theo phase 7/8 | `git diff` |
-| `public/assets/chars/`, `public/assets/props/` (mới) | Model đã giảm mặt: hiệp sĩ 237k→14k tam giác, tượng Victoria 12 tượng → 3.8k mặt/tượng | Phase 5, 6, 7 | Khôi phục bản gốc bằng `git checkout cf62be5 -- ai-game/game/public/assets/victorian_model.glb` nếu cần |
+| `public/assets/chars/`, `public/assets/props/` (mới) | Tượng Victoria 8 tượng dùng trong CAM 4 → 3.8k mặt/tượng, dùng chung material; `knight.glb` (model Tripo khối liền, không xương/không tách vũ khí) = 31.601 tam giác thật, không giảm mặt thêm | Phase 5, 6, 7 | Khôi phục bản gốc bằng `git checkout cf62be5 -- ai-game/game/public/assets/victorian_model.glb` nếu cần |
 | `public/assets/victorian_model.glb` (xoá) | Thay bằng model Tripo đã tối ưu riêng (`chars/`) | Không còn cần bản gộp chung | Vẫn còn trong lịch sử git ở commit `cf62be5` |
 | `tools/asset-audit.cjs`, `tools/glbinfo.cjs` (mới) | Script đo tam giác/texture/material cho mọi GLB, xuất `docs/perf/ASSET_AUDIT.csv` | Phase 5 — kiểm kê tài sản tái lập được | Xoá file, không ảnh hưởng runtime |
 | `docs/perf/ASSET_AUDIT.csv` (mới) | Kết quả kiểm kê asset (top theo tam giác/texture) | Phase 5, deliverable #2 | — |
@@ -25,8 +25,23 @@ còn một phần là tài liệu/QA mở rộng, xem REMAINING_ISSUES.md.
 
 ## Kết quả đo được
 
-- 55/55 unit + property test qua (`npm test`).
+- 55/55 unit + property test qua (`npm test`), xác nhận ổn định qua nhiều lần chạy lại.
 - `npm run build` qua, không lỗi (chunk JS 839 kB / gzip 230 kB — cảnh báo kích thước, không phải lỗi).
-- Tam giác hiệp sĩ: 237.000 → 14.000 (giảm ~94%).
-- Tam giác tượng Victoria: ~trung bình/tượng → 3.800 mặt/tượng (12 tượng dùng chung vật liệu).
+- Tam giác `knight.glb` (đo thật bằng `tools/asset-audit.cjs`, xem `docs/perf/ASSET_AUDIT.csv`): 31.601 tam giác,
+  1 mesh/1 material, không xương. Số "237k→14k" ghi trước đây trong changelog này SAI, đã sửa theo số đo thật.
+- Tam giác tượng Victoria: 3.798–3.800 mặt/tượng (8 tượng dùng trong CAM 4, dùng chung vật liệu).
 - Cỏ/cây: nhiều mesh riêng → 1 draw call (`InstancedMesh`).
+
+## Sửa sau đánh giá độc lập (xem GAME_REVIEW_DOC_LAP.md trên Desktop)
+
+- **CAM 5, lỗi nghiêm trọng đã sửa**: camera CAM 5 (lần sửa trước) đặt Minh và điểm chộp của ma-nơ-canh ra NGOÀI
+  khung hình (NDC y ≈ -2,1, trong khi khung hợp lệ là |NDC| < 1). Cảnh kết thúc be2 chỉ còn thấy bàn trống.
+  Đã đổi camera sang `(2.7, 2.65, 2.55)` nhắm `(-0.4, 0.85, 0.75)`; đã verify bằng chiếu NDC cho 9 điểm mốc
+  (ghế/thân/đầu Minh, MQ_A/B/C, bàn, cột CRT, góc hóa sáp) đều |NDC| < 0,95 trước khi chốt.
+- Bỏ `Retro_Tv` thừa trên bàn CAM 5 (không có trong `createRoom` thật ở vị trí đó); dịch sách về đúng tọa độ
+  `createRoom` (-0.55, 0.82, -1.1).
+- Sửa comment sai ở `knight.glb` (dòng ~1948): code thực tế vẫn ưu tiên dùng GLB khi nạp được, không "quay lại
+  bản code" như comment cũ nói.
+- `CAM4_SPOTS[0]` trước đây trùng chính xác `WAX_SPOT` (nơi Minh hóa sáp ở CAM 4 sau be2) — đổi sang
+  `(-3.0, 0.9)`, cách WAX_SPOT 3,72 m và cách tượng gần nhất 1,79 m.
+- Xóa cột `yaw` chết (giá trị `0.5` không bao giờ dùng) trong `defs` của 8 tượng CAM 4.

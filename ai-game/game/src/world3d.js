@@ -666,14 +666,15 @@ export function createCam4(renderer) {
   spot.position.set(1.5, 5, 1.5); spot.target.position.set(0.3, 0, -2); scene.add(spot, spot.target);
   const moon = new THREE.PointLight(0x7080a0, 5, 12, 1.5); moon.position.set(5, 3, -2); scene.add(moon);
 
-  // 8 tượng sáp: [x, z, yaw, tư thế]
+  // 8 tượng sáp: [x, z]. Hướng mặt (yaw) do poseAxe (tượng 0) hoặc poseMannequin random (tượng khác) quyết định,
+  // không đọc từ đây — không khai báo cột yaw chết trong defs nữa (trước đây có giá trị 0.5 không bao giờ dùng tới).
   const R = rng(77);
   const defs = [
-    [-3.6, -3.1, 0.5, null], // tượng góc tối cầm rìu
+    [-3.6, -3.1], // tượng góc tối cầm rìu
     [-1.7, -3.7], [0.1, -3.3], [2.0, -3.7],
     [-2.2, -0.7], [0.9, -0.9], [3.3, -2.0], [3.0, 0.1],
   ];
-  const statues = defs.map(([x, z, yaw], i) => {
+  const statues = defs.map(([x, z], i) => {
     const m = createMannequin({ tall: 0.97 + R() * 0.08, kind: i % 2 === 0 ? 'gent' : 'lady' });
     m.group.position.set(x, 0, z);
     scene.add(m.group);
@@ -1946,7 +1947,10 @@ export function createCam2(renderer) {
   placeProp(scene, 'Pedestal', { x: 1.75, z: -16.8, s: 1.3, glow: 0.4 }); placeProp(scene, 'Sculpture', { x: 1.75, y: 1.03, z: -16.8, s: 1.1, glow: 0.4 });
 
   // 2 Knight_Statue trên bệ, quay mặt ra lối đi (hơi về phía camera). Tĩnh: dựng một lần, render không đụng tới (Req 10.9).
-  // (Đã thử thay bằng knight.glb tải về, nhưng mô hình đó bị gãy hình sau khi giảm mặt nên quay lại bản code.)
+  // knight.glb (model Tripo, 1 mesh liền khối, không xương/không tách vũ khí, 31.601 tam giác thật — xem
+  // docs/perf/ASSET_AUDIT.csv) thay bản code dựng tay khi nạp được (xem loadProp('knight') dưới đây). Vì tượng
+  // là vật tĩnh không cần hoạt họa tay cầm vũ khí, khối liền này dùng được; bản code chỉ còn là fallback khi
+  // model tải lỗi. Hệ quả: 2 tượng (giáo/rìu) dùng chung đúng 1 mesh khi GLB nạp xong, không còn phân biệt vũ khí.
   const knightMats = createKnightMats();
   const handPos = new THREE.Vector3();
   function statue(s, z, kind) {
@@ -2661,10 +2665,12 @@ export function createCam5(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x040404);
   scene.fog = new THREE.Fog(0x040404, 5.6, 16.8); // +40% (Req 21.9)
-  // Góc trần nhìn xuống bàn + cột CRT, cùng hệ tọa độ phòng bảo vệ thật (createRoom).
+  // Góc trần phía sau-phải phòng, nhìn chéo bao quát ghế Minh, bàn, cột CRT và cả đường đi ma-nơ-canh (MQ_A/B/C)
+  // dùng trong cảnh kết thúc be2. Vị trí/hướng đã kiểm bằng chiếu NDC (|x|,|y| < 0,95 cho mọi điểm mốc) trước khi chốt,
+  // vì đây là camera "góc trần" duy nhất còn lại phục vụ cảnh bắt người — sai ở đây là mất cả cảnh kết thúc.
   const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.1, 30);
-  camera.position.set(-2.0, 2.55, -0.3);
-  camera.lookAt(0.6, 0.8, -1.6);
+  camera.position.set(2.7, 2.65, 2.55);
+  camera.lookAt(-0.4, 0.85, 0.75);
   const view = makeView(camera);
 
   const wallMat = new THREE.MeshStandardMaterial({ map: ctex(wallCanvas(), 3, 1), roughness: 1, color: 0xa8a0a0 });
@@ -2689,9 +2695,9 @@ export function createCam5(renderer) {
   }
   scene.add(new THREE.AmbientLight(0x54504e, 1.5));
   const glow = new THREE.PointLight(0xb8d8d0, 8, 5, 1.6); glow.position.set(0.9, 1.9, -1.4); scene.add(glow);
-  // Máy tính cũ + sách đặt trên bàn, ghế và cột phụ tải về
-  placeProp(scene, 'Retro_Tv', { x: -1.2, y: 0.78, z: -1.45, ry: 0.35, s: 0.9, glow: 0.4 });
-  placeProp(scene, 'BookWithBookStand', { x: -0.3, y: 0.78, z: -1.0, ry: 0.3, s: 1.5, glow: 0.4 });
+  // Sách trên bàn: cùng vị trí với createRoom (-0.55; 0.82; -1.1). Không đặt Retro_Tv riêng ở đây —
+  // createRoom không có máy này trên bàn, chỉ có trong cột CRT (stack) phía trên.
+  placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5, glow: 0.4 });
   // Đèn rọi góc phòng nơi Minh đứng hóa sáp sau khi bị bắt (chỉ sáng trong cảnh kết thúc)
   const cornerSpot = new THREE.SpotLight(0xe8f0e4, 0, 9, 0.5, 0.5, 1.2);
   cornerSpot.position.set(-1.8, 2.7, -0.2); cornerSpot.target.position.set(-2.75, 1.0, -1.9); scene.add(cornerSpot, cornerSpot.target);

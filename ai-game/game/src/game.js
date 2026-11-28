@@ -30,7 +30,9 @@ export const CAM2_POSITIONS = [
 ];
 export const CAM3_PORTRAITS = 12;
 // CAM 4: điểm sàn trống [x, z], cách các tượng hiện có ≥ 1,3 m, nằm trong khung hình.
-export const CAM4_SPOTS = [[-0.8, -2.1], [1.5, -2.3], [-1.0, 0.6], [2.2, -1.0], [-2.8, -1.9]];
+// Điểm đầu KHÔNG được trùng WAX_SPOT (world3d.js, nơi Minh đứng hóa sáp ở cảnh kết thúc be2) — nếu trùng,
+// một Anomaly kiểu 'move' có thể đưa tượng tới đúng chỗ Minh sẽ đứng. (-3.0, 0.9) cách WAX_SPOT 3,72 m.
+export const CAM4_SPOTS = [[-3.0, 0.9], [1.5, -2.3], [-1.0, 0.6], [2.2, -1.0], [-2.8, -1.9]];
 export const CAM1_BUSHES = 8;
 export const CAM2_AGES = ['child', 'adult', 'old'];
 export const CAM2_SEXES = ['m', 'f'];
