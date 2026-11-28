@@ -101,4 +101,79 @@ export class Sfx {
     setTimeout(() => this.noise(0.12, 4600, 0.15, 'highpass'), 260);
   }
   win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.3, 'triangle', 0.18), i * 150)); }
+
+  // ---------- Lớp âm nền theo camera (New GAME Fix.md Phase 7.2) ----------
+  // Mỗi camera có 1 "bản sắc" âm thanh riêng, tổng hợp bằng WebAudio (không cần file âm thanh mới).
+  // Chỉ 1 lớp ambient hoạt động tại 1 thời điểm; chuyển camera thì fade-out lớp cũ, fade-in lớp mới.
+  // Đây là presentation thuần (Phase 16: rendering không được tự ý tạo luật chơi) — không đổi gameplay,
+  // không đụng game.js, chỉ phản ứng theo activeCam mà main.js đã có sẵn.
+  _ambLayer = null; // { nodes: [...stop-ables], gain: GainNode }
+
+  _stopAmbLayer(fadeSec = 0.6) {
+    const L = this._ambLayer; this._ambLayer = null;
+    if (!L || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    try { L.gain.gain.cancelScheduledValues(t); L.gain.gain.setTargetAtTime(0.0001, t, fadeSec / 3); } catch { /* bỏ qua */ }
+    setTimeout(() => { L.nodes.forEach((n) => { try { n.stop(); } catch { /* đã dừng */ } }); }, (fadeSec + 0.3) * 1000);
+  }
+
+  // cam: 1..5 hoặc null (phòng bảo vệ, không qua CCTV). silence: 0..1, giảm toàn bộ lớp nền (Phase 7.3 Dynamic Silence).
+  setCameraAmbience(cam, { silence = 0 } = {}) {
+    if (!this.ctx || !this.master) return;
+    if (this._ambCam === cam) { this._setAmbSilence(silence); return; }
+    this._ambCam = cam;
+    this._stopAmbLayer();
+    const c = this.ctx, nodes = [], gain = c.createGain();
+    const baseLevel = 1 - Math.max(0, Math.min(1, silence));
+    gain.gain.value = 0.0001; gain.connect(this.master);
+    const add = (build) => { const n = build(); nodes.push(n); };
+    // mỗi hồ sơ: tiếng ồn lọc qua bandpass/lowpass + 0-2 dao động trầm, mức âm lượng riêng cho từng camera
+    const profile = {
+      1: () => { // CAM 1 sân ngoài: mưa (noise lowpass rộng) + sấm xa rời rạc do main.js gọi thunder() riêng
+        add(() => { const s = c.createBufferSource(); s.buffer = this._noiseBuf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 0.5; const g = c.createGain(); g.gain.value = 0.22; s.connect(f).connect(g).connect(gain); s.start(); return s; });
+        add(() => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 38; const g = c.createGain(); g.gain.value = 0.05; o.connect(g).connect(gain); o.start(); return o; });
+      },
+      2: () => { // CAM 2 hành lang tượng sáp: vọng âm trầm dài, cảm giác không gian rộng rỗng
+        add(() => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 44; const g = c.createGain(); g.gain.value = 0.06; o.connect(g).connect(gain); o.start(); return o; });
+        add(() => { const s = c.createBufferSource(); s.buffer = this._noiseBuf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 180; const g = c.createGain(); g.gain.value = 0.045; s.connect(f).connect(g).connect(gain); s.start(); return s; });
+      },
+      3: () => { // CAM 3 tranh: gần như im lặng tuyệt đối, chỉ 1 dao động rất nhỏ tạo cảm giác "có ai đang nhìn"
+        add(() => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 60; const g = c.createGain(); g.gain.value = 0.018; o.connect(g).connect(gain); o.start(); return o; });
+      },
+      4: () => { // CAM 4 phòng tượng sáp lớn: cộng hưởng phòng lớn + rung nhẹ như sáp/vải cử động xa
+        add(() => { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 33; const g = c.createGain(); g.gain.value = 0.07; o.connect(g).connect(gain); o.start(); return o; });
+        add(() => { const s = c.createBufferSource(); s.buffer = this._noiseBuf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.8; const g = c.createGain(); g.gain.value = 0.035; s.connect(f).connect(g).connect(gain); s.start(); return s; });
+      },
+      5: () => { // CAM 5 góc trần phòng bảo vệ: cùng "bản sắc âm" với phòng bảo vệ thật (gần, không vọng âm)
+        add(() => { const s = c.createBufferSource(); s.buffer = this._noiseBuf; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 220; const g = c.createGain(); g.gain.value = 0.05; s.connect(f).connect(g).connect(gain); s.start(); return s; });
+        add(() => { const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 7800; const g2 = c.createGain(); g2.gain.value = 0.003; o2.connect(g2).connect(gain); o2.start(); return o2; }); // tiếng rè CRT, như _ambient() phòng thật
+      },
+      null: () => { // phòng bảo vệ thật (không qua CCTV): dùng _ambient() nền đã có, không thêm lớp riêng
+      },
+    };
+    (profile[cam] || profile[null])();
+    this._ambLayer = { nodes, gain };
+    gain.gain.setTargetAtTime(0.16 * baseLevel, c.currentTime, 0.5);
+    this._ambLevel = baseLevel;
+  }
+
+  _setAmbSilence(silence) {
+    if (!this._ambLayer || !this.ctx) return;
+    const baseLevel = 1 - Math.max(0, Math.min(1, silence));
+    if (baseLevel === this._ambLevel) return;
+    this._ambLevel = baseLevel;
+    this._ambLayer.gain.gain.setTargetAtTime(0.16 * baseLevel, this.ctx.currentTime, 0.8);
+  }
+
+  // Phase 7.3 Dynamic Silence: dìm lớp âm nền xuống gần 0 ngay lập tức (im lặng đột ngột trước/trong một
+  // cú sốc lớn), rồi tự phục hồi dần về mức hiện tại sau `recoverMs`. amount ∈ [0,1] (1 = im lặng hoàn toàn).
+  // Chỉ ảnh hưởng lớp ambience trình diễn — không chạm game.js, không đổi luật chơi.
+  duckAmbience(amount = 1, recoverMs = 2000) {
+    if (!this._ambLayer || !this.ctx) return;
+    const c = this.ctx, t = c.currentTime, g = this._ambLayer.gain;
+    const target = 0.16 * (this._ambLevel ?? 1) * (1 - Math.max(0, Math.min(1, amount)));
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(Math.max(0.0001, target), t, 0.05);
+    g.gain.setTargetAtTime(0.16 * (this._ambLevel ?? 1), t + recoverMs / 3000, recoverMs / 3000);
+  }
 }

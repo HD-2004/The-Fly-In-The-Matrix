@@ -188,7 +188,7 @@ const hud = $('#hud'), roomUI = $('#roomUI'), monitorUI = $('#monitorUI'), tip =
 function show(el, on) { el.classList.toggle('hidden', !on); }
 
 function setMode(m) {
-  if (mode === 'monitor' && m !== 'monitor') resetView(); // Req 4.15
+  if (mode === 'monitor' && m !== 'monitor') { resetView(); sfx.setCameraAmbience?.(null); } // Req 4.15; Phase 7.2: rời CCTV -> về nền phòng bảo vệ thật
   mode = m;
   show(hud, ['room', 'rear', 'monitor'].includes(m));
   show(roomUI, m === 'room' || m === 'rear');
@@ -335,6 +335,7 @@ function selectCam(cam) {
   if (!use3d) mainFeedMat.map = feedTex[cam];
   fx.noise = 1;
   sfx.switchCam();
+  sfx.setCameraAmbience?.(cam); // Phase 7.2: mỗi camera có lớp âm nền riêng (presentation, không đổi gameplay)
   game.viewCam(cam);
   game.setWatching(mode === 'monitor' ? activeCam : null);
 }
@@ -364,6 +365,7 @@ function enterMonitor() {
   if (!use3d) mainFeedMat.map = feedTex[activeCam];
   fx.noise = 0.8;
   sfx.switchCam();
+  sfx.setCameraAmbience?.(activeCam);
   game.viewCam(activeCam);
   game.setWatching(mode === 'monitor' ? activeCam : null);
 }
@@ -522,6 +524,7 @@ game.emit = (type, d) => {
     paintingPrevMode = ['room', 'rear', 'monitor'].includes(mode) ? mode : 'room';
     if (mode !== 'rear') { sfx.creak(); setMode('rear'); }
     room3d?.showPainting(true, 0);
+    sfx.duckAmbience?.(1.0, 2400); // Phase 7.3: im lặng đột ngột ngay trước cú sốc, phục hồi dần trong 2,4s
     sfx.jumpscare(); fx.noise = 1;
   } else if (type === 'painting_end') {
     const prev = paintingPrevMode;
@@ -534,9 +537,9 @@ game.emit = (type, d) => {
   } else if (type === 'reported') { sfx.report(); toast(`Đã ghi nhận báo cáo (${game.reported}/${game.cfg.need})`); }
   else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6 * flashScale(); toast('Không có gì cả! Hệ thống bị tê liệt 5 giây'); } // cả khi d.roam
   else if (type === 'brain_lost') { sfx.error(); toast('Mất não ruồi ở CAM 4', 3000); }
-  else if (type === 'cam4_destroyed') { sfx.smash(); fx.noise = 1; }
+  else if (type === 'cam4_destroyed') { sfx.smash(); fx.noise = 1; sfx.duckAmbience?.(1.0, 2000); }
   else if (type === 'cam4_restored') { toast('CAM 4 đã khôi phục tín hiệu', 3000); }
-  else if (type === 'roam_lunge') { sfx.scream(); fx.noise = 1; roamNoiseUntil = elapsed + LUNGE_HIT + LUNGE_HOLD; } // Req 15.13
+  else if (type === 'roam_lunge') { sfx.scream(); fx.noise = 1; roamNoiseUntil = elapsed + LUNGE_HIT + LUNGE_HOLD; sfx.duckAmbience?.(1.0, 2200); } // Req 15.13
   else if (type === 'brain') {
     sfx.brainAlert();
     toast(`NÃO RUỒI phát hiện bất thường ở CAM ${d.cam}! (${game.reported}/${game.cfg.need})`, 3500);

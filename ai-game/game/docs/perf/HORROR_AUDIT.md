@@ -1,0 +1,86 @@
+# HORROR_AUDIT — theo New GAME Fix.md (Night Shift of Horror overhaul)
+
+Phạm vi file gốc: 19 phase, ước tính nhiều tuần công việc sáng tạo (lighting, audio, animation,
+cinematic, accessibility, QA). Đây là audit Stage 1 + phần đã triển khai thật trong lượt này
+(Stage 2-3, phần hẹp và an toàn nhất: Phase 7.2 Layered Ambience, Phase 7.3 Dynamic Silence).
+KHÔNG claim đã hoàn tất toàn bộ plan — xem mục 4 cho danh sách chưa làm.
+
+## 1. Trạng thái thực tế trước khi sửa (Stage 1 — audit)
+
+Đọc trực tiếp `src/audio.js`, `src/main.js` tại commit `cce6cb4` (trước khi sửa lượt này):
+
+- `audio.js`: toàn bộ âm thanh tổng hợp bằng WebAudio (`tone`, `noise`), KHÔNG có lớp ambience phân theo
+  camera. `_ambient()` chỉ chạy 1 lần khi `init()`, dùng chung cho mọi màn hình — không phân biệt CAM 1
+  (sân mưa) với CAM 3 (phòng tranh yên tĩnh) hay CAM 5 (góc trần phòng bảo vệ).
+- `main.js`: `selectCam`/`enterMonitor` chỉ gọi `sfx.switchCam()` (hiệu ứng chuyển kênh ngắn), không có
+  âm nền liên tục theo camera đang xem.
+- 2 file MP3 trong `sound/` (`SoundDay1AndDay2.MP3`, `SoundDay3.mp3`) không được `audio.js` hay `main.js`
+  tham chiếu ở đâu — xác nhận lại phát hiện của đợt review trước.
+- Không có "dynamic silence": `painting_start`, `cam4_destroyed`, `roam_lunge` chạy `sfx.jumpscare()`/
+  `sfx.smash()`/`sfx.scream()` ngay lập tức, không có khoảng lặng trước hoặc sau.
+
+## 2. Đã triển khai trong lượt này (Phase 7.2 + 7.3, giới hạn)
+
+### Phase 7.2 — Layered ambience theo camera
+
+Thêm `Sfx.setCameraAmbience(cam, { silence })` trong `audio.js`: mỗi camera (1-5, hoặc `null` cho phòng
+bảo vệ thật) có 1 hồ sơ âm nền riêng, tổng hợp bằng oscillator/noise có sẵn, không cần asset mới:
+
+| Camera | Hồ sơ âm |
+|---|---|
+| CAM 1 (sân ngoài) | noise bandpass 3200Hz (mưa) + sine 38Hz (nền trầm xa) |
+| CAM 2 (hành lang tượng sáp) | sine 44Hz (vọng âm trầm) + noise lowpass 180Hz rất nhỏ |
+| CAM 3 (tranh) | chỉ 1 sine 60Hz cực nhỏ (gain 0,018) — gần như im lặng tuyệt đối |
+| CAM 4 (phòng tượng sáp lớn) | sine 33Hz (cộng hưởng phòng lớn) + noise bandpass 900Hz nhỏ |
+| CAM 5 (góc trần phòng bảo vệ) | cùng "chữ ký âm" với phòng bảo vệ thật (noise lowpass 220Hz + sawtooth rè CRT 7800Hz) |
+| `null` (phòng bảo vệ thật) | dùng nền `_ambient()` đã có từ trước, không thêm lớp riêng |
+
+Gọi từ `main.js` tại 3 điểm camera đổi: `selectCam()`, `enterMonitor()`, và trong `setMode()` khi rời
+`monitor` (trả về `null`). Chuyển lớp có fade-out/fade-in (`setTargetAtTime`, ~0,5-0,6s), không cắt đột ngột.
+
+### Phase 7.3 — Dynamic silence (aftermath)
+
+Thêm `Sfx.duckAmbience(amount, recoverMs)`: dìm ambience hiện tại gần về 0 ngay lập tức, tự phục hồi dần
+trong `recoverMs`. Gọi tại 3 sự kiện lớn đã có trong `game.emit` (`main.js`):
+- `painting_start` → duck 2400ms (ngay trước `sfx.jumpscare()`).
+- `cam4_destroyed` → duck 2000ms.
+- `roam_lunge` → duck 2200ms.
+
+Đây chỉ là presentation: không sửa `game.js`, không đổi thời điểm/điều kiện các sự kiện này xảy ra, không
+thêm gameplay RNG mới. Không vi phạm nguyên tắc Phase 16 ("rendering không tự tạo luật chơi").
+
+## 3. Xác minh
+
+- `npm test`: 55/55 pass (không có test nào chạm `audio.js`/`main.js` nên đây chỉ xác nhận KHÔNG làm vỡ
+  `game.js`, không xác nhận hiệu ứng âm thanh đúng — cần nghe trực tiếp để xác nhận).
+- `npm run build`: thành công, không lỗi.
+- KHÔNG tự claim "nghe hay hơn" — đó là đánh giá chủ quan cần người chơi thật xác nhận (xem mục 4,
+  PLAYTEST_REPORT chưa làm).
+
+## 4. CHƯA làm — phần lớn của plan (19 phase)
+
+Phạm vi gốc rất lớn. Những phần sau CHƯA được triển khai trong lượt này, trạng thái NOT_TESTED/BLOCKED:
+
+- Phase 2 (Horror Director/tension state machine): chưa có kiến trúc riêng, mới làm thủ công 2 hàm.
+- Phase 3 (Security office overhaul: vật liệu cũ, ánh sáng, rear-facing fear, ảnh cựu bảo vệ, CRT thứ 6).
+- Phase 4 (camera-specific horror design chi tiết cho cả 5 camera: composition, animation nhân vật).
+- Phase 5 (wax material, facial design, Blender repair — cần Blender, không có trong máy này).
+- Phase 6 (lighting & environmental art toàn diện).
+- Phase 8 (CCTV/analog horror presentation: scanline, chromatic aberration theo phân loại sự kiện).
+- Phase 9 (Fly_Brain narrative polish).
+- Phase 10 (Roaming_Scare redirection — biến thể tư thế/âm thanh).
+- Phase 11 (Jumpscare direction hệ thống hoá theo level 0-5).
+- Phase 12 (Ending cinematic overhaul be1/be2/be3/good storyboard chi tiết).
+- Phase 13 (Gameplay pacing experiments — CHỦ ĐỘNG CHƯA LÀM vì cần tách cấu hình riêng và quyết định
+  thiết kế của người chơi, không tự đổi quota/thời lượng).
+- Phase 15 (Accessibility audit toàn diện cho mọi hiệu ứng).
+- Phase 17 (Testing/QA mở rộng: event scheduling test, camera QA ảnh chụp, playtest thật).
+- Phase 18 Stage 4-11.
+
+## 5. Khuyến nghị
+
+Plan này cần nhiều lượt làm việc tách biệt, có xác nhận từng phần bằng cách chơi thử thật (không chỉ đọc
+code), vì phần lớn giá trị là cảm nhận chủ quan (nhịp sợ, âm thanh có "đáng sợ" không). Đề xuất thứ tự
+tiếp theo nếu tiếp tục: (1) tự chơi thử để nghe ambience mới, góp ý chỉnh mức âm lượng/tần số; (2) làm
+Phase 3.3 (rear-facing fear) — việc nhỏ, rõ ràng, tác động lớn; (3) Phase 12 (ending cinematic) từng
+ending một, có thể giao subagent độc lập mỗi ending vì chúng không phụ thuộc nhau.
