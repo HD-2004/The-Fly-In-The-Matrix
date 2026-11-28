@@ -1,5 +1,23 @@
 # Mapping: model 3D gốc tải về (Downloads) → asset đang dùng trong game
 
+## ⚠️ 6 file gốc KHÔNG nằm trong git (vượt giới hạn 100 MB của GitHub)
+
+Các file sau vẫn nằm trên đĩa trong `asset-src/downloads_raw/` nhưng đã bị gỡ khỏi lịch sử git (push đầu
+tiên bị GitHub từ chối: `antique_classical_pedestal_stands_type_d.glb` 174 MB, `hollow_warrior...` 111 MB
+vượt giới hạn cứng 100 MB; còn lại gần giới hạn cảnh báo 50 MB) và được thêm vào `.gitignore`:
+
+- `antique_classical_pedestal_stands_type_d.glb` (174 MB)
+- `hollow_warrior__cursed_empty_knight_armor.glb` (111 MB)
+- `medieval_axe.glb` (55,9 MB)
+- `weathered_fluorescent_lightlamp_-_4096px2.glb` (50,4 MB)
+- `generic_leather_glove.glb` (43,8 MB)
+- `HorrorKit-V2.0/Mesh/GLB_GLTF/HorrorKit-2.0.glb` (40,2 MB)
+
+Nếu máy khác clone repo này, 6 file trên sẽ KHÔNG có sẵn. Chúng chỉ cần thiết để tái tạo lại (ví dụ giảm
+mặt lại) bản dùng trong game — bản đã xử lý (`public/assets/props/*.glb`, đều dưới 4 MB) vẫn nằm trong git
+đầy đủ và không bị ảnh hưởng. Nếu cần làm việc với bản gốc, tải lại từ nguồn ban đầu hoặc xin file trực
+tiếp từ máy đã tải (xem từng dòng mapping dưới đây để biết asset gốc là gì).
+
 Nguồn: `C:\Users\quany\Downloads` (vào ngày đọc). Toàn bộ file dưới đây là **bản gốc chưa xử lý**
 (chưa giảm mặt / chưa nén), copy nguyên trạng vào `asset-src/downloads_raw/` để agent và người sau có thể
 tái tạo lại hoặc xử lý lại asset đang dùng trong `public/assets/`.
