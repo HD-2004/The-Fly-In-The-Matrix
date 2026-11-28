@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import {
-  Game, CAM4_DEADLINE, CAM4_TURN, ROAM_MIN, ROAM_MAX, ROAM_DURATION, LUNGE_HIT, ROAM_CAMS,
+  Game, CAM4_DEADLINE, CAM4_TURN, ROAM_MIN, ROAM_MAX, ROAM_DURATION, ROAM_APPROACH, LUNGE_HIT, LUNGE_HOLD, ROAM_CAMS,
 } from '../src/game.js';
 import { mulberry32, collectEvents } from './helpers.mjs';
 
@@ -86,7 +86,10 @@ test('Property 12: lịch Roaming_Scare trong lúc CAM4_Destroyed', () => {
           } else if (type === 'roam_end') {
             assert.ok(cur && cur.cam === data.cam, `roam_end lạ: ${JSON.stringify(data)}`);
             const dur = elapsed - cur.at;
-            const max = cur.lunged ? ROAM_DURATION + LUNGE_HIT + 2 * STEP : ROAM_DURATION + STEP;
+            // Quá 5 giây chỉ khi Approach_Phase (tối đa 2 giây) hoặc Lunge (1,0 giây) đang chạy: < 8 giây.
+            const max = cur.lunged
+              ? ROAM_DURATION + ROAM_APPROACH + LUNGE_HIT + LUNGE_HOLD + 2 * STEP
+              : ROAM_DURATION + ROAM_APPROACH + STEP;
             assert.ok(dur <= max + EPS, `lần xuất hiện ở CAM ${cur.cam} kéo dài ${dur}s (lunged=${cur.lunged})`);
             last = { cam: cur.cam, kind: cur.kind, reason: data.reason };
             cur = null;

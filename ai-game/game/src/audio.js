@@ -80,6 +80,17 @@ export class Sfx {
   thunder() { this.noise(2.4, 130, 0.65, 'lowpass'); }
   creak() { this.tone(180, 0.5, 'sawtooth', 0.07, 90); }
   jumpscare() { this.noise(1.2, 3000, 0.7, 'highpass'); this.tone(90, 1.2, 'sawtooth', 0.5, 40); }
+  // Tiếng thét chói ~1 giây cho cú lao của Roaming_Scare: nhiễu dải cao + các tone lệch nhau trượt tần số.
+  scream() {
+    if (!this.ctx) return;
+    this.noise(1.0, 2600, 0.75, 'bandpass');
+    this.noise(0.9, 5200, 0.45, 'highpass');
+    this.tone(880, 1.0, 'sawtooth', 0.3, 1320);
+    this.tone(1245, 0.95, 'square', 0.16, 1760);
+    this.tone(1660, 0.9, 'sawtooth', 0.14, 2350);
+    this.tone(70, 1.0, 'sawtooth', 0.45, 35); // nền trầm dồn dập
+    setTimeout(() => { this.tone(1500, 0.5, 'sawtooth', 0.2, 900); this.noise(0.5, 3400, 0.4, 'bandpass'); }, 450);
+  }
   // Tiếng kính/camera vỡ (CAM 4 bị phá).
   smash() {
     this.noise(0.08, 4200, 0.6, 'highpass');

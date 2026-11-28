@@ -51,5 +51,113 @@
                       "from":  "cam5_idle",
                       "size":  "1536x864",
                       "prompt":  "Edit this image. Add a very tall, thin, pale mannequin standing in the dark corner right behind the guard\u0027s chair, its back turned to the guard, arms slightly bent. Keep everything else exactly the same."
-                  }
+                  },
+    "cam3_p00":  {
+                     "size":  "1024x1536",
+                     "prompt":  "A 19th-century Victorian fashion plate illustration, hand-colored engraving style, looks like a genuine period print. A full-length lady in a wide crinoline gown with a fitted bodice and lace collar, standing in a simple drawing-room setting. Clearly drawn face with distinct eyes, nose and mouth looking at the viewer, both hands and both feet visible. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p01":  {
+                     "size":  "1024x1536",
+                     "prompt":  "An antique Victorian portrait photograph, albumen print look, sepia tones, looks like a genuine 19th-century studio photo. A gentleman with a neat moustache in a dark frock coat and waistcoat, seated on a carved wooden chair, shown from the knees up, hands resting on his knees, facing the camera, plain studio backdrop. Clearly visible eyes, nose, mouth and hands. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p02":  {
+                     "size":  "1024x1024",
+                     "prompt":  "An antique Victorian portrait photograph, albumen print look, sepia tones, looks like a genuine 19th-century studio photo. A young girl with long hair tied with a ribbon, wearing a high-collared dress, bust portrait with her hands folded in front of her chest, facing the camera, plain studio backdrop. Clearly visible eyes, nose, mouth and hands. Subject centered, head and shoulders fill the middle of a square image so it can be cropped to an oval. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p03":  {
+                     "size":  "1536x1024",
+                     "prompt":  "A Victorian-era oil painting of a Victorian parlor interior: a marble fireplace with a mantel clock in the center, a tall upholstered armchair beside it, patterned wallpaper, a rug and a small side table, no people. Clear large shapes for the main objects, looks like a genuine 19th-century painting with visible but crisp brushwork. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p04":  {
+                     "size":  "1024x1024",
+                     "prompt":  "An antique Victorian portrait photograph, albumen print look, sepia tones, looks like a genuine 19th-century studio photo. An old man with large white mutton-chop whiskers and a bald crown, in a dark coat and cravat, bust portrait with one hand resting on his lapel, facing the camera, plain studio backdrop. Clearly visible eyes, nose, mouth and hands. Subject centered, head and shoulders fill the middle of a square image so it can be cropped to an oval. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p05":  {
+                     "size":  "1024x1536",
+                     "prompt":  "A Victorian-era oil painting of a Victorian hallway: a wooden staircase with a carved banister rising toward a tall window with daylight, wood-paneled walls and a patterned runner on the floor, no people. Clear large shapes for the main objects, looks like a genuine 19th-century painting with visible but crisp brushwork. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p06":  {
+                     "size":  "1024x1024",
+                     "prompt":  "An antique Victorian portrait photograph, albumen print look, sepia tones, looks like a genuine 19th-century studio photo. A lady wearing a wide-brimmed hat with feathers and a dark high-necked dress, bust portrait with her gloved hands clasped in front of her, facing the camera, plain studio backdrop. Clearly visible eyes, nose, mouth and hands. Subject centered, head and shoulders fill the middle of a square image so it can be cropped to an oval. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p07":  {
+                     "size":  "1024x1536",
+                     "prompt":  "An antique Victorian portrait photograph, albumen print look, sepia tones, looks like a genuine 19th-century studio photo. A young boy in a sailor suit with a wide collar and short trousers, standing full-length next to a small pedestal, arms at his sides, facing the camera, plain studio backdrop. Clearly visible eyes, nose, mouth and hands. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p08":  {
+                     "size":  "1024x1536",
+                     "prompt":  "A 19th-century Victorian fashion plate illustration, hand-colored engraving style, looks like a genuine period print. A full-length gentleman in a black tailcoat and top hat, white waistcoat and cravat, holding a walking cane, standing in a simple drawing-room setting. Clearly drawn face with distinct eyes, nose and mouth looking at the viewer, both hands and both feet visible. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p09":  {
+                     "size":  "1536x1024",
+                     "prompt":  "A Victorian-era oil painting of a landscape: a formal garden with a still pond in the foreground, a white gazebo on the far bank, trimmed hedges and tall trees under a soft sky, no people. Clear large shapes for the main objects, looks like a genuine 19th-century painting with visible but crisp brushwork. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p10":  {
+                     "size":  "1024x1024",
+                     "prompt":  "An antique Victorian portrait photograph, albumen print look, sepia tones, looks like a genuine 19th-century studio photo. A gentleman with slicked hair wearing a monocle in his right eye, a high collar and a dark coat, bust portrait with one hand holding his lapel, facing the camera, plain studio backdrop. Clearly visible eyes, nose, mouth and hands. Subject centered, head and shoulders fill the middle of a square image so it can be cropped to an oval. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p11":  {
+                     "size":  "1024x1536",
+                     "prompt":  "A Victorian-era oil painting of a Victorian dining room: a long dark wooden table with lit candles in silver candlesticks seen down its length, high-backed chairs on both sides, a tall window with heavy curtains at the far end, no people. Clear large shapes for the main objects, looks like a genuine 19th-century painting with visible but crisp brushwork. Sharp, highly detailed, in focus, no blur, no motion blur. Strong tonal contrast that stays readable in grayscale. Flat front view of the canvas only, no frame, no wall, no text, no signature, no watermark."
+                 },
+    "cam3_p00_pose":  {
+                          "from":  "cam3_p00",
+                          "size":  "1024x1536",
+                          "prompt":  "Edit this image. Same image, only change the pose of the person: raise the right hand to the chest. Keep the same person, face, clothing, background, lighting, composition, art style, sharpness and canvas size exactly the same."
+                      },
+    "cam3_p01_pose":  {
+                          "from":  "cam3_p01",
+                          "size":  "1024x1536",
+                          "prompt":  "Edit this image. Same image, only change the pose of the person: turn the head to the left. Keep the same person, face, clothing, background, lighting, composition, art style, sharpness and canvas size exactly the same."
+                      },
+    "cam3_p02_pose":  {
+                          "from":  "cam3_p02",
+                          "size":  "1024x1024",
+                          "prompt":  "Edit this image. Same image, only change the pose of the person: tilt the head to the right and lift one hand to touch the cheek. Keep the same person, face, clothing, background, lighting, composition, art style, sharpness and canvas size exactly the same."
+                      },
+    "cam3_p04_pose":  {
+                          "from":  "cam3_p04",
+                          "size":  "1024x1024",
+                          "prompt":  "Edit this image. Same image, only change the pose of the person: turn the head to the left. Keep the same person, face, clothing, background, lighting, composition, art style, sharpness and canvas size exactly the same."
+                      },
+    "cam3_p06_pose":  {
+                          "from":  "cam3_p06",
+                          "size":  "1024x1024",
+                          "prompt":  "Edit this image. Same image, only change the pose of the person: raise the right hand to the chest. Keep the same person, face, clothing, background, lighting, composition, art style, sharpness and canvas size exactly the same."
+                      },
+    "cam3_p07_pose":  {
+                          "from":  "cam3_p07",
+                          "size":  "1024x1536",
+                          "prompt":  "Edit this image. Same image, only change the pose of the person: lift one arm straight out and point at the viewer. Keep the same person, face, clothing, background, lighting, composition, art style, sharpness and canvas size exactly the same."
+                      },
+    "cam3_p08_pose":  {
+                          "from":  "cam3_p08",
+                          "size":  "1024x1536",
+                          "prompt":  "Edit this image. Same image, only change the pose of the person: lift one arm and raise the top hat slightly off the head. Keep the same person, face, clothing, background, lighting, composition, art style, sharpness and canvas size exactly the same."
+                      },
+    "cam3_p10_pose":  {
+                          "from":  "cam3_p10",
+                          "size":  "1024x1024",
+                          "prompt":  "Edit this image. Same image, only change the pose of the person: turn the head to the right. Keep the same person, face, clothing, background, lighting, composition, art style, sharpness and canvas size exactly the same."
+                      },
+    "cam3_p03_intruder":  {
+                              "from":  "cam3_p03",
+                              "size":  "1536x1024",
+                              "prompt":  "Edit this image. Add one Victorian person into the scene: a lady in a wide crinoline gown with a fitted bodice and lace collar, standing beside the fireplace, painted in the same style and lighting, looking straight at the viewer, face sharp and clear. Keep everything else exactly the same."
+                          },
+    "cam3_p05_intruder":  {
+                              "from":  "cam3_p05",
+                              "size":  "1024x1536",
+                              "prompt":  "Edit this image. Add one Victorian person into the scene: a young boy in a sailor suit with a wide collar and short trousers, standing in the middle of the staircase, painted in the same style and lighting, looking at the viewer, face sharp and clear. Keep everything else exactly the same."
+                          },
+    "cam3_p09_intruder":  {
+                              "from":  "cam3_p09",
+                              "size":  "1536x1024",
+                              "prompt":  "Edit this image. Add one Victorian person into the scene: a gentleman in a black tailcoat and top hat, standing by the pond, small and far away, painted in the same style and lighting, looking at the viewer. Keep everything else exactly the same."
+                          },
+    "cam3_p11_intruder":  {
+                              "from":  "cam3_p11",
+                              "size":  "1024x1536",
+                              "prompt":  "Edit this image. Add one Victorian person into the scene: a lady wearing a wide-brimmed hat with feathers and a dark high-necked dress, seated at the far end of the dining table, painted in the same style and lighting, looking at the viewer, face sharp and clear. Keep everything else exactly the same."
+                          }
 }

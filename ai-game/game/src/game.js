@@ -18,7 +18,8 @@ export const PAINTING_EVENT = 3.0; // thời lượng jumpscare Painting_Woman, 
 export const CAM4_TURN = 1.5; // cảnh quay đầu + phá CAM 4, Night_Timer vẫn chạy
 export const CAM4_OUTAGE = 60;
 export const ROAM_MIN = 10, ROAM_MAX = 20, ROAM_DURATION = 5, ROAM_RETRY = 3;
-export const LUNGE_DELAY = 1, LUNGE_HIT = 0.2;
+export const ROAM_APPROACH = 2; // Approach_Phase (Req 15.12)
+export const LUNGE_HIT = 0.2, LUNGE_HOLD = 0.8; // Lunge tổng 1,0 giây (Req 15.13)
 export const ROAM_CAMS = [1, 2, 3, 5];
 
 // Bảng biến thể Anomaly (Req 9.2, 10.3, 11.3, 12.2). Renderer và test dùng chung.
@@ -34,7 +35,14 @@ export const CAM1_BUSHES = 8;
 export const CAM2_AGES = ['child', 'adult', 'old'];
 export const CAM2_SEXES = ['m', 'f'];
 export const CAM2_FORMS = ['full', 'half', 'head', 'parts'];
-export const CAM3_TYPES = ['eyes', 'body', 'swap'];
+// CAM 3 (Req 11.1, 11.3, 11.4): 12 bức gồm Figure_Painting và Scene_Painting.
+export const CAM3_KINDS = ['figure', 'figure', 'figure', 'scene', 'figure', 'scene',
+                           'figure', 'figure', 'figure', 'scene', 'figure', 'scene'];
+export const CAM3_FIGURES = CAM3_KINDS.flatMap((k, i) => (k === 'figure' ? [i] : [])); // [0,1,2,4,6,7,8,10]
+export const CAM3_SCENES = CAM3_KINDS.flatMap((k, i) => (k === 'scene' ? [i] : []));   // [3,5,9,11]
+export const CAM3_TYPES = ['eyes', 'body', 'swap', 'pose', 'intrude'];
+// Scene_Painting đích → Figure_Painting nguồn cố định của nhân vật xâm nhập (loại intrude).
+export const CAM3_INTRUDER_SRC = { 3: 0, 5: 7, 9: 8, 11: 6 };
 export const CAM4_TYPES = ['axe', 'swap', 'move'];
 
 // Game_Clock (giây kể từ 00:00:00): mỗi đêm chạy từ 00:00:00 đến 06:00:00 bất kể thời lượng.
@@ -148,7 +156,13 @@ export class Game {
     switch (cam) {
       case 1: return { bush: this.pickIndex(CAM1_BUSHES) };
       case 2: return { age: pick(CAM2_AGES), sex: pick(CAM2_SEXES), form: pick(CAM2_FORMS), pos: this.pickIndex(CAM2_POSITIONS.length) };
-      case 3: { const type = pick(CAM3_TYPES); const [a, b] = this.pickPair(0, CAM3_PORTRAITS); return { type, a, b }; }
+      case 3: {
+        const type = pick(CAM3_TYPES);
+        if (type === 'swap') { const [a, b] = this.pickPair(0, CAM3_PORTRAITS); return { type, a, b }; }
+        if (type === 'intrude') { const a = CAM3_SCENES[this.pickIndex(CAM3_SCENES.length)]; return { type, a, b: CAM3_INTRUDER_SRC[a] }; }
+        const a = CAM3_FIGURES[this.pickIndex(CAM3_FIGURES.length)]; // eyes | body | pose
+        return { type, a, b: a };
+      }
       case 4: { const type = pick(CAM4_TYPES); const [a, b] = this.pickPair(1, 7); return { type, a, b, spot: this.pickIndex(CAM4_SPOTS.length) }; }
       default: return {};
     }
@@ -308,23 +322,27 @@ export class Game {
       r.nextAt += ROAM_MIN + (ROAM_MAX - ROAM_MIN) * this.rng();
     }
 
-    // 2. Lần xuất hiện đang hiển thị (Req 15.12–15.15).
+    // 2. Lần xuất hiện đang hiển thị (Req 15.12–15.15, 15.25).
     const a = r.active;
     if (a) {
-      a.t += dt;
       if (a.lunging != null) {
+        // Lunge: Lunge_Hit + Lunge_Hold = 1,0 giây, không tạo Extra (Req 15.13).
         a.lunging += dt;
-        if (a.lunging >= LUNGE_HIT) this.endActive('lunge');
+        if (a.lunging >= LUNGE_HIT + LUNGE_HOLD) this.endActive('lunge');
       } else if (this.watching === a.cam) {
-        a.lunge = (a.lunge ?? 0) + dt;
-        if (a.lunge >= LUNGE_DELAY) {
+        // Approach_Phase: xem liên tục ROAM_APPROACH giây thì lao (Req 15.12).
+        a.approach = (a.approach ?? 0) + dt;
+        if (a.approach >= ROAM_APPROACH) {
           a.lunging = 0;
+          a.approach = null;
           this.emit('roam_lunge', { cam: a.cam });
         }
       } else {
-        a.lunge = null; // Req 15.14: rời camera thì hủy
+        a.approach = null; // Req 15.14: rời camera thì hủy, về điểm xa
       }
-      if (r.active === a && a.lunging == null && a.t >= ROAM_DURATION) this.endActive('timeout'); // không tạo Extra (15.15)
+      a.t += dt;
+      // Không bị cắt bởi 5 giây khi Approach_Phase hoặc Lunge đang chạy (Req 15.15, 15.25).
+      if (r.active === a && a.lunging == null && a.approach == null && a.t >= ROAM_DURATION) this.endActive('timeout');
     }
 
     // 3. Pending_Extra: thử lại mỗi ROAM_RETRY giây.
@@ -356,7 +374,7 @@ export class Game {
   }
 
   show(cam, kind) {
-    this.roam.active = { cam, kind, t: 0, lunge: null, lunging: null };
+    this.roam.active = { cam, kind, t: 0, approach: null, lunging: null };
     this.emit('roam_show', { cam, kind });
   }
 
@@ -464,7 +482,7 @@ export class Game {
   setWatching(cam) {
     this.watching = cam ?? null;
     const a = this.roam?.active;
-    if (a && this.watching !== a.cam && a.lunging == null) a.lunge = null;
+    if (a && this.watching !== a.cam && a.lunging == null) a.approach = null; // Req 15.14
   }
 
   // Người chơi chuyển sang xem `cam`.
@@ -488,7 +506,7 @@ export class Game {
       variant: a?.variant ?? null,
       stage: a?.stage ?? null,
       stageT: cam === 4 ? this.turnT : (this.painting?.t ?? 0),
-      roam: r && r.cam === cam ? { kind: r.kind, t: r.t, lunging: r.lunging } : null,
+      roam: r && r.cam === cam ? { kind: r.kind, t: r.t, approach: r.approach, lunging: r.lunging } : null,
       paintingGone: cam === 3 && this.painting ? this.painting.idx : null,
     };
   }

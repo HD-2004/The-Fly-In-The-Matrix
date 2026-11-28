@@ -1,7 +1,7 @@
 ﻿import { FW, FH, drawMannequin, drawHand, drawMinhBack, CAM2_DOOR, CAM3_EYES, CAM4_STATUES, rng } from './art.js';
 
 const NAMES = {
-  1: 'CAM 1 - CỔNG VÀO',
+  1: 'CAM 01 - OUTDOOR',
   2: 'CAM 2 - HÀNH LANG',
   3: 'CAM 3 - PHÒNG TRANH',
   4: 'CAM 4 - PHÒNG HÌNH SÁP',

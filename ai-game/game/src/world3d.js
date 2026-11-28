@@ -1,10 +1,11 @@
-﻿// Cảnh 3D dựng hoàn toàn bằng code: phòng bảo vệ và CAM 4.
+// Cảnh 3D dựng hoàn toàn bằng code: phòng bảo vệ và CAM 4.
 // Lưu ý: ColorManagement tắt (xem main.js), mọi màu là giá trị thô như các cảnh 2D.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mkCanvas, rng, grain, stains } from './art.js';
-import { CAM2_POSITIONS, CAM3_PORTRAITS } from './game.js';
+import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD } from './game.js';
+import { zoomFov } from './view.js';
 
 // Nếu có file public/assets/victorian_lady.glb / victorian_gent.glb thì thay hình nhân dựng bằng code.
 async function tryLoadGlb(url) {
@@ -366,6 +367,7 @@ export function createCam4(renderer) {
   const camera = new THREE.PerspectiveCamera(56, W / H, 0.1, 40);
   camera.position.set(2.6, 4.7, 3.8);
   camera.lookAt(-0.2, 0.7, -1.7);
+  const view = makeView(camera);
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), new THREE.MeshStandardMaterial({ map: ctex(woodCanvas('#3a2a1a'), 5, 4), roughness: 0.6 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -1); scene.add(floor);
@@ -399,6 +401,7 @@ export function createCam4(renderer) {
     }
     return m;
   });
+  const glbYaw = statues.map(() => 0);
   const base = import.meta.env.BASE_URL + 'assets/';
   const fallback = tryLoadGlb(base + 'victorian_model.glb'); // 1 model dùng chung nếu thiếu file riêng
   for (const kind of ['lady', 'gent']) {
@@ -413,6 +416,7 @@ export function createCam4(renderer) {
         const s = 1.75 / Math.max(0.01, box.max.y - box.min.y);
         g.scale.setScalar(s); g.position.y = -box.min.y * s;
         g.rotation.y = (i * 0.9) % 6.28;
+        glbYaw[i] = g.rotation.y; // hướng mặt GLB = group.rotation.y + glbYaw (dùng khi quay đầu)
         m.group.children.slice().forEach((c) => c.removeFromParent());
         m.group.add(g);
       });
@@ -439,41 +443,78 @@ export function createCam4(renderer) {
   }
   poseAxe(0);
 
-  // Qua hậu kỳ CCTV (xám xanh) rồi vẽ lớp chữ lên trên
-  const rtRaw = new THREE.WebGLRenderTarget(W, H);
-  const rtOut = new THREE.WebGLRenderTarget(W, H);
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { t: { value: rtRaw.texture } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform sampler2D t; varying vec2 vUv;
-      void main(){ vec3 c = texture2D(t, vUv).rgb; float g = dot(c, vec3(0.3, 0.59, 0.11));
-        g = pow(clamp(g * 1.5, 0.0, 1.0), 0.85); gl_FragColor = vec4(g * 0.82, g, g * 0.86, 1.0); }`,
+  // Vị trí gốc của mọi tượng (Req 12.3, 15.6). GLB chỉ thay children nên group.position/rotation.y vẫn đúng.
+  const home = statues.map((m) => ({
+    pos: m.group.position.clone(),
+    yaw: m.group.rotation.y,
+    head: m.head.rotation.clone(),
   }));
-  const postScene = new THREE.Scene(); postScene.add(quad);
-  const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const overlayCanvas = mkCanvas(512, 288); // lớp chữ giữ 512x288
-  const overlayTex = new THREE.CanvasTexture(overlayCanvas);
-  const overlayScene = new THREE.Scene();
-  overlayScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: overlayTex, transparent: true, depthTest: false })));
+  const camHome = camera.position.clone();
+  const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+  function resetStatues() {
+    statues.forEach((m, i) => {
+      if (i === 0) return; // tượng cầm rìu do poseAxe đặt tư thế
+      m.group.position.copy(home[i].pos);
+      m.group.rotation.y = home[i].yaw;
+      m.head.rotation.copy(home[i].head);
+    });
+    statues[0].group.position.copy(home[0].pos);
+  }
+
+  // Áp biến thể Anomaly CAM 4 (Req 12.2) và cảnh quay đầu (Req 15.1).
+  function applyState(v, state) {
+    const variant = state?.variant ?? null;
+    const type = state ? variant?.type : 'axe'; // state undefined -> hành vi cũ (chỉ rìu)
+    resetStatues();
+    poseAxe(type === 'axe' ? ease(v) : 0);
+    const valid = (k) => Number.isInteger(k) && k >= 1 && k < statues.length;
+    if (type === 'swap' && v > 0.5 && valid(variant.a) && valid(variant.b) && variant.a !== variant.b) {
+      const A = statues[variant.a].group.position, B = statues[variant.b].group.position;
+      const ax = A.x, az = A.z;
+      A.x = B.x; A.z = B.z; B.x = ax; B.z = az;
+    } else if (type === 'move' && v > 0.5 && valid(variant.a) && CAM4_SPOTS[variant.spot]) {
+      const [sx, sz] = CAM4_SPOTS[variant.spot];
+      statues[variant.a].group.position.set(sx, 0, sz);
+    }
+    if (state?.stage === 'cam4turn') {
+      const p = Math.max(0, Math.min(1, (state.stageT ?? 0) / CAM4_TURN));
+      const k = ease(Math.min(1, p / 0.35)); // quay đầu trong ~35% đầu của pha
+      statues.forEach((m, i) => {
+        const g = m.group, dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z;
+        const target = Math.atan2(dx, dz) - glbYaw[i];
+        g.rotation.y += wrapAngle(target - g.rotation.y) * k;
+        // đầu ma-nơ-canh code: nhìn thẳng (bỏ lệch ngang) và ngẩng lên camera cao
+        const pitch = Math.atan2(camera.position.y - (g.position.y + 1.6), Math.hypot(dx, dz));
+        m.head.rotation.set(lerp(m.head.rotation.x, -Math.min(0.6, pitch), k), lerp(m.head.rotation.y, 0, k), 0);
+      });
+      return p;
+    }
+    return 0;
+  }
+
+  // Qua hậu kỳ CCTV (xám xanh) rồi vẽ lớp chữ lên trên. CAM 4 luôn vẽ cảnh 3D (lớp phủ đen của main.js che khi bị phá).
+  const cctv = makeCctv(renderer, scene, camera, W, H);
 
   function render(v, t, active, state) {
-    poseAxe(ease(v));
+    const turnP = applyState(v, state);
+    camera.position.copy(camHome);
+    if (turnP > 0.7) {
+      // rung camera nhẹ cuối pha quay đầu (sắp bị phá)
+      const s = 0.04 * ((turnP - 0.7) / 0.3);
+      camera.position.x += (Math.random() - 0.5) * s;
+      camera.position.y += (Math.random() - 0.5) * s;
+    }
     for (let i = 0; i < dustN; i++) {
       dustPos[i * 3 + 1] -= 0.0025; dustPos[i * 3] += Math.sin(t * 0.7 + i) * 0.0012;
       if (dustPos[i * 3 + 1] < 0) dustPos[i * 3 + 1] = 4;
     }
     dustGeo.attributes.position.needsUpdate = true;
     spot.intensity = 90 * (0.94 + Math.sin(t * 13) * 0.04);
-    const prev = renderer.autoClear;
-    renderer.setRenderTarget(rtRaw); renderer.clear(); renderer.render(scene, camera);
-    renderer.autoClear = false;
-    renderer.setRenderTarget(rtOut); renderer.clear();
-    renderer.render(postScene, ortho);
-    renderer.render(overlayScene, ortho);
-    renderer.setRenderTarget(null);
-    renderer.autoClear = prev;
+    cctv.draw(true, 0);
+    return 0; // độ tối khung (CAM 4 không có Roaming_Scare)
   }
-  return { texture: rtOut.texture, overlayCanvas, overlayTex, render };
+  return { ...cctv, ...view, scene, render };
 }
 
 
@@ -801,26 +842,37 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
 
 // ====================== Camera CCTV 3D dùng chung ======================
 // Bộ dựng hình chung: render cảnh -> xám xanh kiểu camera an ninh -> lớp chữ (REC, giờ).
-function makeCctv(renderer, scene, camera, W = 384, H = 216) {
-  const rtRaw = new THREE.WebGLRenderTarget(W, H);
+// CCTV_Filter (Req 21.9): nâng điểm đen nhẹ, khuếch đại 1,35 (cũ 1,5 làm bệt trắng từ 0,67), gamma 0,9.
+// `dark` ∈ [0, 1]: làm tối khung (đèn cảnh tắt trong Approach_Step); lớp chữ REC/giờ không bị ảnh hưởng.
+const CCTV_VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const CCTV_FRAG = `uniform sampler2D t; uniform float dark; varying vec2 vUv;
+  void main(){ vec3 c = texture2D(t, vUv).rgb; float g = dot(c, vec3(0.3, 0.59, 0.11));
+    g = clamp((g - 0.04) * 1.35, 0.0, 1.0);
+    g = pow(g, 0.9) * (1.0 - dark);
+    gl_FragColor = vec4(g * 0.82, g, g * 0.86, 1.0); }`;
+
+// Lõi CCTV không gắn cảnh: drawWith(scene, camera, active, dark). opts.samples = MSAA của rtRaw (chỉ WebGL2),
+// opts.overlayW/H = kích thước canvas lớp chữ.
+function makeCctvCore(renderer, W, H, { samples = 0, overlayW = 512, overlayH = 288 } = {}) {
+  const webgl2 = !!renderer?.capabilities?.isWebGL2;
+  const rtRaw = new THREE.WebGLRenderTarget(W, H, webgl2 && samples > 0 ? { samples } : {});
   const rtOut = new THREE.WebGLRenderTarget(W, H);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: { t: { value: rtRaw.texture } },
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform sampler2D t; varying vec2 vUv;
-      void main(){ vec3 c = texture2D(t, vUv).rgb; float g = dot(c, vec3(0.3, 0.59, 0.11));
-        g = pow(clamp(g * 1.5, 0.0, 1.0), 0.85); gl_FragColor = vec4(g * 0.82, g, g * 0.86, 1.0); }`,
+    uniforms: { t: { value: rtRaw.texture }, dark: { value: 0 } },
+    vertexShader: CCTV_VERT,
+    fragmentShader: CCTV_FRAG,
   }));
   const postScene = new THREE.Scene(); postScene.add(quad);
   const ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const overlayCanvas = mkCanvas(512, 288); // lớp chữ giữ 512x288
+  const overlayCanvas = mkCanvas(overlayW, overlayH);
   const overlayTex = new THREE.CanvasTexture(overlayCanvas);
   const overlayScene = new THREE.Scene();
   overlayScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: overlayTex, transparent: true, depthTest: false })));
-  function draw(active) {
+  function drawWith(scene, camera, active, dark = 0) {
+    quad.material.uniforms.dark.value = Math.max(0, Math.min(1, dark || 0));
     const prev = renderer.autoClear;
     renderer.setRenderTarget(rtRaw); renderer.clear();
-    if (active) renderer.render(scene, camera);
+    if (active && scene && camera) renderer.render(scene, camera);
     renderer.autoClear = false;
     renderer.setRenderTarget(rtOut); renderer.clear();
     renderer.render(postScene, ortho);
@@ -828,8 +880,59 @@ function makeCctv(renderer, scene, camera, W = 384, H = 216) {
     renderer.setRenderTarget(null);
     renderer.autoClear = prev;
   }
-  return { texture: rtOut.texture, overlayCanvas, overlayTex, draw };
+  return { texture: rtOut.texture, overlayCanvas, overlayTex, drawWith };
 }
+
+// Bộ CCTV gắn với một cảnh (ô nhỏ 384x216 mặc định). opts.samples mặc định 0.
+function makeCctv(renderer, scene, camera, W = 384, H = 216, opts = {}) {
+  const core = makeCctvCore(renderer, W, H, opts);
+  const draw = (active, dark = 0) => core.drawWith(scene, camera, active, dark);
+  return { texture: core.texture, overlayCanvas: core.overlayCanvas, overlayTex: core.overlayTex, draw };
+}
+
+// Main_Feed (Req 4.19, 21.6): một bộ CCTV dùng chung 1280x720, MSAA 4 (WebGL2), lớp chữ 1280x720.
+// render(scene, camera, overlayCanvas, active = true, darkness = 0):
+// - overlayCanvas: canvas lớp chữ đã vẽ; null/undefined hoặc chính `mainCctv.overlayCanvas` → dùng nguyên; canvas khác
+//   (vd. noiseCanvas cho No_Signal_Feed) → được vẽ giãn vào overlay 1280x720 (xóa trước).
+// - active: chỉ `false` (hoặc null) mới bỏ qua cảnh 3D (No_Signal_Feed); số (vd. Visibility, kể cả 0) vẫn vẽ cảnh.
+// - darkness: độ tối khung của Approach_Step (giá trị trả về từ `cams3d[c].render(...)`).
+export const MAIN_FEED_W = 1280, MAIN_FEED_H = 720;
+export function makeMainCctv(renderer) {
+  const core = makeCctvCore(renderer, MAIN_FEED_W, MAIN_FEED_H, { samples: 4, overlayW: MAIN_FEED_W, overlayH: MAIN_FEED_H });
+  const own = core.overlayCanvas, octx = own.getContext('2d');
+  function render(scene, camera, overlayCanvas, active = true, darkness = 0) {
+    if (overlayCanvas && overlayCanvas !== own) {
+      octx.clearRect(0, 0, MAIN_FEED_W, MAIN_FEED_H);
+      octx.imageSmoothingEnabled = false;
+      octx.drawImage(overlayCanvas, 0, 0, MAIN_FEED_W, MAIN_FEED_H);
+    }
+    core.overlayTex.needsUpdate = true;
+    core.drawWith(scene, camera, active !== false && active !== null, darkness);
+  }
+  return { texture: core.texture, overlayCanvas: own, overlayTex: core.overlayTex, width: MAIN_FEED_W, height: MAIN_FEED_H, render };
+}
+
+// Xoay/zoom camera (Req 4.11–4.18). Gọi ngay sau camera.lookAt: lưu fov0 và homeQuat.
+// setView(zoom, panDeg): fov = zoomFov(fov0, zoom); quaternion = qYaw(-panDeg) * homeQuat (quay quanh trục Y thế
+// giới, nhân bên trái để không nghiêng chân trời; panDeg dương = xoay sang phải). resetView(): về fov0, homeQuat.
+const WORLD_Y = new THREE.Vector3(0, 1, 0);
+function makeView(camera) {
+  const fov0 = camera.fov, homeQuat = camera.quaternion.clone(), qYaw = new THREE.Quaternion();
+  function setView(zoom = 1, panDeg = 0) {
+    camera.fov = zoomFov(fov0, zoom);
+    qYaw.setFromAxisAngle(WORLD_Y, -rad(panDeg || 0));
+    camera.quaternion.multiplyQuaternions(qYaw, homeQuat);
+    camera.updateProjectionMatrix();
+  }
+  function resetView() {
+    camera.fov = fov0;
+    camera.quaternion.copy(homeQuat);
+    camera.updateProjectionMatrix();
+  }
+  return { camera, fov0, setView, resetView };
+}
+
+const texAniso = (renderer) => Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
 
 let statueModel = null; // 1 model GLB dùng chung cho các tượng
 function getStatueModel() {
@@ -848,11 +951,58 @@ function swapToGlb(m, height) {
   });
 }
 
-// Roaming_Scare (Req 15.11, 15.13, 16.1): Wax_Figure người lớn, toàn thân, mặt 'ghost', ẩn sẵn tại `spot` [x, z]
-// nhìn chằm chằm vào camera. update(roam): roam = feedState(cam).roam (null → ẩn). Khi `lunging` != null,
-// mặt lao tới cách ống kính ROAM_LUNGE_GAP trong ROAM_LUNGE_TIME giây, xoay thẳng vào ống kính để phủ khung.
-const ROAM_LUNGE_GAP = 0.15, ROAM_LUNGE_TIME = 0.2;
-function makeRoamFigure(scene, camera, spot, seed) {
+// Roaming_Scare (Req 15.11–15.14, 15.27, 16.1): Wax_Figure người lớn, toàn thân, mặt 'ghost', ẩn sẵn tại `spot` [x, z]
+// nhìn chằm chằm vào camera. update(roam) với roam = feedState(cam).roam (null → ẩn), trả { dark } ∈ [0, 1] để
+// makeCctv làm tối khung:
+// - Approach_Phase (`approach` != null): 4 Approach_Step tại ROAM_STEPS; mỗi bước đèn tắt ROAM_BLACKOUT giây, tượng
+//   nhảy (giữa lúc tối) tới tỉ lệ k/4 của đường từ điểm xa tới điểm mặt cách ống kính ROAM_NEAR. Bước cuối sáng lại
+//   ở 1,82 giây < ROAM_APPROACH. Rời camera → approach = null → về điểm xa.
+// - Lunge_Hit (`lunging` ∈ [0, LUNGE_HIT]): ease-in từ điểm bước cuối tới cách ống kính ROAM_LUNGE_GAP.
+// - Lunge_Hold (`lunging` ∈ [LUNGE_HIT, 1.0)): plane mặt Wax_Face_Style gắn trước ống kính phủ 100% khung, rung.
+// Reduced_Flash_Mode (setRoamReducedFlash): dark ≤ 0,5; 4 bước cách nhau 0,45 giây → ≤ 3 lần tắt/sáng trong 1 giây.
+const ROAM_LUNGE_GAP = 0.15, ROAM_NEAR = 1.2;
+const ROAM_STEPS = [0.35, 0.8, 1.25, 1.7], ROAM_BLACKOUT = 0.12;
+let roamReducedFlash = false;
+export function setRoamReducedFlash(on) { roamReducedFlash = !!on; }
+
+// Độ tối của khung trong Approach_Phase: xung ngắn tại mỗi Approach_Step (tắt nhanh, giữ, sáng lại).
+function roamDark(approach) {
+  for (const s of ROAM_STEPS) {
+    const u = approach - s;
+    if (u >= 0 && u < ROAM_BLACKOUT) {
+      const d = Math.min(1, u / 0.02, (ROAM_BLACKOUT - u) / 0.03);
+      return roamReducedFlash ? 0.5 * d : d;
+    }
+  }
+  return 0;
+}
+// Số Approach_Step đã nhảy vị trí (tượng dịch chỗ ở giữa lúc đèn tắt).
+const roamStepsDone = (approach) => ROAM_STEPS.filter((s) => approach >= s + ROAM_BLACKOUT / 2).length;
+
+// Canvas 16:9 cho Lunge_Hold: mặt 'cracked' (da nứt, mắt trắng dã, miệng há răng) phóng to chiếm gần hết chiều
+// cao khung, tóc đen dài phủ hai bên trên nền đen đặc. Mặt vẽ ở 512×640 (gấp đôi 256×320, Req 21.7). Cache theo seed.
+const ROAM_HOLD_W = 1024, ROAM_HOLD_H = 576;
+const roamHoldCache = new Map();
+function roamHoldTexture(seed, renderer) {
+  let t = roamHoldCache.get(seed);
+  if (!t) {
+    const face = mkCanvas(512, 640), fx = face.getContext('2d');
+    fx.scale(2, 2); drawWaxFace(fx, seed, false); // cùng nét vẽ với waxFaceCanvas(seed, 'cracked'), độ phân giải ×2
+    const c = mkCanvas(ROAM_HOLD_W, ROAM_HOLD_H), x = c.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, ROAM_HOLD_W, ROAM_HOLD_H);
+    // tỉ lệ như bản 576×324 cũ (mặt 256×320 ×1,35, lệch -50) quy đổi sang canvas 1024×576
+    const k = ROAM_HOLD_W / 576, w = 256 * 1.35 * k, h = 320 * 1.35 * k;
+    x.drawImage(face, (ROAM_HOLD_W - w) / 2, -50 * k, w, h);
+    t = new THREE.CanvasTexture(c);
+    t.anisotropy = texAniso(renderer);
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    roamHoldCache.set(seed, t);
+  }
+  return t;
+}
+
+function makeRoamFigure(scene, camera, spot, seed, renderer) {
   const fig = createWaxFigure({ age: 'adult', sex: seed % 2 ? 'f' : 'm', form: 'full', seed, faceKind: 'ghost' });
   const g = fig.group;
   // tâm mặt trong hệ tọa độ của group (group đang ở gốc, chưa xoay)
@@ -868,19 +1018,70 @@ function makeRoamFigure(scene, camera, spot, seed) {
   const camDir = new THREE.Vector3(); camera.getWorldDirection(camDir);
   const hitQuat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), camDir, camera.up));
   const hitFace = camera.position.clone().addScaledVector(camDir, ROAM_LUNGE_GAP + FACE_DEPTH);
-  const restPos = g.position.clone();
+  // điểm mặt của Approach_Step cuối: trên đường thẳng ống kính → mặt ở điểm xa, cách ống kính ROAM_NEAR
+  // (mặt giữ nguyên chỗ trên khung hình và to dần qua từng bước).
+  const nearFace = camera.position.clone().add(restFace.clone().sub(camera.position).setLength(ROAM_NEAR));
+  const stepQuat = (k) => new THREE.Quaternion().slerpQuaternions(restQuat, hitQuat, (k / 4) ** 2 * 0.85);
+  // Camera đặt cao: các bước đầu tượng bước trên sàn (giữ độ cao mặt), càng gần càng bị "nhấc" lên đường ngắm,
+  // bước cuối nằm đúng trên đường ngắm cách ống kính ROAM_NEAR (thân lúc đó đã ra ngoài khung).
+  const STEP_FACE = [0, 1, 2, 3, 4].map((k) => {
+    const onRay = restFace.clone().lerp(nearFace, k / 4);
+    const grounded = onRay.clone().setY(restFace.y);
+    return grounded.lerp(onRay, (k / 4) ** 3);
+  });
+  const STEP_QUAT = [0, 1, 2, 3, 4].map(stepQuat);
+
+  // Lunge_Hold: plane mặt là con của camera, đặt ngay sau near plane tại (0, 0, -HOLD_DIST), nên xoay cùng camera ở
+  // mọi Pan_Angle (Req 4.18). Kích thước tính một lần từ fov lúc tạo (= fov0): zoom 2 có fov nhỏ hơn nên vẫn phủ kín.
+  const HOLD_DIST = Math.max(camera.near * 1.2, 0.12);
+  const frameH = 2 * HOLD_DIST * Math.tan(rad(camera.fov / 2)), frameW = frameH * camera.aspect;
+  // rộng hơn khung 5%; biên độ rung bên dưới giữ trong phần dư này để không lộ mép
+  const planeW = frameW * 1.05, planeH = Math.max(planeW * (ROAM_HOLD_H / ROAM_HOLD_W), frameH * 1.05);
+  const holdMat = new THREE.MeshBasicMaterial({ map: roamHoldTexture(seed, renderer), color: 0xdedede, fog: false, transparent: true, depthTest: false, depthWrite: false });
+  const hold = new THREE.Mesh(new THREE.PlaneGeometry(planeW, planeH), holdMat);
+  hold.renderOrder = 999; hold.frustumCulled = false; hold.visible = false;
+  camera.add(hold);
+  scene.add(camera); // con của camera chỉ được vẽ khi camera nằm trong scene graph
+
   fig.setOpacity(0);
   scene.add(g);
   const q = new THREE.Quaternion(), face = new THREE.Vector3();
+  const place = (f, qq) => { g.quaternion.copy(qq); g.position.copy(f).sub(faceLocal.clone().applyQuaternion(qq)); };
+  const OUT = { dark: 0 };
   return function update(roam) {
-    if (!roam) { fig.setOpacity(0); return; }
+    OUT.dark = 0;
+    hold.visible = false;
+    if (!roam) { fig.setOpacity(0); return OUT; }
     fig.setOpacity(1);
-    if (roam.lunging == null) { g.position.copy(restPos); g.quaternion.copy(restQuat); return; }
-    const k = ease(Math.min(1, Math.max(0, roam.lunging / ROAM_LUNGE_TIME)));
-    q.slerpQuaternions(restQuat, hitQuat, k);
-    face.lerpVectors(restFace, hitFace, k);
-    g.quaternion.copy(q);
-    g.position.copy(face).sub(faceLocal.clone().applyQuaternion(q));
+    if (roam.lunging == null) {
+      // đứng xa (approach null) hoặc ở Approach_Step gần nhất đã nhảy
+      const a = roam.approach;
+      const k = a == null ? 0 : roamStepsDone(a);
+      place(STEP_FACE[k], STEP_QUAT[k]);
+      if (a != null) OUT.dark = roamDark(a);
+      return OUT;
+    }
+    const L = roam.lunging;
+    if (L < LUNGE_HIT) {
+      // Lunge_Hit: ease-in bậc 3, chậm lúc đầu rồi lao cực nhanh vào ống kính
+      const u = Math.max(0, L / LUNGE_HIT), k = u * u * u;
+      q.slerpQuaternions(STEP_QUAT[4], hitQuat, Math.min(1, u * 1.6));
+      face.lerpVectors(STEP_FACE[4], hitFace, k);
+      place(face, q);
+      return OUT;
+    }
+    // Lunge_Hold: mặt phủ kín khung, rung nhẹ, phóng to chậm (thân 3D ẩn, plane đã che toàn bộ)
+    fig.setOpacity(0);
+    const h = Math.min(1, (L - LUNGE_HIT) / LUNGE_HOLD);
+    const tt = L * 60;
+    // rung trong hệ tọa độ camera: ≤ 1,6% ngang, ≤ 1,2% dọc, nghiêng ≤ 0,01 rad → nằm trong phần dư 2,5% mỗi mép
+    const jx = (Math.sin(tt * 1.7) + Math.sin(tt * 3.1)) * 0.008 * planeW;
+    const jy = (Math.cos(tt * 2.3) + Math.sin(tt * 1.3)) * 0.006 * planeH;
+    hold.position.set(jx, jy, -HOLD_DIST); // mắt ở nửa trên khung, miệng ở nửa dưới
+    hold.rotation.set(0, 0, Math.sin(tt * 2.7) * 0.01);
+    hold.scale.setScalar(1 + 0.08 * h);
+    hold.visible = true;
+    return OUT;
   };
 }
 
@@ -895,54 +1096,180 @@ function makeDust(scene, n, w, h, d, z0, seed = 1) {
   };
 }
 
-// ====================== CAM 1: cổng vào (ngoài trời, mưa, tay tượng thò ra từ bụi cây) ======================
+// ====================== CAM 1: sân trước bảo tàng (Req 9, ảnh tham chiếu CCTV "CAM 01 - OUTDOOR") ======================
+// Camera góc cao ở góc trước-trái sân, nhìn chéo về mặt tiền tân cổ điển (z = -10). Lối đi giữa hai hàng rào cây
+// (x ≈ -1,4 và x ≈ 6,4) dẫn tới bậc thang ở nửa phải khung hình; hàng rào sắt + cây lớn ở nửa trái.
+
+// Sàn đá lát (phiến chữ nhật so le, mạch vữa tối) – dùng với roughness thấp để trông ướt.
+function pavingCanvas() {
+  const c = mkCanvas(512, 512), x = c.getContext('2d'), r = rng(91);
+  x.fillStyle = '#141514'; x.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 8; row++) {
+    const off = row % 2 ? 48 : 0;
+    for (let col = -1; col < 6; col++) {
+      const v = 46 + r() * 26;
+      x.fillStyle = `rgb(${v},${v},${v - 2})`;
+      x.fillRect(col * 96 + off + 2, row * 64 + 2, 92, 60);
+    }
+  }
+  stains(x, 512, 512, 92, 24, '0,0,0', 0.35);
+  grain(x, 512, 512, 93, 3000, 0.12);
+  return c;
+}
+// Băng rôn dọc treo giữa cột.
+function museumBannerCanvas() {
+  const c = mkCanvas(128, 512), x = c.getContext('2d');
+  x.fillStyle = '#3a3836'; x.fillRect(0, 0, 128, 512);
+  x.strokeStyle = '#d8d4c8'; x.lineWidth = 4; x.strokeRect(8, 8, 112, 496);
+  x.fillStyle = '#eeeae0'; x.textAlign = 'center'; x.font = 'bold 22px Georgia, serif';
+  x.save(); x.translate(64, 256); x.rotate(Math.PI / 2);
+  x.fillText('NATIONAL', -100, -6); x.fillText('MUSEUM', 100, -6);
+  x.font = '14px Georgia, serif'; x.fillText('— EST. 1887 —', 0, 22);
+  x.restore();
+  grain(x, 128, 512, 94, 800, 0.15);
+  return c;
+}
+
+// 8 bụi cây / đoạn hàng rào cây cố định: [x, z, scale, chân (y gốc)]. 0–5: hàng rào cây hai bên lối đi,
+// 6–7: bụi trong bồn đá vuông cạnh bậc thang. Đã kiểm tra chiếu vào khung hình (|ndc| < 0,9) và không bị che hết.
+export const CAM1_BUSH_SPOTS = [
+  [-1.4, 1.5, 1.0, 0], [-1.4, -1.6, 1.0, 0], [-1.4, -4.4, 0.95, 0],
+  [6.4, 1.8, 1.0, 0], [6.4, -1.4, 1.0, 0], [6.4, -4.4, 0.95, 0],
+  [0.6, -6.8, 0.8, 0.6], [10.5, -6.6, 0.8, 0.6],
+];
+const CAM1_PATH_X = 2.5; // tâm lối đi: cánh tay thò ra hướng về đây
+
 export function createCam1(renderer) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x05080a);
-  scene.fog = new THREE.Fog(0x05080a, 6, 20);
-  const camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 40);
-  camera.position.set(0.4, 2.7, 6.5);
-  camera.lookAt(0, 1.2, -3);
+  scene.background = new THREE.Color(0x07090b);
+  scene.fog = new THREE.Fog(0x07090b, 14, 44.8); // +40% (Req 21.9)
+  const camera = new THREE.PerspectiveCamera(52, 16 / 9, 0.1, 60);
+  camera.position.set(-6.5, 5.2, 5.5);
+  camera.lookAt(2.5, 1.8, -6);
+  const view = makeView(camera);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshStandardMaterial({ color: 0x1b221c, roughness: 0.3, metalness: 0.2 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.z = -3; scene.add(ground);
-  const path = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 16), new THREE.MeshStandardMaterial({ color: 0x3a403a, roughness: 0.85 }));
-  path.rotation.x = -Math.PI / 2; path.position.set(0, 0.01, -1); scene.add(path);
-  const wallMat = new THREE.MeshStandardMaterial({ map: ctex(wallCanvas(), 5, 1), roughness: 1, color: 0xb8b8b8 });
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(26, 5.5), wallMat); wall.position.set(0, 2.75, -8); scene.add(wall);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.5, 0.12), new THREE.MeshStandardMaterial({ color: 0x120e0a, roughness: 0.7 }));
-  door.position.set(0, 1.25, -7.9); scene.add(door);
-  const lampBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.2), new THREE.MeshBasicMaterial({ color: 0xe8f0e0 }));
-  lampBox.position.set(0, 3.0, -7.8); scene.add(lampBox);
-  const lamp = new THREE.PointLight(0xdfeadf, 14, 12, 1.4); lamp.position.set(0, 2.9, -7.0); scene.add(lamp);
-  scene.add(new THREE.AmbientLight(0x5a6a68, 2.6));
-  const moon = new THREE.DirectionalLight(0x8090b0, 0.9); moon.position.set(-4, 8, 4); scene.add(moon);
+  // geometry dùng chung
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const ball = new THREE.SphereGeometry(1, 12, 9);
+  const box = (mat, w, h, d, x, y, z) => { const m = new THREE.Mesh(unitBox, mat); m.scale.set(w, h, d); m.position.set(x, y, z); scene.add(m); return m; };
 
-  // cổng sắt + cột
-  const iron = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.5, metalness: 0.7 });
-  for (const x of [-2.2, 2.2]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.8, 0.45), new THREE.MeshStandardMaterial({ color: 0x2a2c2a, roughness: 0.9 })); p.position.set(x, 1.4, -3); scene.add(p); }
-  for (let i = -9; i <= 9; i++) {
-    if (Math.abs(i * 0.24) < 0.3) continue; // cổng mở ở giữa
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.2, 6), iron);
-    bar.position.set(i * 0.24 + (i < 0 ? -0.2 : 0.2) * 5.5 * (Math.abs(i) > 4 ? 1 : 0), 1.1, -3); scene.add(bar);
-  }
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(20, 0.05, 0.05), iron); rail.position.set(0, 2.1, -3); scene.add(rail);
+  const stone = new THREE.MeshStandardMaterial({ color: 0xd6d3ca, roughness: 0.75 });
+  const stoneDark = new THREE.MeshStandardMaterial({ color: 0x8e8b84, roughness: 0.85 });
+  const iron = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.45, metalness: 0.7 });
 
-  // bụi cây
-  const bushMat = new THREE.MeshStandardMaterial({ color: 0x0e1a10, roughness: 1 });
-  const bushes = [];
-  [[-3.6, -1.6, 1], [-5.2, 0.8, 0.9], [3.7, -1.0, 1.05], [5.4, 1.2, 0.85], [-1.4, -5.2, 0.8], [1.8, -5.0, 0.9], [-6.5, -3, 1.1], [6.8, -3.4, 1.1]].forEach(([x, z, s], i) => {
-    const g = new THREE.Group(); g.position.set(x, 0, z);
-    for (let k = 0; k < 5; k++) {
-      const b = new THREE.Mesh(new THREE.SphereGeometry(0.45 * s, 10, 8), bushMat);
-      b.position.set((k - 2) * 0.32 * s, 0.4 * s + (k % 2) * 0.25 * s, ((k * 7) % 3 - 1) * 0.25 * s); b.scale.set(1, 0.85, 1); g.add(b);
-    }
-    scene.add(g); bushes.push({ g, x, z, s, i });
+  // ---- sàn đá ướt phản chiếu + vũng nước ----
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(44, 40), new THREE.MeshStandardMaterial({
+    map: ctex(pavingCanvas(), 11, 10), color: 0x9a9a98, roughness: 0.15, metalness: 0.2,
+  }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(2, 0, -4); scene.add(ground);
+  const puddleMat = new THREE.MeshStandardMaterial({ color: 0x0b0d0f, roughness: 0.03, metalness: 0.6, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2 });
+  const disc = new THREE.CircleGeometry(1, 24);
+  [[1.6, 0.6, 1.3, 0.6, 0.3], [3.8, -3.2, 0.9, 0.45, -0.4], [0.4, -2.6, 0.7, 0.35, 0.9], [4.6, 2.8, 1.1, 0.5, 0.1]].forEach(([x, z, sx, sz, ry]) => {
+    const p = new THREE.Mesh(disc, puddleMat); p.rotation.set(-Math.PI / 2, 0, ry); p.scale.set(sx, sz, 1); p.position.set(x, 0.006, z); scene.add(p);
   });
 
-  // cánh tay tượng sáp thò ra từ bụi bên phải
+  // ---- mặt tiền bảo tàng tân cổ điển ----
+  box(stoneDark, 18, 8.2, 6, 4, 4.1, -13); // khối nhà chính
+  box(stone, 18.2, 0.5, 6.2, 4, 8.25, -13); // gờ mái
+  const winMat = new THREE.MeshBasicMaterial({ color: 0x2c2e2c });
+  const winGeo = new THREE.PlaneGeometry(0.9, 1.7);
+  for (const wx of [-3.6, -1.8, 0]) for (const wy of [2.4, 5.4]) { const w = new THREE.Mesh(winGeo, winMat); w.position.set(wx, wy, -9.98); scene.add(w); }
+  box(stone, 10.4, 0.9, 2.4, 6, 0.45, -9.4); // bệ (stylobate)
+  // 8 cột trụ trắng: thân + chân + đầu cột
+  const colGeo = new THREE.CylinderGeometry(0.27, 0.32, 5.3, 14);
+  for (let i = 0; i < 8; i++) {
+    const cx = 1.8 + i * 1.2;
+    const c = new THREE.Mesh(colGeo, stone); c.position.set(cx, 0.9 + 2.65 + 0.15, -9.2); scene.add(c);
+    box(stone, 0.78, 0.3, 0.78, cx, 1.05, -9.2);
+    box(stone, 0.8, 0.28, 0.8, cx, 6.2, -9.2);
+  }
+  box(stone, 9.8, 0.75, 1.4, 6, 6.7, -9.4); // đầu tường (entablature)
+  // trán tường tam giác
+  const ped = new THREE.Shape(); ped.moveTo(-5, 0); ped.lineTo(5, 0); ped.lineTo(0, 1.9); ped.closePath();
+  const pediment = new THREE.Mesh(new THREE.ExtrudeGeometry(ped, { depth: 1.3, bevelEnabled: false }), stone);
+  pediment.position.set(6, 7.07, -10.05); scene.add(pediment);
+  const tymp = new THREE.Shape(); tymp.moveTo(-4.2, 0); tymp.lineTo(4.2, 0); tymp.lineTo(0, 1.45); tymp.closePath();
+  const tympanum = new THREE.Mesh(new THREE.ShapeGeometry(tymp), stoneDark);
+  tympanum.position.set(6, 7.2, -8.74); scene.add(tympanum);
+  // cửa lớn sáng đèn (chỉ dùng vật liệu sáng, không thêm light)
+  const doorGlow = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 3.4), new THREE.MeshBasicMaterial({ color: 0xf2eedc }));
+  doorGlow.position.set(6, 0.9 + 1.7, -9.97); scene.add(doorGlow);
+  box(stoneDark, 2.4, 0.3, 0.2, 6, 4.45, -9.92); // lanh tô
+  // vệt sáng cửa hắt xuống bậc
+  const spill = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.2), new THREE.MeshBasicMaterial({ color: 0xe8e4d0, transparent: true, opacity: 0.18, depthWrite: false }));
+  spill.rotation.x = -Math.PI / 2; spill.position.set(6, 0.91, -9.2); scene.add(spill);
+  // 2 băng rôn dọc "NATIONAL MUSEUM" treo giữa cột
+  const bannerMat = new THREE.MeshStandardMaterial({ map: ctex(museumBannerCanvas()), roughness: 0.9, side: THREE.DoubleSide, emissive: 0x222222 });
+  const bannerGeo = new THREE.PlaneGeometry(0.78, 3.1);
+  for (const bx of [3.6, 8.4]) { const b = new THREE.Mesh(bannerGeo, bannerMat); b.position.set(bx, 4.6, -9.05); scene.add(b); }
+  // bậc thang rộng lên lối vào (nửa phải khung hình)
+  for (let k = 0; k < 6; k++) {
+    const zf = -6.0 - k * 0.4, depth = -8.2 - zf;
+    box(k % 2 ? stone : stoneDark, 6.4, (k + 1) * 0.15, -depth, 6, (k + 1) * 0.075, (zf - 8.2) / 2);
+  }
+  for (const sx of [2.6, 9.4]) box(stone, 0.5, 1.2, 2.6, sx, 0.6, -7.3); // má bậc
+
+  // ---- hàng rào sắt (song sắt) ở nửa trái ----
+  const FX = -3.2, FZ0 = 1.0, FZ1 = -9.6;
+  const barGeo = new THREE.CylinderGeometry(0.016, 0.016, 1.7, 5);
+  for (let z = FZ0; z >= FZ1; z -= 0.2) { const b = new THREE.Mesh(barGeo, iron); b.position.set(FX, 0.85, z); scene.add(b); }
+  for (const y of [0.15, 1.45]) box(iron, 0.04, 0.05, FZ0 - FZ1, FX, y, (FZ0 + FZ1) / 2);
+  for (let z = FZ0; z >= FZ1 - 0.01; z -= 3.5) { box(stoneDark, 0.36, 1.9, 0.36, FX, 0.95, z); box(stone, 0.44, 0.12, 0.44, FX, 1.94, z); }
+
+  // ---- cây lớn bên trái (thân + tán nhiều khối cầu) trong bồn đá ----
+  const TX = -5.5, TZ = -3.5;
+  box(stoneDark, 2.0, 0.55, 2.0, TX, 0.275, TZ);
+  const bark = new THREE.MeshStandardMaterial({ color: 0x1e1a16, roughness: 1 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 4.2, 10), bark); trunk.position.set(TX, 2.4, TZ); scene.add(trunk);
+  for (const [rz, ry, len] of [[0.7, 0.3, 1.8], [-0.6, 2.2, 1.6], [0.5, 3.9, 1.5]]) {
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, len, 6), bark);
+    br.position.set(TX, 3.6, TZ); br.rotation.set(0, ry, rz); br.translateY(len / 2); scene.add(br);
+  }
+  const leaf = new THREE.MeshStandardMaterial({ color: 0x1a221a, roughness: 1 });
+  const canopy = new THREE.Group(); canopy.position.set(TX, 0, TZ); scene.add(canopy);
+  const RT = rng(95);
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2, r = i === 0 ? 0 : 0.9 + RT() * 0.9, s = 1.0 + RT() * 0.7;
+    const l = new THREE.Mesh(ball, leaf); l.position.set(Math.cos(a) * r, 4.6 + RT() * 1.6, Math.sin(a) * r); l.scale.set(s, s * 0.85, s); canopy.add(l);
+  }
+
+  // ---- bồn cây vuông bằng đá + bụi/hàng rào cây ----
+  const bushMat = new THREE.MeshStandardMaterial({ color: 0x18221a, roughness: 1 });
+  const bushes = CAM1_BUSH_SPOTS.map(([x, z, s, base], i) => {
+    if (base > 0) { box(stoneDark, 1.5 * s + 0.3, base, 1.5 * s + 0.3, x, base / 2, z); box(stone, 1.6 * s + 0.4, 0.08, 1.6 * s + 0.4, x, base + 0.04, z); }
+    const g = new THREE.Group(); g.position.set(x, base, z);
+    const hedge = base === 0; // hàng rào cây: dài theo trục z; bụi trong bồn: tròn
+    const n = hedge ? 5 : 3;
+    for (let k = 0; k < n; k++) {
+      const b = new THREE.Mesh(ball, bushMat);
+      const r = (hedge ? 0.5 : 0.48) * s;
+      if (hedge) b.position.set(((k * 5) % 3 - 1) * 0.06, 0.45 * s + (k % 2) * 0.12 * s, (k - (n - 1) / 2) * 0.5 * s);
+      else b.position.set((k - 1) * 0.32 * s, 0.4 * s + (k % 2) * 0.22 * s, ((k * 7) % 3 - 1) * 0.18 * s);
+      b.scale.set(r, r * 0.95, hedge ? r * 1.15 : r); g.add(b);
+    }
+    scene.add(g);
+    return { g, x, z, s, y: base, i };
+  });
+
+  // ---- cột đèn đường kiểu cổ có PointLight ----
+  const glass = new THREE.MeshBasicMaterial({ color: 0xf4efdc });
+  const lampLights = [];
+  for (const [lx, lz] of [[-1.4, -6.3], [7.2, -0.2]]) {
+    box(iron, 0.34, 0.4, 0.34, lx, 0.2, lz);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 3.4, 8), iron); pole.position.set(lx, 2.0, lz); scene.add(pole);
+    box(iron, 0.36, 0.06, 0.36, lx, 3.72, lz);
+    const lan = new THREE.Mesh(unitBox, glass); lan.scale.set(0.26, 0.38, 0.26); lan.position.set(lx, 3.95, lz); scene.add(lan);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 4), iron); cap.position.set(lx, 4.25, lz); cap.rotation.y = Math.PI / 4; scene.add(cap);
+    const light = new THREE.PointLight(0xe8e2cc, 12, 12, 1.3); light.position.set(lx, 3.9, lz); scene.add(light);
+    lampLights.push(light);
+  }
+  // ánh sáng chung: ambient + trăng (tổng cộng 4 light: 2 đèn đường, trăng, ambient)
+  scene.add(new THREE.AmbientLight(0x5a6668, 2.2));
+  const moon = new THREE.DirectionalLight(0x8494b0, 0.8); moon.position.set(-6, 10, 6); scene.add(moon);
+
+  // ---- cánh tay ma-nơ-canh thò ra từ bụi `variant.bush` ----
   const armMat = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.5 });
-  const arm = new THREE.Group(); arm.position.set(3.2, 0.95, -0.9); scene.add(arm);
+  const arm = new THREE.Group(); scene.add(arm);
   const upper = new THREE.Mesh(limbGeo(0.55, 0.05), armMat); arm.add(upper);
   const fore = new THREE.Group(); fore.position.y = -0.55; upper.add(fore);
   fore.add(new THREE.Mesh(limbGeo(0.5, 0.043), armMat));
@@ -951,53 +1278,54 @@ export function createCam1(renderer) {
   for (let i = -1; i <= 2; i++) { const f = new THREE.Mesh(limbGeo(0.1, 0.014), armMat); f.position.set((i - 0.5) * 0.028, -0.04, 0); f.rotation.z = (i - 0.5) * 0.12; hand.add(f); }
   arm.visible = false;
 
-  // Req 9.1–9.4: tay gắn vào bụi `variant.bush`. armBase = null → vị trí cố định cũ.
-  // dir = hướng thò ra (về phía đường đi giữa), theo dấu x của bụi.
+  // Req 9.1–9.4: tay gắn vào bụi `variant.bush`, tính lại khi variant đổi. Không có variant → bụi 3 (mặc định cũ: bên phải).
+  // dir = hướng thò ra (về phía tâm lối đi).
   let armBase = null, armBush;
   function placeArm(bushIdx) {
-    if (bushIdx === armBush) return;
+    if (bushIdx === armBush && armBase) return;
     armBush = bushIdx;
-    const b = Number.isInteger(bushIdx) ? bushes[bushIdx] : null;
-    if (!b) { armBase = null; arm.position.set(3.2, 0.95, -0.9); arm.rotation.y = 0; return; }
-    const dir = b.x >= 0 ? -1 : 1;
+    const b = (Number.isInteger(bushIdx) ? bushes[bushIdx] : null) ?? bushes[3];
+    const dir = b.x >= CAM1_PATH_X ? -1 : 1;
     armBase = { x: b.x, s: b.s, dir };
-    arm.position.set(b.x + dir * 0.2 * b.s, 0.9 * b.s, b.z + 0.1 * b.s);
+    arm.position.set(b.x + dir * 0.2 * b.s, b.y + 0.9 * b.s, b.z + 0.1 * b.s);
     // tay mặc định duỗi về -x; bụi bên trái xoay 180° để duỗi về +x, cộng một góc nhỏ hướng về camera (+z)
     arm.rotation.y = dir < 0 ? 0.35 : Math.PI - 0.35;
   }
 
-  // mưa
-  const N = 380, rp = new Float32Array(N * 6), R = rng(8);
-  const drops = Array.from({ length: N }, () => [(R() - 0.5) * 16, R() * 6, 6.5 - R() * 14]);
+  // ---- mưa: LineSegments rơi, quay vòng khi chạm sàn ----
+  const N = 460, rp = new Float32Array(N * 6), R = rng(8);
+  const drops = Array.from({ length: N }, () => [-8 + R() * 20, R() * 9, 5 - R() * 15]);
   const rgeo = new THREE.BufferGeometry(); rgeo.setAttribute('position', new THREE.BufferAttribute(rp, 3));
   scene.add(new THREE.LineSegments(rgeo, new THREE.LineBasicMaterial({ color: 0xaabccc, transparent: true, opacity: 0.35 })));
 
-  const roamFigure = makeRoamFigure(scene, camera, [0.2, -1.6], 11); // giữa lối đi, trước cổng
+  // Roaming_Scare đứng giữa sân, trên lối đi; đường thẳng tới camera không bị vật nào chắn.
+  const roamFigure = makeRoamFigure(scene, camera, [2.6, -2.0], 11, renderer);
 
   const cctv = makeCctv(renderer, scene, camera);
   function render(v, t, active, state) {
     placeArm(state?.variant?.bush);
-    roamFigure(state?.roam ?? null);
+    const roamFx = roamFigure(state?.roam ?? null);
     if (active) {
-      const f = Math.sin(t * 37) * Math.sin(t * 11.3) > 0.55 ? 0.25 : 1;
-      lamp.intensity = 14 * f;
-      bushes.forEach((b) => { b.g.position.x = b.x + Math.sin(t * 2.2 + b.i * 1.7) * 0.06; b.g.rotation.z = Math.sin(t * 1.7 + b.i) * 0.03; });
+      const f = Math.sin(t * 37) * Math.sin(t * 11.3) > 0.6 ? 0.3 : 1; // đèn đường trái chập chờn
+      lampLights[0].intensity = 12 * f;
+      bushes.forEach((b) => { b.g.position.x = b.x + Math.sin(t * 2.2 + b.i * 1.7) * 0.04; b.g.rotation.z = Math.sin(t * 1.7 + b.i) * 0.03; });
+      canopy.rotation.z = Math.sin(t * 0.9) * 0.012;
       for (let i = 0; i < N; i++) {
-        const d = drops[i]; d[1] -= 0.28; if (d[1] < 0) d[1] = 6;
-        rp.set([d[0], d[1], d[2], d[0] - 0.03, d[1] + 0.35, d[2]], i * 6);
+        const d = drops[i]; d[1] -= 0.3; if (d[1] < 0) d[1] += 9;
+        rp.set([d[0], d[1], d[2], d[0] - 0.03, d[1] + 0.38, d[2]], i * 6);
       }
       rgeo.attributes.position.needsUpdate = true;
       const e = ease(v);
       arm.visible = v > 0.01;
-      if (armBase) arm.position.x = armBase.x + armBase.dir * lerp(0.2, 0.7, e) * armBase.s;
-      else arm.position.x = lerp(3.5, 3.0, e);
+      arm.position.x = armBase.x + armBase.dir * lerp(0.2, 0.75, e) * armBase.s;
       upper.rotation.z = lerp(-0.1, -1.55, e);
       fore.rotation.z = lerp(0, -0.35, e);
       hand.rotation.z = lerp(0, 0.4, e);
     }
-    cctv.draw(active);
+    cctv.draw(active, roamFx.dark);
+    return roamFx.dark; // độ tối khung, để main.js truyền cho makeMainCctv().render
   }
-  return { ...cctv, render };
+  return { ...cctv, ...view, scene, render };
 }
 
 // ====================== CAM 2: hành lang gallery bảo tàng (Req 10) ======================
@@ -1068,10 +1396,11 @@ const CAM2_DEFAULT_VARIANT = { age: 'adult', sex: 'f', form: 'full', pos: 2 }; /
 export function createCam2(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030403);
-  scene.fog = new THREE.Fog(0x030403, 3, 23); // càng xa càng tối
+  scene.fog = new THREE.Fog(0x030403, 4.2, 32.2); // càng xa càng tối; +40% (Req 21.9)
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 40);
   camera.position.set(0, 1.6, 2.2);
   camera.lookAt(0, 1.25, -18);
+  const view = makeView(camera);
 
   // Hành lang: x ∈ [-2,2; 2,2], z ∈ [3; -18,5] (21,5 m), tường đứng cao 2,8 m rồi trần vòm bán kính 2,2 m.
   const HW = 2.2, WH = 2.8, Z0 = 3, Z1 = -18.5, LEN = Z0 - Z1, ZC = (Z0 + Z1) / 2;
@@ -1235,12 +1564,12 @@ export function createCam2(renderer) {
     scene.add(fig.group);
   }
 
-  const roamFigure = makeRoamFigure(scene, camera, [0.3, -4.5], 22); // giữa hành lang
+  const roamFigure = makeRoamFigure(scene, camera, [0.3, -4.5], 22, renderer); // giữa hành lang
 
   const cctv = makeCctv(renderer, scene, camera);
   function render(v, t, active, state) {
     setVariant(state === undefined ? (v > 0.01 ? CAM2_DEFAULT_VARIANT : null) : (state?.variant ?? null));
-    roamFigure(state?.roam ?? null);
+    const roamFx = roamFigure(state?.roam ?? null);
     if (fig) fig.setOpacity(v);
     if (active) {
       lights.forEach(({ l, bulbMat }, i) => {
@@ -1250,41 +1579,72 @@ export function createCam2(renderer) {
       });
       stepDust(t);
     }
-    cctv.draw(active);
+    cctv.draw(active, roamFx.dark);
+    return roamFx.dark; // độ tối khung, để main.js truyền cho makeMainCctv().render
   }
-  return { ...cctv, render };
+  return { ...cctv, ...view, scene, render };
 }
 
 // ====================== CAM 3: phòng tranh chân dung Victoria (Req 11, 14) ======================
 // Góc phòng nhìn chéo từ trần: tường trái (x = -4) và tường sau (z = -4) treo dày CAM3_PORTRAITS chân dung.
-// [tường, u (m tính từ góc), y tâm, rộng, cao, oval, kiểu người]
+// [tường, u (m tính từ góc), y tâm, rộng, cao, oval, kiểu người | 'scene'] (scene khớp CAM3_KINDS trong game.js)
 const CAM3_LAYOUT = [
   ['L', 1.25, 1.8, 1.25, 1.85, false, 'woman'], // quý bà váy nhạt khổ lớn
   ['L', 2.75, 2.45, 0.78, 0.95, false, 'man'],
   ['L', 2.75, 1.2, 0.6, 0.76, true, 'woman'],
-  ['L', 4.25, 1.85, 1.15, 1.0, false, 'group'],
+  ['L', 4.25, 1.85, 1.15, 1.0, false, 'scene'],
   ['L', 5.75, 2.4, 0.66, 0.84, true, 'man'],
-  ['L', 5.75, 1.2, 0.72, 0.9, false, 'woman'],
+  ['L', 5.75, 1.2, 0.72, 0.9, false, 'scene'],
   ['B', 1.3, 2.4, 0.7, 0.9, true, 'woman'],
   ['B', 1.3, 1.2, 0.72, 0.9, false, 'man'],
   ['B', 2.9, 1.8, 1.2, 1.7, false, 'man'], // quý ông áo tối ở giữa
-  ['B', 4.4, 2.4, 1.0, 0.8, false, 'group'],
+  ['B', 4.4, 2.4, 1.0, 0.8, false, 'scene'],
   ['B', 4.4, 1.2, 0.6, 0.78, true, 'man'],
-  ['B', 5.9, 1.8, 0.95, 1.3, false, 'woman'],
+  ['B', 5.9, 1.8, 0.95, 1.3, false, 'scene'],
 ].slice(0, CAM3_PORTRAITS);
 const CAM3_BORDER = 0.1; // bề rộng khung
+const CAM3_SPOT = 55; // cường độ spotlight chiếu tranh, không còn emissive trên tranh (Req 11.15)
+// Mắt trên Painting_Image cho Anomaly 'eyes' (Req 11.8, 11.11): bức → [{x, y, r}], x, y chuẩn hóa 0–1 theo canvas
+// tranh sau fit cover, r theo cạnh ngắn. Bức chưa có mục ở đây dùng tranh canvas trong lúc Anomaly 'eyes' tồn tại.
+// Đo trên ảnh cam3_pNN.png sau fit cover (task 22.4), mắt trái rồi mắt phải theo người xem.
+export const CAM3_EYES = {
+  0: [{ x: 0.489, y: 0.163, r: 0.009 }, { x: 0.531, y: 0.162, r: 0.009 }],
+  1: [{ x: 0.472, y: 0.1625, r: 0.013 }, { x: 0.57, y: 0.161, r: 0.013 }],
+  2: [{ x: 0.44, y: 0.342, r: 0.022 }, { x: 0.58, y: 0.342, r: 0.022 }],
+  4: [{ x: 0.4425, y: 0.288, r: 0.0175 }, { x: 0.6175, y: 0.287, r: 0.0175 }],
+  6: [{ x: 0.4415, y: 0.387, r: 0.021 }, { x: 0.575, y: 0.383, r: 0.021 }],
+  7: [{ x: 0.45, y: 0.188, r: 0.009 }, { x: 0.508, y: 0.1865, r: 0.009 }],
+  8: [{ x: 0.4867, y: 0.1245, r: 0.009 }, { x: 0.536, y: 0.123, r: 0.009 }],
+  10: [{ x: 0.44, y: 0.294, r: 0.022 }, { x: 0.577, y: 0.298, r: 0.022 }],
+};
 
-// Hoa văn chạm trổ cho khung mạ vàng (nhân với màu 0xb8902a).
-function gildCanvas() {
+// Fit cover: phủ kín ô (dx, dy, W, H), căn giữa, cắt phần thừa.
+function drawCover(ctx, img, W, H, dx = 0, dy = 0) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const k = Math.max(W / iw, H / ih), sw = W / k, sh = H / k;
+  ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, dx, dy, W, H);
+}
+// Nạp ảnh bất đồng bộ như loadOverride; lỗi hoặc ảnh rỗng → null.
+function loadAssetImage(name) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth > 8 ? img : null);
+    img.onerror = () => resolve(null);
+    img.src = `${import.meta.env.BASE_URL}assets/${name}.png`;
+  });
+}
+
+// Hoa văn chạm trổ cho khung mạ vàng (nhân với màu 0xb8902a). strong: nền sáng hơn, nét chạm đậm hơn (CAM 3, Req 11.6).
+function gildCanvas(strong = false) {
   const c = mkCanvas(128, 128), x = c.getContext('2d'), r = rng(71);
-  x.fillStyle = '#d8ccae'; x.fillRect(0, 0, 128, 128);
+  x.fillStyle = strong ? '#f2e6c4' : '#d8ccae'; x.fillRect(0, 0, 128, 128);
   for (let i = 0; i < 9; i++) {
-    x.strokeStyle = `rgba(60,40,10,${0.35 + r() * 0.3})`; x.lineWidth = 2 + r() * 3;
+    x.strokeStyle = strong ? `rgba(34,20,4,${0.6 + r() * 0.35})` : `rgba(60,40,10,${0.35 + r() * 0.3})`; x.lineWidth = (strong ? 2.5 : 2) + r() * 3;
     x.beginPath(); const a = r() * 6; x.arc(r() * 128, r() * 128, 8 + r() * 18, a, a + 3); x.stroke();
   }
-  x.strokeStyle = 'rgba(255,250,225,0.55)'; x.lineWidth = 1.5;
+  x.strokeStyle = strong ? 'rgba(255,253,240,0.9)' : 'rgba(255,250,225,0.55)'; x.lineWidth = strong ? 2 : 1.5;
   for (let i = 0; i < 7; i++) { x.beginPath(); const a = r() * 6; x.arc(r() * 128, r() * 128, 6 + r() * 12, a, a + 2); x.stroke(); }
-  x.fillStyle = 'rgba(40,25,5,0.45)'; x.fillRect(0, 0, 128, 6); x.fillRect(0, 122, 128, 6);
+  x.fillStyle = strong ? 'rgba(30,18,4,0.7)' : 'rgba(40,25,5,0.45)'; x.fillRect(0, 0, 128, 6); x.fillRect(0, 122, 128, 6);
   grain(x, 128, 128, 72, 500, 0.2);
   return c;
 }
@@ -1373,51 +1733,84 @@ function paintEyes(x, eyes, look) {
     x.fillStyle = '#0a0908'; x.beginPath(); x.arc(e.x + look * 3 * e.r, e.y, 2.1 * e.r, 0, 7); x.fill();
   }
 }
+// Mắt CAM 3 (Req 11.6, 11.8): to, tròng trắng sáng viền đậm, đồng tử đen. look ∈ [-1; 1] dịch đồng tử
+// ±30% độ rộng mắt; blink = mí mắt khép.
+const CAM3_EYE_W = 6.2, CAM3_EYE_H = 3.4, CAM3_PUPIL = 2.4, CAM3_LOOK = 0.3;
+function paintCam3Eyes(x, eyes, look = 0, blink = false) {
+  for (const e of eyes) {
+    const ew = CAM3_EYE_W * e.r, eh = CAM3_EYE_H * e.r;
+    if (blink) {
+      x.fillStyle = '#b4a690'; x.beginPath(); x.ellipse(e.x, e.y, ew, eh, 0, 0, 7); x.fill();
+      x.strokeStyle = '#120d0a'; x.lineWidth = 1.2 * e.r;
+      x.beginPath(); x.moveTo(e.x - ew, e.y); x.quadraticCurveTo(e.x, e.y + eh * 0.7, e.x + ew, e.y); x.stroke();
+      continue;
+    }
+    x.save();
+    x.beginPath(); x.ellipse(e.x, e.y, ew, eh, 0, 0, 7);
+    x.fillStyle = '#f8f6ee'; x.fill();
+    x.clip();
+    const px = e.x + look * CAM3_LOOK * 2 * ew;
+    x.fillStyle = '#000'; x.beginPath(); x.arc(px, e.y, CAM3_PUPIL * e.r, 0, 7); x.fill();
+    x.fillStyle = '#fff'; x.beginPath(); x.arc(px + 0.7 * e.r, e.y - 0.8 * e.r, 0.55 * e.r, 0, 7); x.fill(); // ánh sáng
+    x.restore();
+    x.strokeStyle = '#120d0a'; x.lineWidth = 1.1 * e.r;
+    x.beginPath(); x.ellipse(e.x, e.y, ew, eh, 0, 0, 7); x.stroke();
+  }
+}
 // Canvas chân dung riêng cho mỗi bức: nền + người (chưa có đồng tử) và danh sách mắt.
-function portraitFigure(seed, kind = 'woman', W = 256, H = 320, pale = false) {
+// empty = chỉ có nền (khoảng trống khi hình nhân 'body' đã nhô ra khỏi khung).
+// kind 'scene' = nội thất không người (fallback Scene_Painting); pose = tay giơ lên ngực (fallback Anomaly 'pose', Req 11.14).
+function portraitFigure(seed, kind = 'woman', W = 256, H = 320, pale = false, empty = false, pose = false) {
   const base = mkCanvas(W, H), x = base.getContext('2d'), R = rng(seed);
   const tone = 36 + ((R() * 30) | 0);
   const g = x.createRadialGradient(W * 0.5, H * 0.36, 10, W * 0.5, H * 0.5, Math.max(W, H) * 0.75);
   g.addColorStop(0, `rgb(${tone + 40},${tone + 34},${tone + 26})`); g.addColorStop(1, '#0d0b09');
   x.fillStyle = g; x.fillRect(0, 0, W, H);
   if (R() < 0.5) { x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(W * (R() < 0.5 ? -0.05 : 0.72), 0, W * 0.33, H); } // rèm/cột nền
-  let eyes;
-  if (kind === 'group') {
+  let eyes = [];
+  if (empty) {
+    // bóng người mờ còn sót lại nơi nhân vật từng ngồi
+    x.fillStyle = 'rgba(0,0,0,0.3)'; x.beginPath(); x.ellipse(W / 2, H * 0.62, W * 0.32, H * 0.42, 0, 0, 7); x.fill();
+  } else if (kind === 'scene') {
+    // sàn, cửa sổ, lò sưởi/tủ, ghế: các mảng lớn dễ đọc ở thang xám
+    x.fillStyle = 'rgba(0,0,0,0.45)'; x.fillRect(0, H * 0.7, W, H * 0.3);
+    x.fillStyle = 'rgba(210,200,180,0.55)'; x.fillRect(W * 0.12, H * 0.16, W * 0.22, H * 0.34);
+    x.strokeStyle = 'rgba(20,14,10,0.8)'; x.lineWidth = 4 * (W / 256);
+    x.strokeRect(W * 0.12, H * 0.16, W * 0.22, H * 0.34);
+    x.beginPath(); x.moveTo(W * 0.23, H * 0.16); x.lineTo(W * 0.23, H * 0.5); x.moveTo(W * 0.12, H * 0.33); x.lineTo(W * 0.34, H * 0.33); x.stroke();
+    x.fillStyle = '#2a201a'; x.fillRect(W * 0.5, H * 0.42, W * 0.36, H * 0.32);
+    x.fillStyle = '#0a0806'; x.fillRect(W * 0.58, H * 0.52, W * 0.2, H * 0.22);
+    x.fillStyle = '#1c1612'; x.beginPath(); x.ellipse(W * 0.3, H * 0.72, W * 0.12, H * 0.08, 0, 0, 7); x.fill();
+    x.fillRect(W * 0.2, H * 0.56, W * 0.08, H * 0.16);
+  } else if (kind === 'group') {
     const s = H / 300;
     eyes = [...drawSitter(x, W * 0.3, H * 0.34, s * 0.82, 'm', R), ...drawSitter(x, W * 0.7, H * 0.38, s * 0.78, 'f', R)];
     if (W > H) eyes.push(...drawSitter(x, W * 0.5, H * 0.62, s * 0.58, R() < 0.5 ? 'f' : 'm', R)); // đứa trẻ phía trước
   } else {
-    eyes = drawSitter(x, W / 2, H * 0.34, Math.min(W / 170, H / 280), kind === 'man' ? 'm' : 'f', R, pale);
+    const cx = W / 2, cy = H * 0.34, s = Math.min(W / 170, H / 280);
+    eyes = drawSitter(x, cx, cy, s, kind === 'man' ? 'm' : 'f', R, pale);
+    if (pose) { // tay phải gập lên, bàn tay đặt trước ngực
+      x.strokeStyle = kind === 'man' ? '#18161a' : '#2e2a2c'; x.lineCap = 'round'; x.lineWidth = 18 * s;
+      x.beginPath(); x.moveTo(cx - 52 * s, cy + 72 * s); x.lineTo(cx - 38 * s, cy + 128 * s); x.lineTo(cx + 4 * s, cy + 86 * s); x.stroke();
+      x.fillStyle = '#b4a690'; x.beginPath(); x.ellipse(cx + 10 * s, cy + 80 * s, 10 * s, 8 * s, -0.6, 0, 7); x.fill();
+      x.lineCap = 'butt';
+    }
   }
-  stains(x, W, H, seed + 3, 16, '0,0,0', 0.35);
-  grain(x, W, H, seed + 4, ((W * H) / 60) | 0, 0.14);
-  x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 10; x.strokeRect(0, 0, W, H);
+  const k = W / 256; // giữ mật độ vết ố/nhiễu như canvas 256 px cũ
+  stains(x, W, H, seed + 3, 16, '0,0,0', 0.3);
+  grain(x, W, H, seed + 4, ((W * H) / (60 * k)) | 0, 0.12);
+  x.strokeStyle = 'rgba(0,0,0,0.55)'; x.lineWidth = 10 * k; x.strokeRect(0, 0, W, H);
   return { base, eyes };
-}
-// Hình nhân hói trắng bệch nhoài ra khỏi khung (Anomaly 'body'); nền trong suốt.
-function leanerCanvas() {
-  const W = 256, H = 384, c = mkCanvas(W, H), x = c.getContext('2d');
-  const g = x.createLinearGradient(0, 0, W, 0);
-  g.addColorStop(0, '#9a988f'); g.addColorStop(0.5, '#e0ddd4'); g.addColorStop(1, '#8a887f');
-  x.fillStyle = g;
-  x.beginPath(); x.moveTo(40, H); x.lineTo(58, 190); x.quadraticCurveTo(128, 160, 198, 190); x.lineTo(216, H); x.fill(); // thân
-  x.fillRect(110, 118, 36, 62); // cổ
-  x.beginPath(); x.ellipse(128, 92, 44, 58, 0, 0, 7); x.fill(); // đầu hói
-  x.fillStyle = 'rgba(20,18,16,0.9)';
-  for (const sx of [-1, 1]) { x.beginPath(); x.ellipse(128 + sx * 18, 90, 10, 7, 0, 0, 7); x.fill(); } // hốc mắt
-  x.beginPath(); x.ellipse(128, 126, 11, 7, 0, 0, 7); x.fill(); // miệng há
-  x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(126, 200, 4, 150);
-  grain(x, W, H, 91, 1200, 0.12);
-  return c;
 }
 
 export function createCam3(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x050604);
-  scene.fog = new THREE.Fog(0x050604, 7, 17);
+  scene.fog = new THREE.Fog(0x050604, 10, 24); // Req 21.9
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 40);
   camera.position.set(3.2, 3.15, 3.2); // góc trần
   camera.lookAt(-2.4, 1.35, -2.4);
+  const view = makeView(camera);
 
   const RW = 4, WH = 3.6; // phòng x,z ∈ [-4; 4]
   const add = (geo, mat, x, y, z, parent = scene) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
@@ -1427,8 +1820,9 @@ export function createCam3(renderer) {
   const woodMat = new THREE.MeshStandardMaterial({ map: ctex(woodCanvas('#2a1d12'), 2, 1), roughness: 0.6 });
   const darkWood = new THREE.MeshStandardMaterial({ color: 0x1a120b, roughness: 0.55 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x8a867c, roughness: 0.8 });
-  const gildMat = new THREE.MeshStandardMaterial({ map: ctex(gildCanvas(), 2, 2), color: 0xb8902a, roughness: 0.4, metalness: 0.35, emissive: 0x1a1408 });
-  const gildDeep = new THREE.MeshStandardMaterial({ map: ctex(gildCanvas(), 1, 1), color: 0x8a6a20, roughness: 0.5, metalness: 0.3 });
+  // khung vàng sáng hơn tường, hoa văn đậm (Req 11.6)
+  const gildMat = new THREE.MeshStandardMaterial({ map: ctex(gildCanvas(true), 2, 2), color: 0xe0b848, roughness: 0.35, metalness: 0.3, emissive: 0x3a2c0e });
+  const gildDeep = new THREE.MeshStandardMaterial({ map: ctex(gildCanvas(true), 1, 1), color: 0xa88030, roughness: 0.45, metalness: 0.3, emissive: 0x1c1406 });
   const ironMat = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.45, metalness: 0.6 });
 
   // sàn, trần, hai tường, chân tường ốp gỗ, gờ trần
@@ -1443,17 +1837,26 @@ export function createCam3(renderer) {
   add(box(RW * 2, 0.03, 0.04), gildDeep, 0, 3.12, -RW + 0.02); add(box(0.04, 0.03, RW * 2), gildDeep, -RW + 0.02, 3.12, 0); // thanh treo tranh
 
   // ---- 12 chân dung, mỗi bức một canvas riêng ----
+  const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() ?? 4;
   const torusGeo = new THREE.TorusGeometry(0.5, 0.09, 8, 40), discGeo = new THREE.CircleGeometry(0.5, 40);
   const portraits = CAM3_LAYOUT.map(([wall, u, y, w, h, oval, kind], i) => {
     const group = new THREE.Group();
     if (wall === 'B') group.position.set(-RW + u, y, -RW + 0.04);
     else { group.position.set(-RW + 0.04, y, -RW + u); group.rotation.y = Math.PI / 2; }
     scene.add(group);
-    const W = 256, H = Math.round((256 * h) / w);
+    // canvas theo đúng tỉ lệ khung, cạnh ngắn 512 (Req 11.6) để Painting_Image fit cover không bị méo
+    const ar = h / w;
+    const W = ar >= 1 ? 512 : Math.round(512 / ar);
+    const H = ar >= 1 ? Math.round(512 * ar) : 512;
     const fig = portraitFigure(31 + i * 17, kind, W, H);
     const cv = mkCanvas(W, H), ctx = cv.getContext('2d');
     const tex = new THREE.CanvasTexture(cv);
-    const picMat = new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.22, roughness: 0.75 });
+    // Không đặt colorSpace = SRGB: ColorManagement tắt + output Linear, texture SRGB8 sẽ bị giải mã gamma làm tối tranh.
+    tex.anisotropy = maxAniso;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    // chỉ spotlight chiếu sáng, không emissive (Req 11.15)
+    const picMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0 });
     const B = CAM3_BORDER;
     if (oval) {
       add(torusGeo, gildMat, 0, 0, 0.03, group).scale.set(w + B * 0.6, h + B * 0.6, 1);
@@ -1464,34 +1867,140 @@ export function createCam3(renderer) {
       add(new THREE.PlaneGeometry(w, h), picMat, 0, 0, 0.045, group);
     }
     const home = { pos: group.position.clone(), quat: group.quaternion.clone() };
-    return { i, group, home, w, h, oval, fw: w + B * 2, fh: h + B * 2, W, H, fig, cv, ctx, tex, woman: null, mode: null };
+    return {
+      i, group, home, w, h, oval, kind, fw: w + B * 2, fh: h + B * 2, W, H, fig, cv, ctx, tex,
+      woman: null, empty: null, posed: null, mode: null,
+      img: null, // Painting_Image đã nạp: { base, pose, intruder } (null = chưa có/lỗi → tranh canvas)
+      eyeSkin: null, // mắt trên ảnh (px) kèm màu da lấy mẫu: [{ x, y, r, col }]
+    };
   });
-  // Vẽ nội dung bức tranh: 'n' bình thường, 'w' Painting_Woman, 'e' mắt chuyển động (look ∈ [-1; 1]).
-  function paint(p, mode, look = 0) {
-    const key = mode === 'e' ? `e${look}` : mode;
+  // Mắt của Painting_Image (CAM3_EYES) quy ra px, lấy mẫu màu da trung bình trong vành 1,4r–2r (một lần lúc nạp).
+  function sampleEyeSkin(p) {
+    const list = CAM3_EYES[p.i];
+    if (!list?.length || !p.img?.base) return null;
+    try {
+      const c = mkCanvas(p.W, p.H), x = c.getContext('2d');
+      drawCover(x, p.img.base, p.W, p.H);
+      const data = x.getImageData(0, 0, p.W, p.H).data, S = Math.min(p.W, p.H);
+      return list.map((e) => {
+        const ex = e.x * p.W, ey = e.y * p.H, r = e.r * S, R2 = 2 * r;
+        let n = 0, cr = 0, cg = 0, cb = 0;
+        for (let yy = Math.max(0, Math.floor(ey - R2)); yy <= Math.min(p.H - 1, Math.ceil(ey + R2)); yy++) {
+          for (let xx = Math.max(0, Math.floor(ex - R2)); xx <= Math.min(p.W - 1, Math.ceil(ex + R2)); xx++) {
+            const d = Math.hypot(xx - ex, yy - ey);
+            if (d < 1.4 * r || d > R2) continue;
+            const o = (yy * p.W + xx) * 4; cr += data[o]; cg += data[o + 1]; cb += data[o + 2]; n++;
+          }
+        }
+        const col = n ? `rgb(${(cr / n) | 0},${(cg / n) | 0},${(cb / n) | 0})` : '#b4a690';
+        return { x: ex, y: ey, r, col };
+      });
+    } catch { return null; }
+  }
+  // Nội dung bình thường của bức (ảnh gốc hoặc tranh canvas), vẽ phủ ô (dx, dy, W, H).
+  function drawNormal(ctx, p, W = p.W, H = p.H, dx = 0, dy = 0) {
+    if (p.img?.base) drawCover(ctx, p.img.base, W, H, dx, dy);
+    else ctx.drawImage(p.fig.base, dx, dy, W, H);
+  }
+  // Vẽ nội dung bức tranh. Chỉ vẽ lại khi key đổi.
+  // 'n' bình thường | 'w' Painting_Woman | 'b' nền cho Anomaly 'body' | 'e' mắt (look ∈ [-1; 1] lượng tử 1/8, blink)
+  // 'p' đổi tư thế, 'i' nhân vật xâm nhập (q = alpha lượng tử 1/8) | src = bức nguồn cho 'i'.
+  function paint(p, mode, look = 0, blink = false, q = 0, src = null) {
+    const key = mode === 'e' ? `e${look}${blink ? 'b' : ''}` : mode === 'p' || mode === 'i' ? `${mode}${q}` : mode;
     if (p.mode === key) return;
     p.mode = key;
-    const f = mode === 'w' ? (p.woman ??= portraitFigure(900 + p.i * 7, 'woman', p.W, p.H, true)) : p.fig;
-    p.ctx.drawImage(f.base, 0, 0);
-    paintEyes(p.ctx, f.eyes, mode === 'e' ? look : 0);
+    const x = p.ctx, W = p.W, H = p.H, im = p.img;
+    x.save();
+    if (p.oval) { // giữ clip oval: ngoài elip tô tối, nội dung chỉ trong elip
+      x.fillStyle = '#0d0b09'; x.fillRect(0, 0, W, H);
+      x.beginPath(); x.ellipse(W / 2, H / 2, W / 2, H / 2, 0, 0, 7); x.clip();
+    }
+    if (mode === 'w') {
+      const f = (p.woman ??= portraitFigure(900 + p.i * 7, 'woman', W, H, true));
+      x.drawImage(f.base, 0, 0); paintCam3Eyes(x, f.eyes);
+    } else if (mode === 'b') {
+      if (im?.base) { // tranh mờ 50% trên nền tối khi hình nhân đã nhô ra
+        x.fillStyle = '#0d0b09'; x.fillRect(0, 0, W, H);
+        x.globalAlpha = 0.5; drawCover(x, im.base, W, H); x.globalAlpha = 1;
+      } else {
+        const f = (p.empty ??= portraitFigure(31 + p.i * 17, p.kind, W, H, false, true));
+        x.drawImage(f.base, 0, 0);
+      }
+    } else if (mode === 'e') {
+      if (im?.base && p.eyeSkin) {
+        drawCover(x, im.base, W, H);
+        for (const e of p.eyeSkin) { // xóa mắt gốc bằng màu da, rồi vẽ tròng trắng và đồng tử dịch ngang
+          x.fillStyle = e.col; x.beginPath(); x.arc(e.x, e.y, 1.1 * e.r, 0, 7); x.fill();
+          x.fillStyle = '#f2efe6'; x.beginPath(); x.arc(e.x, e.y, e.r, 0, 7); x.fill();
+          x.fillStyle = '#050505'; x.beginPath(); x.arc(e.x + 0.3 * e.r * look, e.y, 0.45 * e.r, 0, 7); x.fill();
+        }
+      } else { x.drawImage(p.fig.base, 0, 0); paintCam3Eyes(x, p.fig.eyes, look, blink); } // chưa có CAM3_EYES / ảnh
+    } else if (mode === 'p') {
+      if (im?.base && im.pose) {
+        drawCover(x, im.base, W, H);
+        x.globalAlpha = q; drawCover(x, im.pose, W, H);
+      } else { // tranh canvas đổi góc tay (Req 11.14)
+        const f = (p.posed ??= portraitFigure(31 + p.i * 17, p.kind, W, H, false, false, true));
+        x.drawImage(p.fig.base, 0, 0);
+        x.globalAlpha = q; x.drawImage(f.base, 0, 0); x.globalAlpha = 1;
+        paintCam3Eyes(x, p.fig.eyes);
+      }
+    } else if (mode === 'i') {
+      drawNormal(x, p);
+      if (!im?.base) paintCam3Eyes(x, p.fig.eyes);
+      if (im?.base && im.intruder) { x.globalAlpha = q; drawCover(x, im.intruder, W, H); }
+      else if (src && q > 0) { // fallback: nhân vật bức nguồn thu nhỏ 35%, mặt nạ elip, góc dưới phải
+        const dw = 0.35 * W, dh = Math.min(0.6 * H, (dw * src.H) / src.W), dx = W - dw - 0.05 * W, dy = H - dh - 0.05 * H;
+        x.save();
+        x.beginPath(); x.ellipse(dx + dw / 2, dy + dh / 2, dw / 2, dh / 2, 0, 0, 7); x.clip();
+        x.globalAlpha = q; drawNormal(x, src, dw, dh, dx, dy);
+        x.restore();
+      }
+    } else {
+      drawNormal(x, p);
+      if (!im?.base) paintCam3Eyes(x, p.fig.eyes);
+    }
+    x.restore();
     p.tex.needsUpdate = true;
   }
   portraits.forEach((p) => paint(p, 'n'));
+  // Nạp Painting_Image bất đồng bộ (Req 11.9, 11.14); lỗi ảnh gốc → giữ tranh canvas.
+  portraits.forEach((p) => {
+    const nn = `cam3_p${String(p.i).padStart(2, '0')}`, scene3 = CAM3_KINDS[p.i] === 'scene';
+    Promise.all([loadAssetImage(nn), scene3 ? null : loadAssetImage(`${nn}_pose`), scene3 ? loadAssetImage(`${nn}_intruder`) : null])
+      .then(([base, pose, intruder]) => {
+        if (!base) return;
+        p.img = { base, pose, intruder };
+        p.eyeSkin = sampleEyeSkin(p);
+        p.mode = null; // xóa cache paint
+        paint(p, 'n');
+        // bức nguồn của intrude đổi nội dung → buộc bức đích vẽ lại
+        for (const [dst, s] of Object.entries(CAM3_INTRUDER_SRC)) if (s === p.i) portraits[dst].mode = null;
+      });
+  });
 
-  // ---- Hình nhân nhoài ra khỏi khung (dựng một lần, gắn vào bức `a` khi cần) ----
-  const pale = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.5 });
-  const leanTex = new THREE.CanvasTexture(leanerCanvas());
-  const leanMat = new THREE.MeshStandardMaterial({ map: leanTex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, emissive: 0xffffff, emissiveMap: leanTex, emissiveIntensity: 0.2 });
+  // ---- Ma-nơ-canh trọc đầu, da nhợt, không áo nhô ra khỏi khung (Anomaly 'body', Req 11.7) ----
+  // Dựng một lần từ createMannequin, chỉ giữ phần thân trên (bỏ chân, hông); gắn vào a.group khi cần.
+  const lean = createMannequin({ tall: 1, tone: 0xeeebe2 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xeeebe2, roughness: 0.5, metalness: 0, emissive: 0x2a2924 });
+  const joint = new THREE.MeshStandardMaterial({ color: 0x8c8980, roughness: 0.6 });
   const rig = new THREE.Group();
-  const torsoGeo = new THREE.PlaneGeometry(1, 1.5); torsoGeo.translate(0, 0.75, 0); // gốc ở đáy
-  rig.add(new THREE.Mesh(torsoGeo, leanMat));
-  const shoulder = new THREE.Group(); shoulder.position.set(0.27, 0.74, 0.04); rig.add(shoulder);
-  shoulder.add(new THREE.Mesh(limbGeo(0.42, 0.055), pale));
-  const elbow = new THREE.Group(); elbow.position.y = -0.42; shoulder.add(elbow);
-  elbow.add(new THREE.Mesh(limbGeo(0.4, 0.046), pale));
-  const hand = new THREE.Group(); hand.position.y = -0.4; elbow.add(hand);
-  hand.add(new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 8), pale));
-  for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(limbGeo(0.12, 0.016), pale); f.position.set((k - 1.5) * 0.03, -0.045, 0); f.rotation.z = (k - 1.5) * 0.14; hand.add(f); }
+  {
+    const g = lean.group;
+    g.children.slice().forEach((c) => { if (c.isMesh && c.position.y < 1.0) c.removeFromParent(); }); // hông
+    g.children.slice().forEach((c) => { if (!c.isMesh && c.position.y < 1.0) c.removeFromParent(); }); // hai chân
+    g.traverse((o) => { if (o.isMesh) o.material = o.material.roughness === 0.7 ? joint : skin; }); // jmat có roughness 0.7
+    // hốc mắt và miệng tối trên đầu trọc
+    const dark = new THREE.MeshBasicMaterial({ color: 0x0a0908 });
+    for (const sx of [-1, 1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), dark); e.position.set(sx * 0.036, 0.1, 0.096); e.scale.z = 0.4; lean.head.add(e); }
+    const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), dark); mouth.position.set(0, 0.035, 0.095); mouth.scale.set(1, 1.5, 0.4); lean.head.add(mouth);
+    // ngón tay
+    for (const side of ['L', 'R']) {
+      for (let k = 0; k < 4; k++) { const f = new THREE.Mesh(limbGeo(0.08, 0.011), skin); f.position.set((k - 1.5) * 0.02, -0.035, 0.01); f.rotation.z = (k - 1.5) * 0.14; lean.arms[side].hand.add(f); }
+    }
+    g.position.y = -1.0; // gốc rig = eo (y 1.0 của ma-nơ-canh)
+    rig.add(g);
+  }
   rig.visible = false;
   let rigHost = null;
 
@@ -1509,11 +2018,11 @@ export function createCam3(renderer) {
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xf2f4ee });
     add(new THREE.CircleGeometry(0.065, 12), bulbMat, 0, 0, 0.112, g);
     if (!real) return;
-    const l = new THREE.SpotLight(0xe6ece2, 55, 9, 0.6, 0.6, 1.5);
+    const l = new THREE.SpotLight(0xe6ece2, CAM3_SPOT, 9.5, 0.62, 0.6, 1.4);
     l.position.copy(g.position); l.target.position.copy(target); scene.add(l, l.target);
     lights.push({ l, bulbMat });
   });
-  scene.add(new THREE.AmbientLight(0x66706a, 1.7));
+  scene.add(new THREE.AmbientLight(0x66706a, 1.2));
 
   // ---- băng ghế bọc nệm giữa phòng ----
   const bench = new THREE.Group(); bench.position.set(-0.9, 0, -0.9); bench.rotation.y = Math.PI / 4; scene.add(bench);
@@ -1541,11 +2050,12 @@ export function createCam3(renderer) {
 
   const dustTick = makeDust(scene, 140, 7, 3.4, 7, -4, 9);
 
-  const roamFigure = makeRoamFigure(scene, camera, [0.7, 0.3], 33); // giữa phòng, giữa camera và băng ghế
+  const roamFigure = makeRoamFigure(scene, camera, [0.7, 0.3], 33, renderer); // giữa phòng, giữa camera và băng ghế
 
+  // Ô nhỏ 384x216 như các cảnh khác; Main_Feed nét dùng makeMainCctv 1280x720 (Req 21.1).
   const cctv = makeCctv(renderer, scene, camera);
   function render(v, t, active, state) {
-    roamFigure(state?.roam ?? null);
+    const roamFx = roamFigure(state?.roam ?? null);
     // bản debug cũ không truyền state: coi như Anomaly 'eyes' ở bức 0
     const vr = state === undefined ? (v > 0.01 ? { type: 'eyes', a: 0, b: 1 } : null) : (state?.variant ?? null);
     const a = vr ? portraits[vr.a] : null, b = vr ? portraits[vr.b] : null;
@@ -1556,50 +2066,70 @@ export function createCam3(renderer) {
       p.group.visible = p.i !== state?.paintingGone;
       if (p !== a) paint(p, 'n');
     }
+    const body = !!a && !painting && vr.type === 'body' && v > 0.01;
     if (a) {
-      if (painting) paint(a, 'w');
-      else if (vr.type === 'eyes') paint(a, 'e', active ? Math.round(Math.sin(t * 2.4) * Math.min(1, v) * 20) / 20 : 0);
-      else paint(a, 'n');
+      const q = Math.round(Math.max(0, Math.min(1, v)) * 8) / 8; // alpha lượng tử 1/8: tối đa 9 khóa cache/bức
+      if (painting) paint(a, 'w'); // Painting_Woman với mọi loại Anomaly, kể cả khi a là Scene_Painting (Req 14.1)
+      else if (vr.type === 'eyes') {
+        // đồng tử lượng tử hóa 1/8 để không vẽ lại canvas mỗi khung; v = 0 → đứng yên, không chớp
+        const k = active ? Math.min(1, v) : 0;
+        const look = Math.round(Math.sin(t * 2) * k * 8) / 8;
+        if (a.img?.base && a.eyeSkin && k <= 0.01) paint(a, 'n'); // v = 0: giữ nguyên Painting_Image (Req 11.8)
+        else paint(a, 'e', look, !a.img?.base && k > 0.01 && t % 4.3 < 0.16);
+      } else if (vr.type === 'pose') paint(a, 'p', 0, false, q);
+      else if (vr.type === 'intrude') paint(a, 'i', 0, false, q, portraits[vr.b ?? CAM3_INTRUDER_SRC[vr.a]] ?? null);
+      else paint(a, body ? 'b' : 'n');
       if (vr.type === 'swap' && b && v > 0.5) { // đổi chỗ, thu/phóng cho vừa ô của bức kia
         a.group.position.copy(b.home.pos); a.group.quaternion.copy(b.home.quat); a.group.scale.setScalar(Math.min(b.fw / a.fw, b.fh / a.fh));
         b.group.position.copy(a.home.pos); b.group.quaternion.copy(a.home.quat); b.group.scale.setScalar(Math.min(a.fw / b.fw, a.fh / b.fh));
       }
     }
-    const body = !!a && vr.type === 'body' && v > 0.01;
     rig.visible = body;
     if (body) {
       if (rigHost !== a) {
         rigHost = a; a.group.add(rig);
-        rig.scale.setScalar(Math.min(a.w * 0.8, (a.h * 0.95) / 1.5));
+        // thân trên (eo→đỉnh đầu ≈ 0,77 m, vai rộng ≈ 0,5 m) vừa khung
+        rig.scale.setScalar(Math.min(a.w * 1.5, (a.h * 0.9) / 0.77));
       }
       const e = ease(Math.min(1, v));
-      rig.position.set(0, -a.h * (a.oval ? 0.42 : 0.5), 0.05 + 0.18 * e);
-      rig.rotation.x = 0.75 * e; // nhoài người ra phòng
-      shoulder.rotation.set(lerp(-0.1, -1.45, e), 0, lerp(0.1, 0.35, e)); // vươn tay
-      elbow.rotation.x = lerp(0, -0.35, e) + (active ? Math.sin(t * 3.1) * 0.06 * e : 0);
-      hand.rotation.x = lerp(0, 0.4, e);
+      const s = active ? Math.sin(t * 2.2) : 0, c = active ? Math.sin(t * 2.2 + 1.3) : 0;
+      // eo ở mép dưới khung, nhô dọc pháp tuyến tường (+z của group) và nghiêng người ra phòng
+      rig.position.set(0, -a.h * (a.oval ? 0.4 : 0.48), 0.04 + 0.3 * e * rig.scale.x);
+      rig.rotation.set(0.5 * e, 0, 0.08 * s * e);
+      lean.head.rotation.set(lerp(0, -0.8, e) + 0.18 * c * e, 0.45 * s * e, 0.3 * c * e); // ngẩng lên, lắc đầu
+      for (const [side, sx] of [['R', 1], ['L', -1]]) {
+        const { sh, el, hand } = lean.arms[side], ph = side === 'R' ? 0 : Math.PI;
+        const sw = active ? Math.sin(t * 2.2 + ph) : 0;
+        // thân nghiêng 0,5 rad ra phòng; cánh tay chĩa xuống-ra trước, bàn tay thò xuống dưới mép khung; lắc ±0,4 rad
+        // (xoay x âm đưa tay ra trước; tổng vai + thân ≈ -0,35 rad → tay chĩa xuống, hơi ra trước)
+        sh.rotation.set(lerp(0, -0.85, e) + 0.4 * sw * e, 0, sx * (lerp(0.08, 0.4, e) + 0.3 * Math.max(0, sw) * e));
+        el.rotation.set(lerp(0, -0.3, e) - 0.35 * sw * e, 0, 0); // khuỷu gập ±0,35 rad
+        hand.rotation.set(lerp(0, 0.5, e) + 0.35 * sw * e, 0, sx * 0.3 * c * e);
+      }
     }
     if (active) {
       lights.forEach(({ l, bulbMat }, i) => {
         const f = (0.9 + Math.sin(t * (13 + i * 4) + i) * 0.05) * (Math.sin(t * 21 + i * 2) * Math.sin(t * 6.3) > 0.85 ? 0.55 : 1);
-        l.intensity = 55 * f;
+        l.intensity = CAM3_SPOT * f;
         bulbMat.color.setScalar(Math.min(1, 0.35 + 0.7 * f));
       });
       dustTick(t);
     }
-    cctv.draw(active);
+    cctv.draw(active, roamFx.dark);
+    return roamFx.dark; // độ tối khung, để main.js truyền cho makeMainCctv().render
   }
-  return { ...cctv, render };
+  return { ...cctv, ...view, scene, render };
 }
 
 // ====================== CAM 5: phòng bảo vệ nhìn từ góc trần (đêm 3) ======================
 export function createCam5(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x040404);
-  scene.fog = new THREE.Fog(0x040404, 4, 12);
+  scene.fog = new THREE.Fog(0x040404, 5.6, 16.8); // +40% (Req 21.9)
   const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.1, 30);
   camera.position.set(-2.3, 2.6, 2.6);
   camera.lookAt(0.3, 0.9, -1.0);
+  const view = makeView(camera);
 
   const wallMat = new THREE.MeshStandardMaterial({ map: ctex(wallCanvas(), 3, 1), roughness: 1, color: 0xa8a0a0 });
   const mk = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); };
@@ -1641,11 +2171,11 @@ export function createCam5(renderer) {
   swapToGlb(tall, 2.4);
   tall.group.visible = false;
 
-  const roamFigure = makeRoamFigure(scene, camera, [1.4, 0.7], 55); // cạnh Minh, giữa phòng
+  const roamFigure = makeRoamFigure(scene, camera, [1.4, 0.7], 55, renderer); // cạnh Minh, giữa phòng
 
   const cctv = makeCctv(renderer, scene, camera);
   function render(v, t, active, state) {
-    roamFigure(state?.roam ?? null);
+    const roamFx = roamFigure(state?.roam ?? null);
     if (active) {
       head.rotation.y = Math.sin(t * 0.5) * 0.25; head.rotation.x = Math.sin(t * 0.8) * 0.05;
       torso.scale.x = 1 + Math.sin(t * 1.6) * 0.012;
@@ -1655,9 +2185,10 @@ export function createCam5(renderer) {
       tall.group.scale.setScalar(0.96 + ease(v) * 0.04);
       if (tall.group.visible) tall.group.position.y = Math.sin(t * 7) * 0.003;
     }
-    cctv.draw(active);
+    cctv.draw(active, roamFx.dark);
+    return roamFx.dark; // độ tối khung, để main.js truyền cho makeMainCctv().render
   }
-  return { ...cctv, render };
+  return { ...cctv, ...view, scene, render };
 }
 
 

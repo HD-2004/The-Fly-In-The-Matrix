@@ -6,7 +6,7 @@ import fc from 'fast-check';
 import {
   Game,
   CAM1_BUSHES, CAM2_AGES, CAM2_SEXES, CAM2_FORMS, CAM2_POSITIONS,
-  CAM3_TYPES, CAM3_PORTRAITS, CAM4_TYPES, CAM4_SPOTS,
+  CAM3_TYPES, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_TYPES, CAM4_SPOTS,
 } from '../src/game.js';
 import { mulberry32, seq, opsArb, applyOp, collectEvents } from './helpers.mjs';
 
@@ -29,7 +29,14 @@ function assertVariantValid(cam, v) {
       assert.ok(CAM3_TYPES.includes(v.type), `CAM 3: type=${v.type}`);
       assert.ok(isIdx(v.a, 0, CAM3_PORTRAITS - 1), `CAM 3: a=${v.a}`);
       assert.ok(isIdx(v.b, 0, CAM3_PORTRAITS - 1), `CAM 3: b=${v.b}`);
-      assert.notEqual(v.a, v.b, 'CAM 3: b phải khác a');
+      if (v.type === 'swap') assert.notEqual(v.a, v.b, 'CAM 3 swap: b phải khác a');
+      else if (v.type === 'intrude') {
+        assert.equal(CAM3_KINDS[v.a], 'scene', `CAM 3 intrude: a=${v.a} không phải scene`);
+        assert.equal(v.b, CAM3_INTRUDER_SRC[v.a], `CAM 3 intrude: b=${v.b}`);
+      } else {
+        assert.equal(CAM3_KINDS[v.a], 'figure', `CAM 3 ${v.type}: a=${v.a} không phải figure`);
+        assert.equal(v.b, v.a, `CAM 3 ${v.type}: b phải bằng a`);
+      }
       break;
     case 4:
       assert.ok(CAM4_TYPES.includes(v.type), `CAM 4: type=${v.type}`);

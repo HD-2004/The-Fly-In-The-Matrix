@@ -324,7 +324,7 @@ test('Đêm 3: CAM 4 khôi phục sau 60 giây chơi (tạm dừng không tính)
   assert.equal(g.status, 'playing');
 });
 
-// Req 15.9, 15.14, 15.16, 15.17, 15.23: ví dụ Roaming_Scare và Lunge_Delay (Đêm 3, CAM4_Destroyed).
+// Req 15.9, 15.14, 15.16, 15.17, 15.23, 15.25, 15.26: ví dụ Roaming_Scare, Approach_Phase và Lunge (Đêm 3, CAM4_Destroyed).
 // rng seq([0]) nên pickFreeRoam luôn chọn Free_Camera đầu tiên trong ROAM_CAMS còn lại.
 const roamNight = () => {
   const { g, ev } = night3();
@@ -426,30 +426,84 @@ test('Roaming_Scare: lượt theo lịch hoãn và thử lại mỗi 3 giây khi
   assert.equal(shows(ev).length, 1);
 });
 
-test('Lunge_Delay: xem 0,9 giây, rời, xem lại 0,9 giây → chưa lao; xem 1 giây liên tục → lao', () => {
+test('Approach_Phase: xem 1,9 giây, rời, xem lại 1,9 giây → chưa lao; xem 2 giây liên tục → lao; Lunge kéo dài đúng 1,0 giây và báo cáo trả busy', () => {
   const { g, ev } = roamNight();
   dueRoam(g);
   const a = g.roam.active;
   assert.equal(a.cam, 1);
   g.setWatching(1);
-  g.update(0.5); g.update(0.4);
+  steps(g, 3); g.update(0.4);
+  assert.equal(a.lunging, null);
   g.setWatching(null);
-  assert.equal(a.lunge, null);
+  assert.equal(a.approach, null);
   g.setWatching(1);
-  g.update(0.5); g.update(0.4);
+  steps(g, 3); g.update(0.4);
   assert.equal(a.lunging, null);
   assert.equal(types(ev).includes('roam_lunge'), false);
   g.setWatching(2); g.setWatching(1);
-  g.update(0.5); g.update(0.5);
+  steps(g, 4); // đủ 2 giây liên tục
   assert.equal(a.lunging, 0);
+  assert.equal(a.approach, null);
+  assert.equal(ev.filter((e) => e.type === 'roam_lunge').length, 1);
   assert.deepEqual(ev.find((e) => e.type === 'roam_lunge').data, { cam: 1 });
   assert.deepEqual(g.report(1), { ok: false, reason: 'busy' });
   assert.equal(g.paralysis, 0);
-  g.update(0.25);
+  assert.equal(a.lunging, 0);
+  g.update(0.5);
+  assert.equal(g.roam.active, a); // còn Lunge_Hold
+  assert.deepEqual(g.report(1), { ok: false, reason: 'busy' });
+  g.update(0.5); // tổng 1,0 giây
   assert.equal(g.roam.active, null);
   assert.equal(ev.find((e) => e.type === 'roam_end').data.reason, 'lunge');
+  assert.equal(shows(ev, 'extra').length, 0);
   assert.equal(g.reported, 0);
+  assert.equal(g.paralysis, 0);
   assert.equal(g.status, 'playing');
+});
+
+test('Approach_Phase: bắt đầu xem ở t = 4 vẫn lao dù quá 5 giây', () => {
+  const { g, ev } = roamNight();
+  dueRoam(g);
+  const a = g.roam.active;
+  steps(g, 8); // t = 4
+  g.setWatching(1);
+  steps(g, 3); // t = 5,5, approach 1,5
+  assert.equal(g.roam.active, a);
+  g.update(0.5); // approach 2 → lao
+  assert.equal(types(ev).includes('roam_lunge'), true);
+  steps(g, 2);
+  assert.equal(ev.find((e) => e.type === 'roam_end').data.reason, 'lunge');
+});
+
+test('Approach_Phase: rời camera ở t = 5,5 → kết thúc timeout, không lao', () => {
+  const { g, ev } = roamNight();
+  dueRoam(g);
+  steps(g, 8); // t = 4
+  g.setWatching(1);
+  steps(g, 3); // t = 5,5
+  g.setWatching(null);
+  g.update(0.1);
+  assert.equal(g.roam.active, null);
+  assert.equal(ev.find((e) => e.type === 'roam_end').data.reason, 'timeout');
+  assert.equal(types(ev).includes('roam_lunge'), false);
+});
+
+test('Approach_Phase: tạm dừng giữa chừng (không gọi update) giữ nguyên bộ đếm', () => {
+  const { g, ev } = roamNight();
+  dueRoam(g);
+  const a = g.roam.active;
+  g.setWatching(1);
+  g.update(0.5); g.update(0.5);
+  const before = { t: a.t, approach: a.approach };
+  g.paused = true;
+  g.update(5);
+  assert.deepEqual({ t: a.t, approach: a.approach }, before);
+  g.paused = false;
+  g.update(0.5);
+  assert.equal(a.lunging, null);
+  g.update(0.5); // đủ 2 giây xem thực
+  assert.equal(a.lunging, 0);
+  assert.equal(ev.filter((e) => e.type === 'roam_lunge').length, 1);
 });
 
 test('paused: report và toggleBrain trả reason paused, không đổi trạng thái; update không chạy', () => {
@@ -478,7 +532,7 @@ test('feedState: v, variant, stage, roam, paintingGone', () => {
   const p = g.feedState(3);
   assert.equal(p.v, 1); assert.equal(p.stage, 'painting'); assert.equal(p.stageT, 1.2); assert.equal(p.paintingGone, 4);
   assert.equal(g.feedState(1).paintingGone, null);
-  g.roam = { active: { cam: 2, kind: 'main', t: 0.5, lunge: null, lunging: null } };
-  assert.deepEqual(g.feedState(2).roam, { kind: 'main', t: 0.5, lunging: null });
+  g.roam = { active: { cam: 2, kind: 'main', t: 0.5, approach: 0.3, lunging: null } };
+  assert.deepEqual(g.feedState(2).roam, { kind: 'main', t: 0.5, approach: 0.3, lunging: null });
   assert.equal(g.feedState(1).roam, null);
 });

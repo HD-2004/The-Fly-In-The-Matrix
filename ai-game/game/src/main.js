@@ -1,10 +1,12 @@
 ﻿import * as THREE from 'three';
 import { ASSETS, loadOverride, FW, FH, mkCanvas } from './art.js';
 import { drawFeed, camName, overlay, drawNoSignal } from './feeds.js';
-import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5 } from './world3d.js';
+import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5, setRoamReducedFlash, makeMainCctv } from './world3d.js';
+import { PAN_STEP, clampPan } from './view.js';
 import {
   Game, NIGHTS, NIGHT_TIME, BRAIN_TOTAL, gameClockSecs,
-  CAM2_AGES, CAM2_SEXES, CAM2_FORMS, CAM2_POSITIONS, CAM3_DEADLINE, ROAM_CAMS,
+  CAM2_AGES, CAM2_SEXES, CAM2_FORMS, CAM2_POSITIONS, CAM3_DEADLINE, ROAM_CAMS, LUNGE_HIT, LUNGE_HOLD,
+  CAM3_TYPES, CAM3_PORTRAITS, CAM3_FIGURES, CAM3_SCENES, CAM3_INTRUDER_SRC, CAM4_TYPES, CAM4_SPOTS,
 } from './game.js';
 import { Sfx } from './audio.js';
 import { ENDINGS, drawEnding } from './endings.js';
@@ -27,7 +29,7 @@ const use3d = !new URLSearchParams(location.search).has('2d');
 THREE.ColorManagement.enabled = false; // dùng màu thô, giống các cảnh 2D
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: false });
+  renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true }); // Req 21.6
 } catch (e) {
   document.body.innerHTML = '<p style="color:#ccc;font:20px monospace;padding:40px">Game cần WebGL. Hãy dùng Chrome, Edge hoặc Firefox bản mới.</p>';
   throw e;
@@ -45,6 +47,7 @@ const flashScale = () => (settings.reducedFlash ? 0.5 : 1);
 function setReducedFlash(on) {
   settings.reducedFlash = !!on;
   document.body.classList.toggle('reduced-flash', settings.reducedFlash);
+  setRoamReducedFlash(settings.reducedFlash); // Req 15.27: đèn Approach_Step chỉ tối một nửa
 }
 
 // ---------- Nạp ảnh (vẽ bằng code, có thể bị PNG trong public/assets thay thế) ----------
@@ -99,7 +102,7 @@ for (let c = 1; c <= 5; c++) {
   feedBg[c] = art[`cam${c}_bg`];
 }
 // Bản 3D: CAM 4 là cảnh 3D thật, phòng bảo vệ là cảnh 3D, các màn CRT hiện hình camera.
-let cam4 = null, room3d = null;
+let cam4 = null, room3d = null, mainCctv = null;
 const cams3d = {}; // CAM 1,2,3,5 (cũng là cảnh 3D thật)
 const noiseCanvas = mkCanvas(64, 36); // màn hình thứ 6 trên bàn: chỉ có nhiễu
 if (use3d) {
@@ -108,8 +111,11 @@ if (use3d) {
   cams3d[1] = createCam1(renderer); cams3d[2] = createCam2(renderer); cams3d[3] = createCam3(renderer); cams3d[5] = createCam5(renderer);
   for (const c of [1, 2, 3, 5]) feedTex[c] = cams3d[c].texture;
   room3d = createRoom({ feedTex, art, noiseCanvas });
+  mainCctv = makeMainCctv(renderer); // Main_Feed 1280x720, MSAA (Req 4.19)
 }
-const mainFeedMat = new THREE.MeshBasicMaterial({ map: feedTex[1] });
+// Bản 3D: Main_Feed luôn dùng texture của mainCctv; bản 2D đổi map theo camera như cũ.
+const mainFeedMat = new THREE.MeshBasicMaterial({ map: use3d ? mainCctv.texture : feedTex[1] });
+const sceneOf = (c) => (c === 4 ? cam4 : cams3d[c]);
 const mainFeed = new THREE.Mesh(new THREE.PlaneGeometry(800, 450), mainFeedMat);
 mainFeed.position.set(0, 105, 1); monScene.add(mainFeed);
 const THUMB_X = [-490, -245, 0, 245, 490], THUMB_Y = -255;
@@ -121,22 +127,25 @@ for (let i = 0; i < 5; i++) {
 // ---------- Hậu kỳ CRT ----------
 const rt = new THREE.WebGLRenderTarget(W, H);
 const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-  uniforms: { tDiffuse: { value: rt.texture }, time: { value: 0 }, noise: { value: 0 }, flash: { value: 0 }, red: { value: 0 }, shake: { value: 0 } },
+  uniforms: { tDiffuse: { value: rt.texture }, time: { value: 0 }, noise: { value: 0 }, flash: { value: 0 }, red: { value: 0 }, shake: { value: 0 }, calm: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  // calm = 1 ở Monitor_View: giảm phần nền của CRT (Req 18.1, 21.8); phần tăng theo noise/shake giữ nguyên.
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float time, noise, flash, red, shake; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float time, noise, flash, red, shake, calm; varying vec2 vUv;
     float rnd(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
-    vec2 curve(vec2 uv){ uv = uv * 2.0 - 1.0; vec2 o = abs(uv.yx) / vec2(7.0, 5.0); uv += uv * o * o; return uv * 0.5 + 0.5; }
+    vec2 curve(vec2 uv){ uv = uv * 2.0 - 1.0; vec2 o = abs(uv.yx) / mix(vec2(7.0, 5.0), vec2(10.0, 7.0), calm); uv += uv * o * o; return uv * 0.5 + 0.5; }
     void main(){
       vec2 uv = curve(vUv);
       if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
       uv.x += (rnd(vec2(floor(uv.y * 80.0), floor(time * 24.0))) - 0.5) * 0.012 * (shake + noise * 0.8);
-      float ab = 0.0012 + 0.006 * noise;
+      float ab = mix(0.0012, 0.0006, calm) + 0.006 * noise;
       vec3 col = vec3(texture2D(tDiffuse, uv + vec2(ab, 0.0)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(ab, 0.0)).b);
-      col *= 0.86 + 0.14 * (sin(uv.y * 720.0 * 3.14159) * 0.5 + 0.5);
-      col *= 0.97 + 0.03 * sin(time * 55.0);
+      float sl = mix(0.14, 0.10, calm);
+      col *= 1.0 - sl + sl * (sin(uv.y * 720.0 * 3.14159) * 0.5 + 0.5);
+      float fl = mix(0.03, 0.015, calm);
+      col *= 1.0 - fl + fl * sin(time * 55.0);
       float n = rnd(uv * vec2(1280.0, 720.0) + time);
-      col += (n - 0.5) * (0.05 + 0.5 * noise);
+      col += (n - 0.5) * (mix(0.05, 0.025, calm) + 0.5 * noise);
       col += vec3(0.5, 0.52, 0.55) * flash;
       col += vec3(0.35, 0.0, 0.0) * red;
       col *= mix(0.45, 1.0, smoothstep(0.95, 0.25, length(vUv - 0.5)));
@@ -158,12 +167,16 @@ const look3d = { yaw: 0, pitch: 0, turn: 0 };
 let modalOpen = false;
 let lightningTimer = 12, thunderAt = -1;
 let paused = false;
+// Xoay/zoom Active_Camera ở Monitor_View (Req 4.11–4.15). pan, panTarget tính bằng độ; dương = xoay sang phải.
+const view = { zoom: 1, pan: 0, panTarget: 0 };
+function resetView() { view.zoom = 1; view.pan = 0; view.panTarget = 0; }
 
 const hud = $('#hud'), roomUI = $('#roomUI'), monitorUI = $('#monitorUI'), tip = $('#tip');
 
 function show(el, on) { el.classList.toggle('hidden', !on); }
 
 function setMode(m) {
+  if (mode === 'monitor' && m !== 'monitor') resetView(); // Req 4.15
   mode = m;
   show(hud, ['room', 'rear', 'monitor'].includes(m));
   show(roomUI, m === 'room' || m === 'rear');
@@ -311,8 +324,9 @@ buildSlots();
 
 function selectCam(cam) {
   if (cam === activeCam && mode === 'monitor') return;
+  resetView(); // Req 4.15
   activeCam = cam;
-  mainFeedMat.map = feedTex[cam];
+  if (!use3d) mainFeedMat.map = feedTex[cam];
   fx.noise = 1;
   sfx.switchCam();
   game.viewCam(cam);
@@ -338,7 +352,7 @@ function onReport() {
 
 function enterMonitor() {
   setMode('monitor');
-  mainFeedMat.map = feedTex[activeCam];
+  if (!use3d) mainFeedMat.map = feedTex[activeCam];
   fx.noise = 0.8;
   sfx.switchCam();
   game.viewCam(activeCam);
@@ -379,6 +393,7 @@ function beginNight(n) {
 
 function enterNight(n) {
   game.startNight(n);
+  resetView(); // Req 4.15
   activeCam = 1; camX = camXTarget = 0;
   lightningTimer = 8 + Math.random() * 10;
   setMode('room');
@@ -452,6 +467,7 @@ function showPauseMenu() {
           paused = false;
           closeModal();
           game.abandonNight();
+          resetView(); // Req 4.15
           game.paused = false;
           sfx.resume?.();
           showMainMenu();
@@ -507,7 +523,7 @@ game.emit = (type, d) => {
   else if (type === 'brain_lost') { sfx.error(); toast('Mất não ruồi ở CAM 4', 3000); }
   else if (type === 'cam4_destroyed') { sfx.smash(); fx.noise = 1; }
   else if (type === 'cam4_restored') { toast('CAM 4 đã khôi phục tín hiệu', 3000); }
-  else if (type === 'roam_lunge') { sfx.jumpscare(); fx.noise = 1; }
+  else if (type === 'roam_lunge') { sfx.scream(); fx.noise = 1; roamNoiseUntil = elapsed + LUNGE_HIT + LUNGE_HOLD; } // Req 15.13
   else if (type === 'brain') {
     sfx.brainAlert();
     toast(`NÃO RUỒI phát hiện bất thường ở CAM ${d.cam}! (${game.reported}/${game.cfg.need})`, 3500);
@@ -549,8 +565,10 @@ function updateSlots() {
   }
 }
 
-let last = performance.now(), feedAcc = 0, elapsed = 0;
-const feedLast = {}; // lần vẽ cuối của mỗi camera
+let last = performance.now(), feedAcc = 0, elapsed = 0, roamNoiseUntil = 0;
+const feedLast = {}; // lần vẽ cuối của mỗi camera (bản 2D)
+let fpsLast = null, fpsSum = 0, thumbNext = 0; // fps ước lượng và ô nhỏ kế tiếp (bản 3D)
+const fpsWin = [];
 function frame(now) {
   // Khi paused: dt = 0 nên Game_Logic, sét và `elapsed` animation đều đứng yên; cảnh vẫn render dưới Pause_Menu.
   const dt = paused ? 0 : Math.min(0.1, (now - last) / 1000); last = now; elapsed += dt;
@@ -565,51 +583,97 @@ function frame(now) {
   }
   fx.flash = Math.max(0, fx.flash - dt * 2.2);
   fx.noise = Math.max(0, fx.noise - dt * 3.3);
+  if (elapsed < roamNoiseUntil) fx.noise = Math.max(fx.noise, 0.9); // Static_Effect nặng suốt Lunge
   fx.red = Math.max(0, fx.red - dt * 1.5);
 
-  // vẽ 5 feed camera (30 khung/giây)
-  feedAcc += dt;
-  if (feedAcc >= 1 / 30 && (mode === 'monitor' || (use3d && (mode === 'room' || mode === 'rear')))) {
-    feedAcc = 0;
-    const dur = game.cfg?.duration ?? NIGHT_TIME;
-    // mỗi đêm chạy 00:00:00 -> 06:00:00 bất kể thời lượng (Req 4.8)
-    const secs = game.status === 'playing' || game.status === 'won' ? gameClockSecs(dur, game.timeLeft ?? dur) : 0;
-    const clock = `${pad(secs / 3600)}:${pad((secs / 60) % 60)}:${pad(secs % 60)}`;
-    if (use3d) {
+  // fps ước lượng: trung bình trượt 1 giây trên Δt thật (Req 4.10)
+  const rawDt = now - (fpsLast ?? now); fpsLast = now;
+  if (rawDt > 0) { fpsWin.push(rawDt); fpsSum += rawDt; while (fpsSum > 1000 && fpsWin.length > 1) fpsSum -= fpsWin.shift(); }
+  const fpsEst = fpsWin.length && fpsSum > 0 ? (fpsWin.length * 1000) / fpsSum : 60;
+
+  // nội suy Pan_Angle (Req 4.11); không chạy khi paused
+  if (!paused) {
+    view.pan += (view.panTarget - view.pan) * Math.min(1, dt * 12);
+    if (Math.abs(view.panTarget - view.pan) < 0.05) view.pan = view.panTarget;
+  }
+
+  const feedsOn = mode === 'monitor' || (use3d && (mode === 'room' || mode === 'rear'));
+  const dur = game.cfg?.duration ?? NIGHT_TIME;
+  // mỗi đêm chạy 00:00:00 -> 06:00:00 bất kể thời lượng (Req 4.8)
+  const secs = game.status === 'playing' || game.status === 'won' ? gameClockSecs(dur, game.timeLeft ?? dur) : 0;
+  const clock = `${pad(secs / 3600)}:${pad((secs / 60) % 60)}:${pad(secs % 60)}`;
+
+  // Bản 3D: ô nhỏ luân phiên ceil(50 / fps) ô mỗi khung ở Default_View; ở Monitor_View camera đang xem
+  // vẽ ô nhỏ mỗi khung rồi vẽ Main_Feed 1280x720 với zoom/pan (design đợt 2, mục 1–2).
+  if (use3d && feedsOn && !paused) {
+    feedAcc += dt;
+    if (feedAcc >= 1 / 30) {
+      feedAcc = 0;
       const nctx = noiseCanvas.getContext('2d');
       for (let i = 0; i < 90; i++) { const g = Math.floor(Math.random() * 140); nctx.fillStyle = `rgb(${g},${g},${g})`; nctx.fillRect(Math.random() * 64, Math.random() * 36, 8, 2); }
       room3d.screens.find((s) => s.cam === 0).mat.map.needsUpdate = true;
     }
+    const monitor = mode === 'monitor';
+    const list = [];
+    const per = Math.max(1, Math.ceil(50 / Math.max(1, fpsEst)));
+    for (let i = 0, guard = 0; i < per && guard < 5; guard++) {
+      thumbNext = (thumbNext % 5) + 1;
+      if (monitor && thumbNext === activeCam) continue; // camera đang xem đã vẽ mỗi khung
+      list.push(thumbNext); i++;
+    }
+    if (monitor) list.push(activeCam);
+    for (const cam of list) {
+      const sc = sceneOf(cam);
+      const active = game.status === 'playing' && game.isActive(cam);
+      const v = active ? game.visibility(cam) : 0;
+      const state = game.status === 'playing' ? game.feedState(cam) : null;
+      const isRec = cam === activeCam;
+      const octx = sc.overlayCanvas.getContext('2d');
+      octx.clearRect(0, 0, FW, FH);
+      if (active) overlay(octx, cam, clock, isRec);
+      else {
+        // CAM 4 luôn vẽ cảnh 3D nên cần lớp phủ đen che khi bị phá
+        if (cam === 4) { octx.fillStyle = '#000'; octx.fillRect(0, 0, FW, FH); }
+        drawNoSignal(octx, cam, elapsed);
+      }
+      sc.overlayTex.needsUpdate = true;
+      sc.resetView(); // ô nhỏ luôn ở Default_View (Req 4.16)
+      const dark = sc.render(v, elapsed, active, state) || 0;
+      if (!(monitor && cam === activeCam)) continue;
+      // Main_Feed
+      const mctx = mainCctv.overlayCanvas.getContext('2d');
+      mctx.setTransform(1, 0, 0, 1, 0, 0);
+      mctx.clearRect(0, 0, mainCctv.width, mainCctv.height);
+      if (active) {
+        mctx.setTransform(mainCctv.width / FW, 0, 0, mainCctv.height / FH, 0, 0);
+        overlay(mctx, cam, clock, true);
+        mctx.setTransform(1, 0, 0, 1, 0, 0);
+        sc.setView(view.zoom, cam === 3 ? view.pan : 0);
+        mainCctv.render(sc.scene, sc.camera, mainCctv.overlayCanvas, v, dark);
+        sc.resetView();
+      } else {
+        // No_Signal_Feed: vẽ noiseCanvas vào overlay, bỏ qua cảnh 3D
+        mctx.imageSmoothingEnabled = false;
+        mctx.drawImage(noiseCanvas, 0, 0, mainCctv.width, mainCctv.height);
+        mctx.setTransform(mainCctv.width / FW, 0, 0, mainCctv.height / FH, 0, 0);
+        drawNoSignal(mctx, cam, elapsed);
+        mctx.setTransform(1, 0, 0, 1, 0, 0);
+        mainCctv.render(null, null, mainCctv.overlayCanvas, false, 0);
+      }
+    }
+  }
+
+  // Bản 2D (?2d): 5 feed canvas, 30 khung/giây
+  if (!use3d) feedAcc += dt;
+  if (!use3d && feedAcc >= 1 / 30 && mode === 'monitor') {
+    feedAcc = 0;
     for (let cam = 1; cam <= 5; cam++) {
       // camera đang xem vẽ 30 khung/giây, các màn hình nhỏ chỉ 10 khung/giây cho nhẹ máy
-      const focus = mode === 'monitor' && cam === activeCam;
+      const focus = cam === activeCam;
       if (!focus && elapsed - (feedLast[cam] ?? -1) < 0.1) continue;
       feedLast[cam] = elapsed;
       const active = game.status === 'playing' && game.isActive(cam);
       const v = active ? game.visibility(cam) : 0;
-      const state = game.status === 'playing' ? game.feedState(cam) : null;
-      if (use3d && cam === 4) {
-        // CAM 4 là cảnh 3D thật: vẽ lớp chữ rồi render cảnh
-        const octx = cam4.overlayCanvas.getContext('2d');
-        octx.clearRect(0, 0, FW, FH);
-        if (active) overlay(octx, 4, clock, cam === activeCam);
-        else {
-          // CAM 4 bị phá (hoặc ngoài ca trực): lớp phủ đen che cảnh 3D + nhiễu "không có tín hiệu"
-          octx.fillStyle = '#000'; octx.fillRect(0, 0, FW, FH);
-          drawNoSignal(octx, 4, elapsed);
-        }
-        cam4.overlayTex.needsUpdate = true;
-        cam4.render(v, elapsed, active, state);
-        continue;
-      }
-      if (use3d && cams3d[cam]) {
-        const c3 = cams3d[cam], octx = c3.overlayCanvas.getContext('2d');
-        octx.clearRect(0, 0, FW, FH);
-        if (active) overlay(octx, cam, clock, cam === activeCam); else drawNoSignal(octx, cam, elapsed);
-        c3.overlayTex.needsUpdate = true;
-        c3.render(v, elapsed, active, state);
-        continue;
-      }
       drawFeed(feedCanvas[cam].getContext('2d'), cam, feedBg[cam], elapsed, v, mouse.nx, mouse.ny, active, clock, cam === activeCam, game.night);
       feedTex[cam].needsUpdate = true;
     }
@@ -671,6 +735,7 @@ function frame(now) {
   const u = post.material.uniforms;
   u.time.value = elapsed; u.noise.value = Math.min(1, fx.noise + 0.03);
   u.flash.value = fx.flash; u.red.value = fx.red; u.shake.value = fx.noise;
+  u.calm.value = mode === 'monitor' ? 1 : 0; // CRT nhẹ hơn ở Monitor_View (Req 18.1)
   if (mode !== 'ending' && mode !== 'warning') {
     const scene = mode === 'monitor' ? monScene : mode === 'rear' ? rearScene : roomScene;
     renderer.setRenderTarget(rt);
@@ -741,6 +806,16 @@ window.addEventListener('keydown', (e) => {
   if (mode === 'monitor') {
     if (k >= '1' && k <= '5') selectCam(Number(k));
     else if (k === ' ' || k === 'enter') { e.preventDefault(); onReport(); }
+    // Xoay chỉ cho CAM 3 đang hoạt động (Req 4.11, 4.12); camera khác bỏ qua.
+    else if (k === 'a' || k === 'arrowleft' || k === 'd' || k === 'arrowright') {
+      e.preventDefault();
+      if (activeCam === 3 && game.isActive(3)) view.panTarget = clampPan(view.panTarget, (k === 'a' || k === 'arrowleft') ? -PAN_STEP : PAN_STEP);
+    } else if (k === 'w') {
+      if (game.isActive(activeCam)) { view.zoom = 2; fx.noise = Math.max(fx.noise, 0.3); } // Req 4.13
+    } else if (k === 's') {
+      if (view.zoom !== 1) fx.noise = Math.max(fx.noise, 0.3);
+      view.zoom = 1; // Req 4.14; không quay đầu ở Monitor_View (Req 2.3)
+    }
   } else if (mode === 'room' || mode === 'rear') {
     if (k === 'a' || k === 'arrowleft') camXTarget -= 60;
     else if (k === 'd' || k === 'arrowright') camXTarget += 60;
@@ -749,7 +824,8 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- Chế độ thử nhanh: mở bằng #night=2&scene=monitor&cam=1&anom=1,3 ----------
-// Thêm: v2=age,sex,form,pos (biến thể CAM 2), cam4=destroyed, roam=N (1|2|3|5),
+// Thêm: v2=age,sex,form,pos (biến thể CAM 2), v3=eyes|body|pose|intrude,N hoặc v3=swap,a,b (CAM 3),
+// v4=axe|swap|move[,a,b,spot] (CAM 4), cam4=destroyed, roam=N (1|2|3|5),
 // painting=1 (cần night=3), end=be1|be2|be3|good[&t=giây].
 function debugBoot() {
   const p = new URLSearchParams(location.hash.slice(1));
@@ -774,6 +850,46 @@ function debugBoot() {
     if (CAM2_FORMS.includes(form)) v.form = form;
     const pi = Number(pos);
     if (pos !== undefined && pos !== '' && Number.isInteger(pi) && pi >= 0 && pi < CAM2_POSITIONS.length) v.pos = pi;
+  }
+  // Ghi đè cặp chỉ số a,b trong [lo, hi); thiếu/sai/a===b thì giữ cặp do pickVariant chọn.
+  const overridePair = (v, sa, sb, lo, hi) => {
+    const idx = (s) => { const n = Number(s); return s !== undefined && s !== '' && Number.isInteger(n) && n >= lo && n < hi ? n : null; };
+    const a = idx(sa) ?? v.a, b = idx(sb) ?? v.b;
+    if (a !== b) { v.a = a; v.b = b; }
+  };
+  // v3=eyes,N | body,N | pose,N | intrude,N | swap,a,b: ép biến thể CAM 3.
+  // eyes|body|pose: N ∈ CAM3_FIGURES, b = N; intrude: N ∈ CAM3_SCENES, b = CAM3_INTRUDER_SRC[N];
+  // swap: a ≠ b ∈ 0..CAM3_PORTRAITS-1 (thiếu/sai thì giữ cặp ngẫu nhiên).
+  // type sai, hoặc N có nhưng sai nhóm → bỏ qua cả override, giữ biến thể pickVariant đã chọn.
+  // Không có N (vd v3=pose) → ép type; a hiện tại sai nhóm thì chọn ngẫu nhiên trong nhóm đúng.
+  if (p.get('v3')) {
+    const v = (game.anomalies.get(3) ?? debugAnom(3)).variant;
+    const [type, a, b] = p.get('v3').split(',');
+    if (type === 'swap') {
+      v.type = 'swap';
+      overridePair(v, a, b, 0, CAM3_PORTRAITS);
+      // Biến thể cũ loại figure có a === b: tách ra để swap hợp lệ.
+      if (v.a === v.b) v.b = (v.a + 1) % CAM3_PORTRAITS;
+    } else if (CAM3_TYPES.includes(type)) {
+      const group = type === 'intrude' ? CAM3_SCENES : CAM3_FIGURES;
+      const hasN = a !== undefined && a !== '';
+      const n = Number(a);
+      if (!hasN || group.includes(n)) {
+        v.type = type;
+        if (hasN) v.a = n;
+        else if (!group.includes(v.a)) v.a = group[game.pickIndex(group.length)];
+        v.b = type === 'intrude' ? CAM3_INTRUDER_SRC[v.a] : v.a;
+      }
+    }
+  }
+  // v4=type[,a,b,spot]: ép biến thể CAM 4 (type ∈ axe|swap|move, tượng a,b ∈ 1..6, spot ∈ 0..CAM4_SPOTS-1).
+  if (p.get('v4')) {
+    const v = (game.anomalies.get(4) ?? debugAnom(4)).variant;
+    const [type, a, b, spot] = p.get('v4').split(',');
+    if (CAM4_TYPES.includes(type)) v.type = type;
+    overridePair(v, a, b, 1, 7);
+    const si = Number(spot);
+    if (spot !== undefined && spot !== '' && Number.isInteger(si) && si >= 0 && si < CAM4_SPOTS.length) v.spot = si;
   }
   for (const c of (p.get('arm') || '').split(',').filter(Boolean)) game.armed.add(Number(c));
   // cam4=destroyed: CAM4_Destroyed + outage 60 giây; roam=N cần CAM 4 bị phá nên tự phá nếu chưa.
