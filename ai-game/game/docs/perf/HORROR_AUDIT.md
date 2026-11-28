@@ -194,6 +194,24 @@ toward the screen").
 như màn hình tắt bình thường), từ `t = 0.5s` nhiễu tăng và mặt xuất hiện dần (reveal). Giữ nguyên
 `ENDINGS.be1.duration = 2,6s` — không đổi gameplay, chỉ đổi cách trình diễn cùng khoảng thời gian đó.
 
+## 4.10 Rà soát toàn bộ 4 ending theo nguyên tắc "helplessness" và "look-delay-reveal"
+
+Quan trọng: ending `be2` KHÔNG chạy `drawBe2()` trong `endings.js` khi game ở chế độ 3D (mặc định,
+`use3d = true`) — xác nhận bằng code `main.js` dòng 500: `end3d = use3d && kind === 'be2' && !!cams3d[5]
+?.catchUpdate`. Khi `end3d = true`, ending be2 thật sự chạy qua `catchUpdate()` trong `world3d.js`, không
+phải canvas 2D. `drawBe2()` chỉ chạy khi thêm `?2d` vào URL (chế độ fallback 2D cũ).
+
+Đã kiểm tra `catchUpdate()` (world3d.js, đoạn POV ~dòng 2905-2920): ĐÃ CÓ sẵn yếu tố "helplessness" đúng
+nguyên tắc tìm được (mắt mở chậm dần, run nhẹ cố cử động mà không được, caption "Minh tỉnh dậy. Anh không
+thể cử động") — code gốc đã làm đúng trước khi tôi bắt đầu, KHÔNG cần sửa thêm.
+
+Đã đọc `drawBe3()` (chạy thật, không có nhánh 3D riêng): ĐÃ CÓ cấu trúc trì hoãn trước khi reveal (0-3s
+khung tranh + tay vươn ra chậm, 3-5s mới phóng to lấp màn hình) — không mắc lỗi "mặt lớn trôi nổi ngay từ
+đầu" như `be1` cũ có. KHÔNG cần sửa cấu trúc.
+
+Kết luận: trong 4 ending, chỉ `be1` (xem mục 4.9) có lỗi cấu trúc rõ ràng cần sửa. `be2`, `be3`, `good` đã
+đúng nguyên tắc từ trước — không sửa thêm để tránh thay đổi không cần thiết (YAGNI).
+
 ## 5. Khuyến nghị
 
 Plan này cần nhiều lượt làm việc tách biệt, có xác nhận từng phần bằng cách chơi thử thật (không chỉ đọc
