@@ -49,6 +49,14 @@ trong `recoverMs`. Gọi tại 3 sự kiện lớn đã có trong `game.emit` (`
 Đây chỉ là presentation: không sửa `game.js`, không đổi thời điểm/điều kiện các sự kiện này xảy ra, không
 thêm gameplay RNG mới. Không vi phạm nguyên tắc Phase 16 ("rendering không tự tạo luật chơi").
 
+### Phase 3.3 — Rear-facing fear (khi ngồi quay lưng, mode 'room')
+
+Thêm `Sfx.maybeRearSound()`: dùng RNG riêng (`_rearRng`, LCG độc lập hoàn toàn khỏi RNG gameplay của
+`game.js`), gọi định kỳ 8-16 giây một lần khi `mode === 'room'` (ngồi quay lưng về ghế, chưa bấm quay đầu).
+70% số lần KHÔNG phát âm gì (im lặng, đúng yêu cầu "some events must reveal nothing"). 30% còn lại phát 1
+trong 4 âm rất nhỏ: tiếng ghế kêu xa, vải sột soạt, 1 tiếng gõ sàn gỗ cô lập, hoặc tiếng gần giống hơi thở.
+Không có hậu quả gameplay nào — không trừ điểm, không spawn Anomaly, không đổi `game.js`.
+
 ## 3. Xác minh
 
 - `npm test`: 55/55 pass (không có test nào chạm `audio.js`/`main.js` nên đây chỉ xác nhận KHÔNG làm vỡ
@@ -62,7 +70,8 @@ thêm gameplay RNG mới. Không vi phạm nguyên tắc Phase 16 ("rendering kh
 Phạm vi gốc rất lớn. Những phần sau CHƯA được triển khai trong lượt này, trạng thái NOT_TESTED/BLOCKED:
 
 - Phase 2 (Horror Director/tension state machine): chưa có kiến trúc riêng, mới làm thủ công 2 hàm.
-- Phase 3 (Security office overhaul: vật liệu cũ, ánh sáng, rear-facing fear, ảnh cựu bảo vệ, CRT thứ 6).
+- Phase 3.3 (rear-facing fear) đã làm phần âm thanh (xem mục 2). Phase 3.1/3.2/3.4/3.5 (vật liệu cũ, ánh
+  sáng CRT, ảnh cựu bảo vệ, CRT thứ 6) CHƯA làm.
 - Phase 4 (camera-specific horror design chi tiết cho cả 5 camera: composition, animation nhân vật).
 - Phase 5 (wax material, facial design, Blender repair — cần Blender, không có trong máy này).
 - Phase 6 (lighting & environmental art toàn diện).

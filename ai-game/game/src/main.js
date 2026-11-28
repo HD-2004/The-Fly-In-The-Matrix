@@ -178,6 +178,7 @@ let hoveredId = null; // id vật thể đang chỉ vào (bản 3D)
 const look3d = { yaw: 0, pitch: 0, turn: 0 };
 let modalOpen = false;
 let lightningTimer = 12, thunderAt = -1;
+let rearSoundTimer = 10; // Phase 3.3: lịch nhẹ cho âm thanh "phía sau" khi ngồi quay lưng (mode 'room')
 let paused = false;
 // Xoay/zoom Active_Camera ở Monitor_View (Req 4.11–4.15). pan, panTarget tính bằng độ; dương = xoay sang phải.
 const view = { zoom: 1, pan: 0, panTarget: 0 };
@@ -407,6 +408,7 @@ function enterNight(n) {
   resetView(); // Req 4.15
   activeCam = 1; camX = camXTarget = 0;
   lightningTimer = 8 + Math.random() * 10;
+  rearSoundTimer = 8 + Math.random() * 8;
   setMode('room');
   $('#night').textContent = `ĐÊM ${n}`;
   updateSlots();
@@ -597,6 +599,13 @@ function frame(now) {
     lightningTimer -= dt;
     if (lightningTimer <= 0) { fx.flash = 0.55 * flashScale(); thunderAt = elapsed + 0.7 + Math.random(); lightningTimer = 14 + Math.random() * 26; }
     if (thunderAt > 0 && elapsed >= thunderAt) { sfx.thunder(); thunderAt = -1; }
+  }
+  // Phase 3.3 rear-facing fear: định kỳ (không cố định, 8-16s) khi Minh ngồi quay lưng về ghế (mode 'room',
+  // KHÔNG phải 'rear' vì đó là lúc đã quay đầu nhìn). Thuần presentation, dùng RNG riêng trong sfx, không
+  // phải RNG gameplay, không có hậu quả luật chơi nào.
+  if (playing && mode === 'room') {
+    rearSoundTimer -= dt;
+    if (rearSoundTimer <= 0) { sfx.maybeRearSound?.(); rearSoundTimer = 8 + Math.random() * 8; }
   }
   fx.flash = Math.max(0, fx.flash - dt * 2.2);
   fx.noise = Math.max(0, fx.noise - dt * 3.3);

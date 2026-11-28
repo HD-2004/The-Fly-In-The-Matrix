@@ -176,4 +176,36 @@ export class Sfx {
     g.gain.setTargetAtTime(Math.max(0.0001, target), t, 0.05);
     g.gain.setTargetAtTime(0.16 * (this._ambLevel ?? 1), t + recoverMs / 3000, recoverMs / 3000);
   }
+
+  // ---------- Rear-facing fear (New GAME Fix.md Phase 3.3) ----------
+  // Âm thanh ngẫu nhiên, cosmetic thuần (RNG riêng _rearRng, KHÔNG phải RNG gameplay của game.js), khi
+  // người chơi ngồi quay lưng lại ghế (mode 'room', KHÔNG quay đầu nhìn). Một số lần không phát gì —
+  // không phải lúc nào cũng có tiếng, đúng yêu cầu "some events must reveal nothing". Không có hậu quả
+  // gameplay nào (không trừ điểm, không spawn Anomaly) — chỉ là bầu không khí.
+  _rearRngState = 1234567;
+  _rearRng() { // LCG đơn giản, tách biệt hoàn toàn khỏi RNG của game.js
+    this._rearRngState = (this._rearRngState * 1103515245 + 12345) & 0x7fffffff;
+    return this._rearRngState / 0x7fffffff;
+  }
+  // Gọi định kỳ (vài giây/lần) khi player ở mode 'room'. Tự quyết có phát âm hay không, loại nào.
+  maybeRearSound() {
+    if (!this.ctx) return;
+    const r = this._rearRng();
+    if (r > 0.3) return; // phần lớn các lần: im lặng, không có gì xảy ra
+    const kind = Math.floor(this._rearRng() * 4);
+    const c = this.ctx, t = c.currentTime;
+    if (kind === 0) { // creak ghế rất nhỏ, xa
+      this.tone(140, 0.4, 'sawtooth', 0.025, 95);
+    } else if (kind === 1) { // tiếng vải/rèm sột soạt ngắn
+      this.noise(0.25, 2200, 0.035, 'bandpass');
+    } else if (kind === 2) { // 1 tiếng gõ sàn gỗ cô lập, rất nhỏ
+      this.noise(0.08, 600, 0.03, 'lowpass'); setTimeout(() => this.noise(0.06, 500, 0.02, 'lowpass'), 90);
+    } else { // gần như hơi thở: noise rất nhỏ, tần số thấp, kéo dài rồi tắt — không tiết lộ gì
+      const s = c.createBufferSource(); s.buffer = this._noiseBuf; const f = c.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = 340; const g = c.createGain(); g.gain.value = 0.0001;
+      s.connect(f).connect(g).connect(this.master); s.start(t);
+      g.gain.setTargetAtTime(0.022, t, 0.3); g.gain.setTargetAtTime(0.0001, t + 0.9, 0.4);
+      s.stop(t + 1.6);
+    }
+  }
 }
