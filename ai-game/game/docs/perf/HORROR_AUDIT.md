@@ -135,6 +135,23 @@ Không có test nào trong `tests/` chạm `audio.js`, `main.js` hay `style.css`
 `game.js`/`view.js` (logic authoritative) không bị ảnh hưởng, KHÔNG xác nhận các hiệu ứng âm thanh/CSS
 mới hoạt động đúng như mô tả. Cần nghe/xem trực tiếp để xác nhận phần đó (ghi NOT_TESTED, không bịa).
 
+## 4.7 Áp dụng nguyên tắc thiết kế horror chung (không chép tài sản của game khác)
+
+Theo yêu cầu, đã tra cứu nguyên tắc thiết kế chung của thể loại surveillance/analog horror (FNAF-style)
+qua tìm kiếm web — KHÔNG chép âm thanh, hình ảnh, nhân vật hay mã nguồn cụ thể của bất kỳ game nào.
+Nguồn tham khảo (nguyên tắc, không phải tài sản):
+- ["Tension, Jump Scares, and Chase Sequences"](https://www.gamedeveloper.com/design/creating-horror-through-level-design-tension-jump-scares-and-chase-sequences) (Game Developer) — cấu trúc nhịp sợ.
+- ["Creating Tension in Horror Slot Games"](https://horrorbuzz.com/featured-article/sound-design-techniques-creating-tension-in-horror-slot-games/) (HorrorBuzz) — kỹ thuật "room tone" lệch hài hòa nhẹ.
+- ["Horror Game SFX Design: Layers, Silence, and Implementation"](https://plugg-supply.net/articles/horror-game-sfx-design-2027) (Plugg Supply) — "dynamic budget": phần lớn thời gian phải yên tĩnh để 1 tiếng động nhỏ cũng đáng chú ý.
+
+2 thay đổi cụ thể áp dụng trong `audio.js`:
+1. **Dissonant room tone**: thêm 1 oscillator ở quãng tritone (52Hz × √2 ≈ 73,5Hz — quãng bất hài hòa
+   nhất trong âm nhạc) vào `_ambient()`, mức rất nhỏ (gain 0,014), tần số trôi chậm bằng LFO (~14s/chu kỳ)
+   để không bị "học quen" như 1 nốt cố định. Mục đích: tạo cảm giác "có gì không ổn" dưới ngưỡng nhận biết
+   rõ ràng, đúng tinh thần "museum feels conscious" của bản thiết kế gốc, không phải jumpscare.
+2. **Hạ mức ambience theo camera** từ gain 0,16 xuống hằng số `AMB_LEVEL = 0,1`: tăng khoảng cách tương
+   phản (contrast) giữa trạng thái "yên tĩnh" và lúc `duckAmbience`/jumpscare xảy ra.
+
 ## 5. Khuyến nghị
 
 Plan này cần nhiều lượt làm việc tách biệt, có xác nhận từng phần bằng cách chơi thử thật (không chỉ đọc

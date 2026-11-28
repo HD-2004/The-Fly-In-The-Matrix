@@ -1,4 +1,9 @@
 // Âm thanh tổng hợp bằng WebAudio, không cần file âm thanh.
+// Mức gain gốc cho lớp ambience theo camera. Hạ từ 0,16 xuống 0,1 theo nguyên tắc thiết kế horror
+// chung (dynamic budget: phần lớn thời gian phải đủ yên tĩnh để 1 tiếng động nhỏ cũng đáng chú ý,
+// và biên độ giữa "yên tĩnh nhất" và "jumpscare" phải lớn để tạo contrast).
+const AMB_LEVEL = 0.1;
+
 export class Sfx {
   constructor() { this.ctx = null; this.master = null; this.volume = 70; }
 
@@ -50,6 +55,16 @@ export class Sfx {
     const og = c.createGain(); og.gain.value = 0.045; o.connect(og).connect(this.master); o.start();
     const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 7800;
     const g2 = c.createGain(); g2.gain.value = 0.0035; o2.connect(g2).connect(this.master); o2.start(); // tiếng rè CRT
+    // "Dissonant room tone" (nguyên tắc thiết kế horror chung: lệch nhẹ khỏi âm hài hòa để gây cảm giác
+    // "không ổn" dưới ngưỡng nhận biết rõ ràng, không phải jumpscare). Thêm 1 oscillator ở quãng tritone
+    // (lệch hài hòa nhất, 52Hz × 2^0.5 ≈ 73,5Hz) rất nhỏ, tần số trôi chậm theo thời gian (LFO) để không
+    // bao giờ đứng yên ở 1 tần số cố định — tránh bị "học quen" như 1 nốt nhạc bình thường.
+    const o3 = c.createOscillator(); o3.type = 'sine'; o3.frequency.value = 52 * Math.SQRT2;
+    const lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.07; // trôi rất chậm, ~14s/chu kỳ
+    const lfoGain = c.createGain(); lfoGain.gain.value = 1.2; // ±1,2 Hz quanh tritone
+    lfo.connect(lfoGain).connect(o3.frequency); lfo.start();
+    const g3 = c.createGain(); g3.gain.value = 0.014; // rất nhỏ, dưới ngưỡng chú ý trực tiếp
+    o3.connect(g3).connect(this.master); o3.start();
   }
 
   tone(freq, dur, type = 'sine', gain = 0.2, slideTo = null) {
@@ -163,7 +178,7 @@ export class Sfx {
     };
     (profile[cam] || profile[null])();
     this._ambLayer = { nodes, gain };
-    gain.gain.setTargetAtTime(0.16 * baseLevel, c.currentTime, 0.5);
+    gain.gain.setTargetAtTime(AMB_LEVEL * baseLevel, c.currentTime, 0.5);
     this._ambLevel = baseLevel;
   }
 
@@ -172,7 +187,7 @@ export class Sfx {
     const baseLevel = 1 - Math.max(0, Math.min(1, silence));
     if (baseLevel === this._ambLevel) return;
     this._ambLevel = baseLevel;
-    this._ambLayer.gain.gain.setTargetAtTime(0.16 * baseLevel, this.ctx.currentTime, 0.8);
+    this._ambLayer.gain.gain.setTargetAtTime(AMB_LEVEL * baseLevel, this.ctx.currentTime, 0.8);
   }
 
   // Phase 7.3 Dynamic Silence: dìm lớp âm nền xuống gần 0 ngay lập tức (im lặng đột ngột trước/trong một
@@ -181,10 +196,10 @@ export class Sfx {
   duckAmbience(amount = 1, recoverMs = 2000) {
     if (!this._ambLayer || !this.ctx) return;
     const c = this.ctx, t = c.currentTime, g = this._ambLayer.gain;
-    const target = 0.16 * (this._ambLevel ?? 1) * (1 - Math.max(0, Math.min(1, amount)));
+    const target = AMB_LEVEL * (this._ambLevel ?? 1) * (1 - Math.max(0, Math.min(1, amount)));
     g.gain.cancelScheduledValues(t);
     g.gain.setTargetAtTime(Math.max(0.0001, target), t, 0.05);
-    g.gain.setTargetAtTime(0.16 * (this._ambLevel ?? 1), t + recoverMs / 3000, recoverMs / 3000);
+    g.gain.setTargetAtTime(AMB_LEVEL * (this._ambLevel ?? 1), t + recoverMs / 3000, recoverMs / 3000);
   }
 
   // ---------- Horror event hierarchy (New GAME Fix.md Phase 11) ----------
