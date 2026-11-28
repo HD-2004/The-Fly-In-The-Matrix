@@ -72,6 +72,19 @@ các lệnh gọi `sfx.xxx()` rời rạc hiện có trong `main.js` (rủi ro t
 đã quen). `horrorLevel()` hiện chưa được gọi ở đâu trong `main.js` — sẵn sàng dùng khi làm Phase 12
 (ending cinematic) hoặc Phase 2 (Horror Director) ở lượt sau.
 
+### Phase 15 — Accessibility: sửa lỗi toán học thật trong Reduced Flash
+
+Audit toàn bộ `fx.flash`/`fx.red` trong `main.js`: cả 4 điểm gán đều đã dùng `flashScale()` đúng (không có
+lỗi). `fx.noise` (static CRT) là nhiễu ngẫu nhiên liên tục, không phải nhấp nháy định kỳ >3Hz, nên không
+thuộc nhóm hazardous flashing — không cần giảm.
+
+Audit `style.css`: `body.reduced-flash .slot.alert { animation-duration: 0.5s; }` dùng `steps(2)`, tức
+2 lần đổi trạng thái/chu kỳ → số lần nhấp nháy/giây = 2/duration. Với `duration = 0.5s`, tần số thật là
+**4 Hz**, VẪN VƯỢT ngưỡng an toàn 3 Hz mà comment ngay phía trên khai báo là mục tiêu (`/* ... ≤ 3 lần/giây
+*/`). Đây là lỗi toán học thật (0.25s gốc = 8Hz, "giảm" xuống 0.5s chỉ còn 4Hz, vẫn vượt), không phải ước
+lượng. Đã sửa `duration` thành `0.7s` (2/0.7 ≈ 2,86 Hz, dưới ngưỡng). 2 animation khác (`#screenTitle.glitch`
+0.7s, `#paralysis` 0.8s) đã đúng từ trước, không cần sửa.
+
 ## 3. Xác minh
 
 - `npm test`: 55/55 pass (không có test nào chạm `audio.js`/`main.js` nên đây chỉ xác nhận KHÔNG làm vỡ

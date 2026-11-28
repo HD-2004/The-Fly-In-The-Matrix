@@ -119,7 +119,10 @@ body { display: flex; align-items: center; justify-content: center; }
 #screenText .chk { display: inline-flex; align-items: center; gap: calc(10 * var(--u)); margin-top: calc(14 * var(--u)); color: #d9e2d8; cursor: pointer; }
 #screenText .chk input { width: calc(20 * var(--u)); height: calc(20 * var(--u)); cursor: pointer; }
 
-/* Reduced_Flash_Mode (Req 18.6): mọi nhấp nháy toàn màn hình ≤ 3 lần/giây */
-body.reduced-flash .slot.alert { animation-duration: 0.5s; }
-body.reduced-flash #screenTitle.glitch { animation-duration: 0.7s; }
-body.reduced-flash #paralysis { animation-duration: 0.8s; }
+/* Reduced_Flash_Mode (Req 18.6, New GAME Fix.md Phase 15): mọi nhấp nháy toàn màn hình ≤ 3 lần/giây.
+   steps(2) đổi trạng thái 2 lần/chu kỳ, nên số lần nhấp nháy/giây = 2 / animation-duration.
+   Để đạt ≤ 3 Hz cần duration ≥ 2/3 ≈ 0,667s. Giá trị cũ (0,5s = 4Hz cho .slot.alert) VẪN VƯỢT NGƯỠNG dù
+   đã "giảm" — đây là lỗi toán học thật, không phải ước lượng: 0,5s × steps(2) = 4 lần/giây > 3 lần/giây. */
+body.reduced-flash .slot.alert { animation-duration: 0.7s; } /* 2/0.7 ≈ 2,86 Hz */
+body.reduced-flash #screenTitle.glitch { animation-duration: 0.7s; } /* 2/0.7 ≈ 2,86 Hz, đã đúng từ trước */
+body.reduced-flash #paralysis { animation-duration: 0.8s; } /* 2/0.8 = 2,5 Hz, đã đúng từ trước */
