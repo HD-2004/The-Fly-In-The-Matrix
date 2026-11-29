@@ -29,8 +29,11 @@ export const CAM2_POSITIONS = [
   [-0.9, -8], [0.5, -9.5], [-0.4, -11.5], [0.6, -13],
 ];
 export const CAM3_PORTRAITS = 12;
-// CAM 4: điểm sàn trống [x, z], cách các tượng hiện có ≥ 1,3 m, nằm trong khung hình.
-export const CAM4_SPOTS = [[-0.8, -2.1], [1.5, -2.3], [-1.0, 0.6], [2.2, -1.0], [-2.8, -1.9]];
+// CAM 4: điểm sàn trống [x, z], cách vị trí ban đầu ≥ 1,3 m (spot 4 cách vị trí 4 khoảng 1,39 m), nằm trong khung hình.
+export const CAM4_SPOTS = [[-0.8, -2.1], [1.5, -2.3], [-1.0, 0.6], [2.2, -1.0], [-3.4, -1.4]];
+// CAM 4: tượng 2 (Equestrian_Statue) cố định; các tượng còn lại có thể bị đổi chỗ / dời / cầm rìu.
+export const CAM4_FIXED = 2;
+export const CAM4_MOVABLE = [1, 3, 4, 5, 6, 7];
 export const CAM1_BUSHES = 8;
 export const CAM2_AGES = ['child', 'adult', 'old'];
 export const CAM2_SEXES = ['m', 'f'];
@@ -163,7 +166,11 @@ export class Game {
         const a = CAM3_FIGURES[this.pickIndex(CAM3_FIGURES.length)]; // eyes | body | pose
         return { type, a, b: a };
       }
-      case 4: { const type = pick(CAM4_TYPES); const [a, b] = this.pickPair(1, 7); return { type, a, b, spot: this.pickIndex(CAM4_SPOTS.length) }; }
+      case 4: {
+        const type = pick(CAM4_TYPES);
+        const [i, j] = this.pickPair(0, CAM4_MOVABLE.length);
+        return { type, a: CAM4_MOVABLE[i], b: CAM4_MOVABLE[j], spot: this.pickIndex(CAM4_SPOTS.length) };
+      }
       default: return {};
     }
   }

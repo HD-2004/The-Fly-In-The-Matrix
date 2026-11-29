@@ -1,0 +1,1 @@
+import * as THREE from 'three'; import {__c0,__h,__d} from './src/_tmpw3d.js'; for (const f of [__c0,__h,__d]) { const r=f(); const g=r.group||r; g.updateMatrixWorld(true); console.log(JSON.stringify(new THREE.Box3().setFromObject(g,true))); }

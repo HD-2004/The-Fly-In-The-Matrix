@@ -7,6 +7,7 @@ import {
   Game, NIGHTS, NIGHT_TIME, BRAIN_TOTAL, gameClockSecs,
   CAM2_AGES, CAM2_SEXES, CAM2_FORMS, CAM2_POSITIONS, CAM3_DEADLINE, ROAM_CAMS, LUNGE_HIT, LUNGE_HOLD,
   CAM3_TYPES, CAM3_PORTRAITS, CAM3_FIGURES, CAM3_SCENES, CAM3_INTRUDER_SRC, CAM4_TYPES, CAM4_SPOTS,
+  CAM4_FIXED,
 } from './game.js';
 import { Sfx } from './audio.js';
 import { ENDINGS, drawEnding } from './endings.js';
@@ -849,9 +850,10 @@ function debugBoot() {
     const pi = Number(pos);
     if (pos !== undefined && pos !== '' && Number.isInteger(pi) && pi >= 0 && pi < CAM2_POSITIONS.length) v.pos = pi;
   }
-  // Ghi đè cặp chỉ số a,b trong [lo, hi); thiếu/sai/a===b thì giữ cặp do pickVariant chọn.
-  const overridePair = (v, sa, sb, lo, hi) => {
-    const idx = (s) => { const n = Number(s); return s !== undefined && s !== '' && Number.isInteger(n) && n >= lo && n < hi ? n : null; };
+  // Ghi đè cặp chỉ số a,b trong [lo, hi); thiếu/sai/bằng skip thì giữ giá trị do pickVariant chọn;
+  // nếu sau khi lọc a===b thì giữ nguyên cả cặp.
+  const overridePair = (v, sa, sb, lo, hi, skip) => {
+    const idx = (s) => { const n = Number(s); return s !== undefined && s !== '' && Number.isInteger(n) && n >= lo && n < hi && n !== skip ? n : null; };
     const a = idx(sa) ?? v.a, b = idx(sb) ?? v.b;
     if (a !== b) { v.a = a; v.b = b; }
   };
@@ -880,12 +882,13 @@ function debugBoot() {
       }
     }
   }
-  // v4=type[,a,b,spot]: ép biến thể CAM 4 (type ∈ axe|swap|move, tượng a,b ∈ 1..6, spot ∈ 0..CAM4_SPOTS-1).
+  // v4=type[,a,b,spot]: ép biến thể CAM 4 (type ∈ axe|swap|move, a,b ∈ CAM4_MOVABLE, spot ∈ 0..CAM4_SPOTS-1).
+  // a hoặc b = CAM4_FIXED (ngựa) bị bỏ qua, giữ giá trị đã sinh, nên ngựa không bao giờ bị di chuyển.
   if (p.get('v4')) {
     const v = (game.anomalies.get(4) ?? debugAnom(4)).variant;
     const [type, a, b, spot] = p.get('v4').split(',');
     if (CAM4_TYPES.includes(type)) v.type = type;
-    overridePair(v, a, b, 1, 7);
+    overridePair(v, a, b, 1, 8, CAM4_FIXED); // miền 1..7 (hi loại trừ) trừ CAM4_FIXED = CAM4_MOVABLE
     const si = Number(spot);
     if (spot !== undefined && spot !== '' && Number.isInteger(si) && si >= 0 && si < CAM4_SPOTS.length) v.spot = si;
   }

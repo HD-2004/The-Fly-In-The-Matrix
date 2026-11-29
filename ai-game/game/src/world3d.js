@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mkCanvas, rng, grain, stains } from './art.js';
-import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD } from './game.js';
+import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_MOVABLE, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD } from './game.js';
 import { zoomFov } from './view.js';
 
 // Nếu có file public/assets/victorian_lady.glb / victorian_gent.glb thì thay hình nhân dựng bằng code.
@@ -164,11 +165,662 @@ export function createMannequin({ tall = 1, tone = 0xd2d0c6, kind = null } = {})
   return out;
 }
 
-export function poseMannequin(m, { shL = [0, 0.08], elL = 0, shR = [0, -0.08], elR = 0, headY = 0, headX = 0, yaw = 0 }) {
+// hipL/hipR/kneeL/kneeR chỉ áp dụng khi hình nhân có `legs` (createSculptedFigure); ma-nơ-canh cũ bỏ qua.
+// hip âm = đùi đưa ra trước, knee dương = cẳng chân gập ra sau.
+export function poseMannequin(m, { shL = [0, 0.08], elL = 0, shR = [0, -0.08], elR = 0, headY = 0, headX = 0, yaw = 0, hipL = 0, hipR = 0, kneeL = 0, kneeR = 0 }) {
   m.arms.L.sh.rotation.set(shL[0], 0, shL[1]); m.arms.L.el.rotation.set(elL, 0, 0);
   m.arms.R.sh.rotation.set(shR[0], 0, shR[1]); m.arms.R.el.rotation.set(elR, 0, 0);
   m.head.rotation.set(headX, headY, 0);
   m.group.rotation.y = yaw;
+  if (m.legs?.L && m.legs?.R) {
+    m.legs.L.hip.rotation.set(hipL, 0, 0); m.legs.L.knee.rotation.set(kneeL, 0, 0);
+    m.legs.R.hip.rotation.set(hipR, 0, 0); m.legs.R.knee.rotation.set(kneeR, 0, 0);
+  }
+}
+
+// ---------- Tượng tạc giống người thật (CAM 4, Req 12.7, 12.19; design đợt 6 mục 4) ----------
+// Một instance vật liệu cho mọi tượng dựng bằng code; bệ dùng tông tối hơn.
+export const SCULPT_MAT = new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.45, metalness: 0, emissive: 0x141412 });
+export const SCULPT_BASE_MAT = new THREE.MeshStandardMaterial({ color: 0xb8b4ac, roughness: 0.7, metalness: 0 });
+const SCULPT_EYE_MAT = new THREE.MeshStandardMaterial({ color: 0x4a4843, roughness: 0.9, metalness: 0 }); // hốc mắt tối
+
+const SC_OUTFITS = {
+  drape: { bottom: 'wrap' },                                                     // vải quấn hông (Hermes, David)
+  dress: { top: 'bodice', bottom: 'gown', sleeves: 'short' },                    // váy dài (Flower_Maiden)
+  lady: { top: 'bodice', bottom: 'gown', sleeves: 'long', hat: 'bonnet' },       // fallback Victorian lady
+  gent: { top: 'coat', bottom: 'trousers', sleeves: 'long', feet: 'shoes', hat: 'top' }, // fallback Victorian gent
+  rider: { top: 'coat', coatBack: true, bottom: 'trousers', sleeves: 'long', feet: 'boots', hat: 'tricorn' },
+  labourer: { top: 'shirt', bottom: 'trousers', wide: true, sleeves: 'rolled', feet: 'boots' },
+};
+
+// Nhiễu giá trị 3D (value noise) xác định từ seed, trả về [0, 1).
+function scNoise(seed) {
+  const R = rng(seed * 7 + 101);
+  const v = new Float32Array(256), P = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) { v[i] = R(); P[i] = i; }
+  for (let i = 255; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [P[i], P[j]] = [P[j], P[i]]; }
+  const h = (x, y, z) => v[P[(P[(P[x & 255] + (y & 255)) & 255] + (z & 255)) & 255]];
+  const s = (t) => t * t * (3 - 2 * t);
+  return (x, y, z) => {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const u = s(x - xi), w = s(y - yi), q = s(z - zi);
+    const a = lerp(lerp(h(xi, yi, zi), h(xi + 1, yi, zi), u), lerp(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), u), w);
+    const b = lerp(lerp(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), u), lerp(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), u), w);
+    return lerp(a, b, q);
+  };
+}
+
+// Nội suy tuyến tính profile [[r, y], ...] thành `rows` điểm.
+function scResample(prof, rows) {
+  const out = [];
+  for (let k = 0; k < rows; k++) {
+    const s = (k / (rows - 1)) * (prof.length - 1), i = Math.min(Math.floor(s), prof.length - 2), f = s - i;
+    out.push([lerp(prof[i][0], prof[i + 1][0], f), lerp(prof[i][1], prof[i + 1][1], f)]);
+  }
+  return out;
+}
+
+// Lathe từ profile [[r, y], ...] (y tăng dần), thiết diện elip sx/sz; dr(y, phi, r) đẩy đỉnh theo bán kính
+// (nếp gấp, phình cơ); fn(v, phi, r) chỉnh tự do. phi đo từ +z (mặt trước). Hàn đường nối rồi tính pháp tuyến mượt.
+function scLathe(prof, seg, { rows = 0, sx = 1, sz = 1, dr = null, fn = null, phiStart = 0, phiLength = Math.PI * 2 } = {}) {
+  const pts = rows ? scResample(prof, rows) : prof;
+  const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y)), seg, phiStart, phiLength);
+  const p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const r0 = Math.hypot(v.x, v.z), phi = Math.atan2(v.x, v.z);
+    const r = r0 > 1e-7 ? Math.max(0, r0 + (dr ? dr(v.y, phi, r0) : 0)) : 0;
+    v.x = r * Math.sin(phi) * sx; v.z = r * Math.cos(phi) * sz;
+    if (fn) fn(v, phi, r0);
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const out = mergeVertices(g, 1e-5);
+  g.dispose();
+  out.computeVertexNormals();
+  return out;
+}
+
+// Đoạn chi: radii từ đầu xa (t = 0, y = -len) tới đầu gần khớp (t = 1, y = 0).
+function scLimb(len, radii, dr = null) {
+  const prof = radii.map((r, i) => [r, -len * (1 - i / (radii.length - 1))]);
+  return scLathe(prof, 16, { rows: 12, dr: dr ? (y, phi, r) => dr(1 + y / len, phi, r) : null });
+}
+
+function scXf(g, p = [0, 0, 0], r = [0, 0, 0], s = [1, 1, 1], order = 'XYZ') {
+  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0], r[1], r[2], order)), new THREE.Vector3(...s)));
+  return g;
+}
+const scSph = (r, w = 12, h = 8) => new THREE.SphereGeometry(r, w, h);
+
+// Gộp các khối tĩnh của một đoạn xương thành một geometry (1 draw call).
+function scMerge(list) {
+  const gs = list.map((g) => {
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (g.index) return g;
+    const m = mergeVertices(g, 1e-6); g.dispose(); return m;
+  });
+  const out = gs.length === 1 ? gs[0] : mergeGeometries(gs, false);
+  if (out !== gs[0]) gs.forEach((g) => g.dispose());
+  out.computeBoundingSphere();
+  return out;
+}
+
+// Nếp vải: vòng ngang uốn lượn và nếp dọc, biên độ trong 0,006–0,012 m.
+const scRingFold = (amp, k, ph = 0) => (y, phi) => amp * Math.sin(k * y + 1.3 * Math.sin(2 * phi + ph));
+const scVertFold = (amp, n, ph = 0) => (y, phi) => amp * Math.sin(n * phi + ph);
+
+// Mũ (trong hệ head): base = độ cao chân mũ.
+function scHat(kind, base, T) {
+  const out = [];
+  const k = T;
+  if (kind === 'top') {
+    out.push(scXf(new THREE.CylinderGeometry(0.13 * k, 0.13 * k, 0.01 * k, 24), [0, base, -0.01 * k], [-0.06, 0, 0], [0.92, 1, 1.05]));
+    out.push(scXf(new THREE.CylinderGeometry(0.088 * k, 0.094 * k, 0.16 * k, 20), [0, base + 0.08 * k, -0.012 * k], [-0.06, 0, 0], [0.92, 1, 1.08]));
+  } else if (kind === 'bowler') {
+    out.push(scXf(new THREE.CylinderGeometry(0.12 * k, 0.12 * k, 0.01 * k, 24), [0, base, -0.01 * k], [-0.06, 0, 0], [0.92, 1, 1.05]));
+    out.push(scXf(new THREE.SphereGeometry(0.097 * k, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), [0, base, -0.01 * k], [-0.06, 0, 0], [0.92, 1, 1.08]));
+  } else if (kind === 'bonnet') {
+    out.push(scXf(new THREE.CylinderGeometry(0.15 * k, 0.15 * k, 0.012 * k, 22), [0, base, -0.01 * k], [-0.1, 0, 0], [0.9, 1, 1]));
+    out.push(scXf(new THREE.CylinderGeometry(0.09 * k, 0.105 * k, 0.07 * k, 18), [0, base + 0.04 * k, -0.012 * k], [-0.1, 0, 0], [0.92, 1, 1.05]));
+    out.push(scXf(scSph(0.028 * k, 8, 6), [0.09 * k, base + 0.05 * k, 0]));
+  } else if (kind === 'tricorn') {
+    out.push(scXf(new THREE.SphereGeometry(0.098 * k, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), [0, base, -0.01 * k], [-0.05, 0, 0], [0.92, 0.85, 1.08]));
+    const ri = 0.088 * k, ro = 0.165 * k, th = 0.006 * k;
+    // vành dày (đi ra ở mặt dưới, vòng lên mép, đi vào ở mặt trên), gập lên 3 phía, 3 góc nhọn (một góc phía trước)
+    const brim = scLathe([[ri, -th], [ro, -th], [ro + th * 0.5, 0], [ro, th], [ri, th]], 36, {
+      fn: (v, phi, r0) => {
+        const f = Math.max(0, (r0 - ri) / (ro - ri));
+        const c = Math.cos(3 * phi);
+        const rr = ri + (r0 - ri) * (1 + 0.45 * Math.max(0, c) ** 4);
+        v.x = rr * Math.sin(phi) * 0.95; v.z = rr * Math.cos(phi) * 1.05;
+        v.y += 0.06 * k * f ** 1.3 * (0.5 - 0.5 * c);
+      },
+    });
+    out.push(scXf(brim, [0, base, -0.01 * k], [-0.05, 0, 0]));
+  }
+  return out;
+}
+
+// createSculptedFigure: tượng người tạc liền khối, cùng cấu trúc khớp với createMannequin.
+// sex 'male' | 'female' (chấp nhận 'm'/'f'); tall = T (hông 0,92·T, vai 1,43·T, đỉnh đầu 1,75·T);
+// build nhân bề ngang; outfit là tên trong SC_OUTFITS hoặc object
+// { top: bodice|shirt|coat, coatBack, bottom: wrap|gown|trousers, wide, sleeves: long|short|rolled, feet: shoes|boots, hat: top|bowler|bonnet|tricorn, hairAmp }.
+// Dùng cho chỉ số 1, 3, 5, 6, người cưỡi ở chỉ số 2 và fallback của 4, 7 (chỉ số 0 dùng createCarvedFigure).
+function createSculptedFigure({ sex = 'male', tall = 1, build = 1, outfit, seed = 1 } = {}) {
+  const male = sex === 'male' || sex === 'm';
+  const T = tall, W = build;
+  const o = { ...(typeof outfit === 'string' ? SC_OUTFITS[outfit] : (outfit ?? SC_OUTFITS[male ? 'drape' : 'dress'])) };
+  const noise = scNoise(seed);
+  const root = new THREE.Group();
+  const mesh = (parent, list, mat = SCULPT_MAT) => { const m = new THREE.Mesh(scMerge(list), mat); parent.add(m); return m; };
+  const parts = {};
+
+  // ---- thân: lathe 14 điểm (đáy chậu → eo → ngực → vai), thiết diện elip ----
+  const torsoProf = (male
+    ? [[0, 0.84], [0.10, 0.85], [0.165, 0.90], [0.17, 0.96], [0.155, 1.03], [0.15, 1.08], [0.16, 1.14], [0.175, 1.22], [0.185, 1.30], [0.19, 1.36], [0.185, 1.41], [0.15, 1.455], [0.08, 1.475], [0, 1.48]]
+    : [[0, 0.84], [0.11, 0.85], [0.18, 0.90], [0.185, 0.95], [0.165, 1.01], [0.135, 1.08], [0.14, 1.14], [0.155, 1.22], [0.16, 1.29], [0.16, 1.35], [0.155, 1.40], [0.125, 1.445], [0.07, 1.47], [0, 1.475]]
+  ).map(([r, y]) => [r * W, y * T]);
+  const depth = male ? 0.62 : 0.64;
+  const torsoR = (y) => { // bán kính profile tại độ cao y
+    for (let i = 0; i < torsoProf.length - 1; i++) {
+      const [r0, y0] = torsoProf[i], [r1, y1] = torsoProf[i + 1];
+      if (y >= y0 && y <= y1) return lerp(r0, r1, (y - y0) / (y1 - y0 || 1));
+    }
+    return 0;
+  };
+  const rootList = [];
+  const top = o.top;
+  const topOfs = { bodice: 0.008, shirt: 0.015, coat: 0.022 }[top] ?? 0;
+  if (top) {
+    const fr = scRingFold(top === 'bodice' ? 0.006 : 0.008, top === 'coat' ? 34 : 46, seed);
+    const fv = scVertFold(0.006, top === 'bodice' ? 12 : 7, seed * 0.7);
+    // vải đi theo thân, nếp ngang và dọc; tắt dần ở hai cực để giữ bề mặt kín
+    rootList.push(scLathe(torsoProf, 24, { rows: 24, sz: depth, dr: (y, phi, r) => (r > 0.03 * W ? topOfs + fr(y, phi) * (y > 0.95 * T && y < 1.42 * T ? 1 : 0.3) + fv(y, phi) * (top === 'bodice' ? 0.6 : 1) : 0) }));
+    if (top !== 'bodice') rootList.push(scXf(new THREE.TorusGeometry(0.06 * W, 0.012, 6, 16), [0, 1.455 * T, 0.005], [Math.PI / 2 + 0.25, 0, 0], [1, 0.85, 1])); // cổ áo
+  } else {
+    rootList.push(scLathe(torsoProf, 24, { sz: depth }));
+  }
+  if (male && !top) { // cơ ngực: 2 sphere chìm một nửa vào thân
+    const zf = torsoR(1.31 * T) * depth;
+    for (const sx of [-1, 1]) rootList.push(scXf(new THREE.SphereGeometry(0.5, 14, 10), [sx * 0.075 * W, 1.31 * T, zf - 0.02], [0, sx * 0.25, 0], [0.13 * W, 0.09, 0.07]));
+  }
+  if (!male) { // ngực nữ (dưới áo thì thành khối áo)
+    const zf = torsoR(1.28 * T) * depth + topOfs;
+    for (const sx of [-1, 1]) rootList.push(scXf(scSph(1, 14, 10), [sx * 0.068 * W, 1.27 * T, zf - 0.03], [0, sx * 0.3, 0], [0.058 * W, 0.052, 0.045]));
+  }
+  // vải quấn hông, quần, váy, vạt áo khoác
+  if (o.bottom === 'wrap') {
+    const rh = (male ? 0.172 : 0.187) * W + 0.03;
+    const prof = [[rh + 0.012, 0.76], [rh + 0.006, 0.82], [rh, 0.88], [rh - 0.004, 0.94], [torsoR(1.0 * T) + 0.02, 1.0]].map(([r, y]) => [r, y * T]);
+    const f = scNoise(seed + 3);
+    rootList.push(scLathe(prof, 24, {
+      rows: 12, sz: depth + 0.05,
+      dr: (y, phi) => 0.009 * Math.sin(38 * y + 3 * phi + seed) + 0.003 * Math.sin(5 * phi),
+      fn: (v, phi) => { if (v.y < 0.8 * T) v.y += 0.06 * T * (f(phi * 1.3 + 5, 0.5, 0.5) - 0.3) + 0.03 * T * Math.sin(phi + seed); }, // mép dưới so le
+    }));
+    rootList.push(scXf(new THREE.TorusGeometry(torsoR(1.0 * T) + 0.02, 0.014, 6, 24), [0, 1.0 * T, 0], [Math.PI / 2, 0, 0], [1, depth + 0.05, 1])); // nút thắt vải
+  } else if (o.bottom === 'gown') {
+    const prof = [[0.40, 0.0], [0.39, 0.05], [0.34, 0.25], [0.28, 0.5], [0.22, 0.75], [0.19, 0.9], [0.165, 1.0], [0.15, 1.04]].map(([r, y]) => [r * W, y * T]);
+    rootList.push(scLathe(prof, 40, { rows: 18, sz: 0.9, dr: (y, phi) => lerp(0.012, 0.006, Math.min(1, y / T)) * Math.sin(10 * phi + seed) + 0.004 * Math.sin(16 * y + phi) }));
+    rootList.push(scXf(new THREE.TorusGeometry(0.152 * W, 0.012, 6, 24), [0, 1.04 * T, 0], [Math.PI / 2, 0, 0], [1, 0.8, 1])); // thắt eo
+  } else if (o.bottom === 'trousers') {
+    rootList.push(scXf(new THREE.TorusGeometry(torsoR(0.98 * T) + topOfs + 0.006, 0.012, 6, 24), [0, 0.98 * T, 0], [Math.PI / 2, 0, 0], [1, depth, 1])); // thắt lưng
+  }
+  if (top === 'coat') { // vạt áo khoác dài tới gối (người cưỡi: chỉ nửa sau để đùi đưa ra trước không xuyên vạt)
+    const prof = [[0.25, 0.5], [0.23, 0.62], [0.21, 0.76], [0.195, 0.88], [0.185, 1.0]].map(([r, y]) => [r * W, y * T]);
+    rootList.push(scLathe(prof, o.coatBack ? 16 : 28, {
+      rows: 12, sz: 0.78, dr: (y, phi) => 0.01 * Math.sin(8 * phi + seed) * (1 - (y / T - 0.5) * 1.5),
+      ...(o.coatBack ? { phiStart: Math.PI / 2, phiLength: Math.PI } : {}),
+    }));
+  }
+  parts.torso = mesh(root, rootList);
+
+  // ---- cổ + đầu ----
+  const neck = new THREE.Group(); neck.position.set(0, 1.465 * T, 0); root.add(neck);
+  const nr = (male ? 0.052 : 0.043) * W;
+  parts.neck = mesh(neck, [scLathe([[nr * 1.08, -0.05 * T], [nr, 0.0], [nr * 0.96, 0.04 * T], [nr * 0.95, 0.075 * T]], 16, { rows: 5, sz: 1.05 })]);
+  const head = new THREE.Group(); head.position.set(0, 0.06 * T, 0); neck.add(head);
+  const hh = 0.233 * T, y0 = -0.008 * T; // cao đầu ≈ H/7,5; cằm ở 1,517·T, đỉnh ở 1,75·T
+  const yU = (u) => y0 + u * hh;
+  const skullProf = [[0, 0], [0.14, 0.015], [0.24, 0.07], [0.30, 0.17], [0.335, 0.3], [0.36, 0.42], [0.38, 0.55], [0.395, 0.68], [0.38, 0.8], [0.33, 0.9], [0.22, 0.97], [0, 1]];
+  const RU = (u) => { for (let i = 0; i < skullProf.length - 1; i++) if (u <= skullProf[i + 1][1]) return lerp(skullProf[i][0], skullProf[i + 1][0], (u - skullProf[i][1]) / (skullProf[i + 1][1] - skullProf[i][1])) * hh; return 0; };
+  const HX = 0.8; // bề ngang sọ so với bề sâu
+  const surfZ = (x, u) => { const r = RU(u); return r * Math.sqrt(Math.max(0, 1 - (x / (r * HX)) ** 2)); };
+  const headList = [];
+  // sọ: trán–gáy–cằm (hàm dưới thu hẹp phía trước, gáy thu vào cổ)
+  headList.push(scLathe(skullProf.map(([r, u]) => [r * hh, yU(u)]), 24, {
+    sx: HX,
+    fn: (v) => {
+      const u = (v.y - y0) / hh;
+      if (v.z > 0 && u < 0.35) v.x *= 0.75 + 0.25 * (u / 0.35);
+      if (v.z < 0) v.z *= 1.08 * (u < 0.35 ? 0.55 + 1.3 * u : 1);
+    },
+  }));
+  const jw = (male ? 0.05 : 0.041) * T;
+  headList.push(scXf(scSph(1, 14, 8), [0, yU(0.14), 0.03 * T], [0, 0, 0], [jw, 0.03 * T, 0.045 * T])); // hàm
+  headList.push(scXf(scSph(0.021 * T, 10, 8), [0, yU(0.06), surfZ(0, 0.06) - 0.012 * T])); // cằm
+  headList.push(scXf(scSph(1, 10, 8), [0, yU(0.38), surfZ(0, 0.38) - 0.004 * T], [-0.25, 0, 0], [0.018 * T, 0.03 * T, 0.025 * T])); // mũi
+  for (const sx of [-1, 1]) {
+    headList.push(scXf(new THREE.CapsuleGeometry(0.011 * T, 0.03 * T, 3, 6), [sx * 0.026 * T, yU(0.57), surfZ(0.026 * T, 0.57) - 0.004 * T], [0, sx * 0.4, Math.PI / 2], [1, 1, 0.8], 'YXZ')); // cung mày
+    headList.push(scXf(scSph(1, 10, 8), [sx * 0.038 * T, yU(0.42), surfZ(0.038 * T, 0.42) - 0.008 * T], [0, 0, 0], [0.02 * T, 0.014 * T, 0.016 * T])); // gò má
+    headList.push(scXf(scSph(1, 8, 6), [sx * RU(0.47) * HX * 0.97, yU(0.47), -0.005 * T], [0, 0, 0], [0.012 * T, 0.028 * T, 0.018 * T])); // tai
+  }
+  // tóc tạc: sphere cap đẩy đỉnh theo value noise; phần dưới đường chân tóc thụt vào trong sọ
+  if (!o.hat) {
+    const amp = o.hairAmp ?? (male ? 0.01 : 0.008), freq = 1 / (0.022 * T);
+    const rx = RU(0.68) * HX + 0.009 * T, ry = 0.45 * hh + 0.01 * T, rz = RU(0.68) * 1.08 + 0.01 * T, cy = yU(0.55), cz = -0.004 * T;
+    const hair = new THREE.SphereGeometry(1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.85);
+    const p = hair.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const dx = p.getX(i), dy = p.getY(i), dz = p.getZ(i);
+      const f = Math.min(1, Math.max(0, (dz + 0.3) / 1.1));
+      const th = lerp(male ? -0.6 : -0.8, 0.35, f);
+      let x = dx * rx, y = dy * ry, z = dz * rz;
+      if (dy < th) { x *= 0.6; y *= 0.6; z *= 0.6; } else {
+        const n = noise(x * freq, y * freq, z * freq) * 0.7 + noise(x * freq * 2.3 + 9, y * freq * 2.3, z * freq * 2.3) * 0.3;
+        const k = 1 + (amp * (2 * n - 1) + amp * 0.5) / Math.hypot(x, y, z);
+        x *= k; y *= k; z *= k;
+      }
+      p.setXYZ(i, x, y + cy, z + cz);
+    }
+    hair.deleteAttribute('normal'); hair.deleteAttribute('uv');
+    const hm = mergeVertices(hair, 1e-6); hair.dispose(); hm.computeVertexNormals();
+    headList.push(hm);
+    if (!male) { // búi tóc
+      const bun = scSph(0.042 * T, 14, 10), bp = bun.attributes.position;
+      for (let i = 0; i < bp.count; i++) {
+        const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i), n = noise(x * freq + 40, y * freq, z * freq);
+        const k = 1 + (amp * (2 * n - 1)) / (0.042 * T);
+        bp.setXYZ(i, x * k, y * k, z * k);
+      }
+      bun.computeVertexNormals();
+      headList.push(scXf(bun, [0, yU(0.8), -RU(0.8) * 1.08 - 0.012 * T]));
+    }
+  } else {
+    headList.push(...scHat(o.hat, yU(0.8), T));
+  }
+  parts.head = mesh(head, headList);
+  // hốc mắt tối, chìm nhẹ dưới cung mày
+  parts.eyes = mesh(head, [-1, 1].map((sx) => scXf(scSph(1, 10, 8), [sx * 0.03 * T, yU(0.5), surfZ(0.03 * T, 0.5) - 0.004 * T], [0, sx * 0.35, 0], [0.017 * T, 0.012 * T, 0.009 * T])), SCULPT_EYE_MAT);
+  parts.face = [parts.eyes];
+
+  // ---- tay ----
+  const arms = {};
+  parts.arms = {};
+  const fem = male ? 1 : 0.84;
+  const shX = (male ? 0.175 : 0.15) * W;
+  const sl = o.sleeves, slOfs = sl ? 0.012 : 0;
+  for (const [side, sx] of [['L', -1], ['R', 1]]) {
+    const sh = new THREE.Group(); sh.position.set(sx * shX, 1.43 * T, 0); root.add(sh);
+    const upR = [0.036, 0.037, 0.040, 0.045, 0.048, 0.047, 0.046, 0.047, 0.05].map((r) => r * fem * W);
+    const foR = [0.024, 0.025, 0.028, 0.033, 0.038, 0.041, 0.040, 0.037].map((r) => r * fem * W);
+    const upLen = 0.30 * T, foLen = 0.26 * T;
+    const ringF = scRingFold(0.008, 70, seed + (sx > 0 ? 1 : 2));
+    const upClothed = sl === 'long' || sl === 'rolled';
+    const upDr = (t, phi) => 0.004 * Math.max(0, Math.cos(phi)) * Math.exp(-(((t - 0.6) / 0.2) ** 2)) // bắp tay trước
+      + (upClothed ? slOfs + ringF(t * upLen, phi) * (t < 0.35 ? 1 : 0.35) : 0);
+    const shList = [scXf(scSph(1, 14, 10), [sx * 0.004, 0, 0], [0, 0, 0], [(0.055 * fem + (top ? topOfs * 0.8 : 0)) * W, 0.058 * fem * W + (top ? topOfs : 0), 0.052 * fem * W + (top ? topOfs * 0.8 : 0)]), scLimb(upLen, upR, upDr)];
+    if (sl === 'short') { // tay áo ngắn: ống vải nửa trên cánh tay, mép có nếp
+      shList.push(scLathe(upR.slice(4).map((r, i) => [r + 0.014, -upLen * (0.5 - i * 0.125)]), 16, { rows: 6, dr: (y, phi) => 0.007 * Math.sin(5 * phi + seed) * (y < -upLen * 0.3 ? 1 : 0.3) }));
+    }
+    const shM = mesh(sh, shList);
+    const el = new THREE.Group(); el.position.y = -upLen; sh.add(el);
+    const elR = Math.max(upR[0] + (upClothed ? slOfs : 0), foR[foR.length - 1] + (sl === 'long' ? slOfs : 0)) * 1.02;
+    const foDr = (t, phi) => 0.003 * Math.max(0, -Math.cos(phi)) * Math.exp(-(((t - 0.75) / 0.15) ** 2))
+      + (sl === 'long' ? slOfs + ringF(t * foLen, phi) * (t > 0.7 ? 1 : 0.4) : 0);
+    const elList = [scSph(elR, 12, 8), scLimb(foLen, foR, foDr)];
+    if (sl === 'long' && top === 'coat') elList.push(scXf(new THREE.TorusGeometry(foR[1] + slOfs + 0.004, 0.009, 6, 16), [0, -foLen * 0.9, 0], [Math.PI / 2, 0, 0])); // cổ tay áo
+    if (sl === 'rolled') elList.push(scXf(new THREE.TorusGeometry(foR[6] + 0.012, 0.014, 6, 16), [0, -0.05 * T, 0], [Math.PI / 2, 0, 0], [1, 1, 1.3])); // tay áo xắn
+    const elM = mesh(el, elList);
+    // bàn tay: khối găng + 4 ngón capsule gập 20° vào lòng + ngón cái
+    const hand = new THREE.Group(); hand.position.y = -foLen; el.add(hand);
+    const hk = T * (male ? 1 : 0.9);
+    const handList = [scSph(0.026 * hk, 10, 8), scXf(scSph(1, 12, 8), [-sx * 0.002, -0.045 * hk, 0], [0, 0, 0], [0.017 * hk, 0.048 * hk, 0.041 * hk])];
+    [[0.027, 0.045], [0.009, 0.05], [-0.009, 0.048], [-0.027, 0.038]].forEach(([z, len]) => {
+      const f = new THREE.CapsuleGeometry(0.009 * hk, (len - 0.018) * hk, 2, 6); f.translate(0, -len * hk / 2, 0);
+      handList.push(scXf(f, [-sx * 0.004 * hk, -0.085 * hk, z * hk], [0, 0, -sx * rad(20)]));
+    });
+    const th = new THREE.CapsuleGeometry(0.01 * hk, 0.022 * hk, 2, 6); th.translate(0, -0.021 * hk, 0);
+    handList.push(scXf(th, [-sx * 0.006 * hk, -0.028 * hk, 0.036 * hk], [-0.6, 0, -sx * 0.4]));
+    const handM = mesh(hand, handList);
+    arms[side] = { sh, el, hand };
+    parts.arms[side] = { upper: shM, fore: elM, hand: handM };
+  }
+
+  // ---- chân ----
+  const legs = {};
+  parts.legs = {};
+  const hipX = (male ? 0.09 : 0.1) * W;
+  const tr = o.bottom === 'trousers', trOfs = tr ? 0.014 : 0;
+  for (const [side, sx] of [['L', -1], ['R', 1]]) {
+    const hip = new THREE.Group(); hip.position.set(sx * hipX, 0.92 * T, 0); root.add(hip);
+    const thR = [0.048, 0.05, 0.056, 0.064, 0.071, 0.076, 0.079, 0.08, 0.078].map((r) => r * (male ? 1 : 1.04) * W);
+    const shR = (o.wide
+      ? [0.064, 0.063, 0.062, 0.061, 0.06, 0.06, 0.058, 0.056, 0.054].map((r) => r - trOfs)
+      : [0.03, 0.031, 0.036, 0.044, 0.052, 0.055, 0.052, 0.048, 0.047]).map((r) => r * (male ? 1 : 0.92) * W);
+    const thLen = 0.46 * T, shLen = 0.40 * T;
+    const fold = scRingFold(0.007, 55, seed + sx * 3);
+    const hipM = mesh(hip, [
+      scSph(thR[thR.length - 1] + trOfs, 14, 10),
+      scLimb(thLen, thR, (t, phi) => (tr ? trOfs + fold(t * thLen, phi) * (t < 0.25 ? 1 : 0.4) : 0)),
+    ]);
+    const knee = new THREE.Group(); knee.position.y = -thLen; hip.add(knee);
+    const boots = o.feet === 'boots', shoes = o.feet === 'shoes';
+    const kneeList = [
+      scSph(Math.max(thR[0], shR[shR.length - 1]) + trOfs + 0.002, 12, 10),
+      scLimb(shLen, shR, (t, phi) => 0.01 * Math.max(0, -Math.cos(phi)) * Math.exp(-(((t - 0.65) / 0.18) ** 2)) * (o.wide ? 0 : 1) // bắp chân
+        + (boots && t < 0.55 ? 0.02 : 0) + (tr ? trOfs + fold(t * shLen, phi) * (t < 0.3 ? 1 : 0.5) : 0)),
+      scSph(shR[0] + (boots ? 0.02 : trOfs) + 0.002, 12, 8).translate(0, -shLen, 0), // mắt cá
+    ];
+    if (boots) kneeList.push(scXf(new THREE.TorusGeometry(shR[4] + 0.02, 0.008, 6, 16), [0, -shLen * 0.45, 0], [Math.PI / 2, 0, 0])); // miệng ủng
+    const floorY = -0.46 * T;
+    if (shoes || boots) {
+      kneeList.push(scXf(scSph(1, 14, 8), [0, floorY + 0.036 * T, 0.045 * T], [0.08, 0, 0], [0.048 * W, 0.036 * T, 0.13 * T])); // mũi giày
+      kneeList.push(scXf(new THREE.BoxGeometry(0.095 * W, 0.015 * T, 0.27 * T), [0, floorY + 0.0075 * T, 0.045 * T])); // đế
+    } else {
+      kneeList.push(scXf(scSph(1, 14, 8), [0, floorY + 0.03 * T, 0.05 * T], [0.1, 0, 0], [0.04 * W, 0.03 * T, 0.11 * T])); // bàn chân
+      kneeList.push(scXf(scSph(0.03 * T, 10, 8), [0, floorY + 0.03 * T, -0.012 * T])); // gót
+    }
+    const kneeM = mesh(knee, kneeList);
+    legs[side] = { hip, knee };
+    parts.legs[side] = { thigh: hipM, shin: kneeM };
+  }
+
+  return { group: root, head, neck, arms, legs, parts, T, sex: male ? 'male' : 'female' };
+}
+
+// ---------- 5 loại tượng CAM 4 và bệ (design đợt 6 mục 1, 5; Req 12.8–12.13, 12.18, 12.20) ----------
+// Ma trận của obj trong hệ root (sau khi đã đặt tư thế).
+function scLocalMatrix(root, obj) {
+  root.updateMatrixWorld(true);
+  return new THREE.Matrix4().copy(root.matrixWorld).invert().multiply(obj.matrixWorld);
+}
+const scLocalPos = (root, obj, p = [0, 0, 0]) => new THREE.Vector3(...p).applyMatrix4(scLocalMatrix(root, obj));
+// Gắn obj vào parent sao cho ma trận của obj trong hệ root bằng M (vật tĩnh đi theo khớp).
+function scAttachAt(root, parent, obj, M) {
+  scLocalMatrix(root, parent).invert().multiply(M).decompose(obj.position, obj.quaternion, obj.scale);
+  parent.add(obj);
+}
+// Ống lathe giữa hai điểm, bán kính radii từ p0 tới p1, có nắp; sx/sz = thiết diện elip.
+function scTube(p0, p1, radii, { seg = 14, rows = 8, sx = 1, sz = 1, dr = null } = {}) {
+  const a = new THREE.Vector3(...p0), b = new THREE.Vector3(...p1), len = a.distanceTo(b);
+  const prof = scResample(radii.map((r, i) => [r, (len * i) / (radii.length - 1)]), Math.max(rows, radii.length));
+  const g = scLathe([[0, 0], ...prof, [0, len]], seg, { sx, sz, dr });
+  g.applyMatrix4(new THREE.Matrix4().compose(a, new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize()), new THREE.Vector3(1, 1, 1)));
+  return g;
+}
+// Đẩy đỉnh geometry theo hàm f(v) rồi tính lại pháp tuyến.
+function scDisplace(g, f) {
+  const p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); f(v); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals();
+  return g;
+}
+const scMesh = (parent, list, mat = SCULPT_MAT) => { const m = new THREE.Mesh(scMerge(list), mat); parent.add(m); return m; };
+
+// Vỏ chung: bệ là con của group, thân trong group con `body` ở y = chiều cao bệ, group.position.y = 0.
+function scStatue(fig, baseList, baseH, yaw, extra = {}) {
+  const group = new THREE.Group();
+  const base = baseList.length ? scMesh(group, baseList, SCULPT_BASE_MAT) : null; // [] = không bệ (fallback 4, 7)
+  const body = new THREE.Group(); body.position.y = baseH; group.add(body);
+  body.add(fig.group);
+  group.rotation.y = yaw;
+  return {
+    group, body, base, head: fig.head, neck: fig.neck, arms: fig.arms, legs: fig.legs, parts: fig.parts, figure: fig,
+    baseH, headY0: baseH + 1.6 * fig.T, pitchMax: 0.6, ...extra,
+  };
+}
+
+// Hermes (chỉ số 1): tay phải cụt giữa cẳng tay giơ lên, vải vắt tay trái, cột thân cây, vải quấn hông.
+function buildHermes(seed = 11) {
+  const W = 1.05;
+  const fig = createSculptedFigure({ sex: 'male', build: W, outfit: 'drape', seed });
+  poseMannequin(fig, { shR: [-2.6, -0.15], elR: -0.3, shL: [-0.2, 0.25], elL: -1.4, headY: 0.35 });
+  const root = fig.group, nz = scNoise(seed + 5);
+  // cắt cẳng tay phải ở giữa: bỏ cẳng tay + bàn tay, dựng nửa cẳng tay và nắp tròn sần
+  const pa = fig.parts.arms.R;
+  for (const mm of [pa.fore, pa.hand]) { mm.removeFromParent(); mm.geometry.dispose(); }
+  const len = 0.13, rCut = 0.0355 * W;
+  const cap = scDisplace(new THREE.SphereGeometry(rCut, 12, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.45, 1), (v) => {
+    const k = 1 + 0.22 * (nz(v.x * 90, v.y * 90, v.z * 90) - 0.5) * Math.min(1, -v.y / (rCut * 0.45));
+    v.multiplyScalar(k); v.y -= len;
+  });
+  pa.fore = scMesh(fig.arms.R.el, [scSph(0.037 * W * 1.02, 12, 8), scLimb(len, [0.0355, 0.038, 0.041, 0.040, 0.037].map((r) => r * W)), cap]);
+  pa.hand = null;
+  // vải vắt qua cẳng tay trái, rủ hai bên (tấm 0,35 × 0,9 dày 0,012 uốn bằng đẩy đỉnh)
+  const E = scLocalPos(root, fig.arms.L.el), Hd = scLocalPos(root, fig.arms.L.hand);
+  const mid = E.clone().lerp(Hd, 0.45);
+  const fz = Hd.clone().sub(E).setY(0).normalize(), up = new THREE.Vector3(0, 1, 0), fx = new THREE.Vector3().crossVectors(up, fz);
+  const R0 = 0.05, wrap = (R0 * Math.PI) / 2;
+  const cloth = scDisplace(new THREE.BoxGeometry(0.9, 0.012, 0.35, 28, 1, 8), (v) => {
+    const u = v.x, t = v.y, w = v.z, rr = R0 + 0.006 + t;
+    if (Math.abs(u) <= wrap) { const a = u / R0; v.set(rr * Math.sin(a), rr * Math.cos(a), w); return; }
+    const s = Math.abs(u) - wrap, fold = Math.min(1, s * 5);
+    v.set(Math.sign(u) * (rr + s * 0.18 + 0.012 * Math.sin(w * 30 + s * 7 + seed) * fold), -s - 0.05 * Math.max(0, s - 0.2) * Math.sin(w * 11 + u * 3), w + 0.02 * s * Math.sin(s * 9));
+  });
+  cloth.applyMatrix4(new THREE.Matrix4().makeBasis(fx, up, fz).setPosition(mid));
+  fig.parts.drape = scMesh(root, [cloth]);
+  // cột đỡ thân cây cạnh chân trái, vỏ sần theo nhiễu, một mấu cành cụt
+  const trunk = scLathe([[0.085, 0], [0.08, 0.1], [0.076, 0.4], [0.072, 0.66], [0.064, 0.705], [0, 0.715]], 16, {
+    rows: 14, dr: (y, phi, r) => (r > 0.03 ? 0.016 * (nz(Math.cos(phi) * 3, y * 9, Math.sin(phi) * 3) - 0.5) + 0.004 * Math.sin(7 * phi + y * 3) : 0),
+  });
+  fig.parts.trunk = scMesh(root, [scXf(trunk, [-0.25, 0, -0.06]), scTube([-0.25, 0.48, -0.06], [-0.33, 0.57, 0.0], [0.034, 0.024])]);
+  return scStatue(fig, [scXf(new THREE.BoxGeometry(0.7, 0.5, 0.7), [0, 0.25, 0])], 0.5, 0.3);
+}
+
+// David (chỉ số 3): contrapposto (chân trụ phải, chân trái thả), tay trái đặt ở vai, tóc xoăn, vải quấn hông, bệ cao.
+function buildDavid(seed = 13) {
+  const fig = createSculptedFigure({ sex: 'male', outfit: { bottom: 'wrap', hairAmp: 0.015 }, seed });
+  poseMannequin(fig, { shL: [-1.9, 0.6], elL: -2.3, shR: [0.04, -0.06], elR: -0.12, headY: -0.5, hipR: 0, kneeR: 0, hipL: 0.18, kneeL: 0.32 });
+  fig.group.rotation.z = rad(4); // thân nghiêng 4°, hông bên chân trụ nâng lên
+  return scStatue(fig, [scXf(new THREE.BoxGeometry(0.75, 0.9, 0.75), [0, 0.45, 0])], 0.9, 0);
+}
+
+// Flower_Maiden (chỉ số 5): váy dài 10 nếp, tay phải giơ giữ vòng hoa trên đầu, giỏ hoa dưới chân trái, bệ tròn.
+function buildFlowerMaiden(seed = 15) {
+  // build 0,9 để mép váy (r ≈ 0,36) chừa chỗ cho giỏ hoa trong bệ r 0,45
+  const fig = createSculptedFigure({ sex: 'female', build: 0.9, outfit: 'dress', seed });
+  poseMannequin(fig, { shR: [-2.9, -0.3], elR: -1.2, shL: [0.1, 0.15], elL: -0.5, headX: -0.1 });
+  const root = fig.group, up = new THREE.Vector3(0, 1, 0);
+  const flower = (list, p, r) => {
+    list.push(scXf(scSph(1, 10, 6), p, [0, 0, 0], [r, r * 0.7, r]));
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; list.push(scXf(scSph(r * 0.55, 6, 4), [p[0] + Math.cos(a) * r * 0.9, p[1] - r * 0.15, p[2] + Math.sin(a) * r * 0.9])); }
+  };
+  // vòng hoa: torus r 0,13 + 10 bông, tâm trên đỉnh đầu, nghiêng để vành chạm bàn tay phải
+  const top = scLocalPos(root, fig.head, [0, 0.225, 0]), palm = scLocalPos(root, fig.arms.R.hand, [0, -0.05, 0]);
+  const Rw = 0.13, dir = palm.clone().sub(top).setY(0);
+  const dh = dir.length();
+  if (dh < 1e-4) dir.set(1, 0, 0); else dir.normalize();
+  const C = top.clone().add(new THREE.Vector3(0, 0.05, 0)).addScaledVector(dir, Math.min(0.06, Math.max(0, dh - Rw)));
+  const tiltA = Math.max(-0.6, Math.min(0.6, Math.atan2(palm.y - C.y, Rw)));
+  const wl = [new THREE.TorusGeometry(Rw, 0.02, 8, 32).rotateX(Math.PI / 2)];
+  for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; flower(wl, [Math.cos(a) * Rw, 0.012, Math.sin(a) * Rw], 0.024); }
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3().crossVectors(dir, up).normalize(), tiltA);
+  fig.parts.wreath = scMesh(root, wl.map((g) => g.applyMatrix4(new THREE.Matrix4().compose(C, q, new THREE.Vector3(1, 1, 1)))));
+  // giỏ hoa đan (lathe có sọc đan) + quai + hoa, đặt trên bệ phía trước chân trái, tựa vào mép váy
+  const bx = -0.19, bz = 0.33;
+  const basket = scLathe([[0, 0], [0.06, 0], [0.072, 0.04], [0.08, 0.1], [0.085, 0.12], [0.075, 0.123], [0.07, 0.11], [0.062, 0.045], [0, 0.015]], 20, {
+    dr: (y, phi, r) => (r > 0.03 && y < 0.118 ? 0.004 * Math.sin(12 * phi + (Math.floor(y / 0.02) % 2) * Math.PI) : 0),
+  });
+  const bl = [basket, scXf(new THREE.TorusGeometry(0.07, 0.007, 6, 16, Math.PI), [0, 0.12, 0])];
+  [[0, 0.115, 0], [0.04, 0.11, 0.02], [-0.04, 0.11, -0.01], [0.01, 0.11, -0.045], [-0.02, 0.105, 0.045], [0.045, 0.105, -0.03], [-0.045, 0.105, 0.03]].forEach((p) => flower(bl, p, 0.022));
+  fig.parts.basket = scMesh(root, bl.map((g) => scXf(g, [bx, 0, bz], [0, 0.7, 0], [0.8, 0.8, 0.8])));
+  return scStatue(fig, [new THREE.CylinderGeometry(0.45, 0.45, 0.35, 36).translate(0, 0.175, 0)], 0.35, -0.2);
+}
+
+// Pickaxe_Labourer (chỉ số 6): áo vải thô xắn tay, quần ống rộng, ủng, cuốc chéo trước ngực, tấm đá thấp.
+function buildPickaxeLabourer(seed = 17) {
+  const fig = createSculptedFigure({ sex: 'male', build: 1.1, outfit: 'labourer', seed });
+  poseMannequin(fig, { shR: [-0.9, -0.2], elR: -1.3, shL: [-1.1, 0.35], elL: -1.0 });
+  const root = fig.group;
+  // cán đi qua hai nắm tay (tay phải giữ gốc, tay trái ôm cán), lưỡi cuốc ở đầu trên
+  const pR = scLocalPos(root, fig.arms.R.hand, [0, -0.06, 0]), pL = scLocalPos(root, fig.arms.L.hand, [0, -0.06, 0]);
+  const Y = pL.clone().sub(pR).normalize(), X = new THREE.Vector3(0, 0, 1).cross(Y).normalize(), Z = new THREE.Vector3().crossVectors(X, Y);
+  const hl = [new THREE.CylinderGeometry(0.022, 0.024, 0.9, 10).translate(0, 0.3, 0)]; // y ∈ [-0.15, 0.75]
+  const pk = new THREE.Shape(), N = 14, half = 0.26;
+  const yt = (x) => -0.06 * (x / half) ** 2 + 0.022 * (1 - (x / half) ** 2), yb = (x) => -0.06 * (x / half) ** 2 - 0.022 * (1 - (x / half) ** 2);
+  pk.moveTo(-half, yt(-half));
+  for (let i = 1; i <= N; i++) { const x = -half + (2 * half * i) / N; pk.lineTo(x, yt(x)); }
+  for (let i = N - 1; i >= 0; i--) { const x = -half + (2 * half * i) / N; pk.lineTo(x, yb(x)); }
+  const head = new THREE.ExtrudeGeometry(pk, { depth: 0.034, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 });
+  hl.push(head.translate(0, 0.74, -0.017), new THREE.CylinderGeometry(0.036, 0.036, 0.075, 10).translate(0, 0.74, 0));
+  const pick = new THREE.Mesh(scMerge(hl), SCULPT_MAT);
+  scAttachAt(root, fig.arms.R.hand, pick, new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(pR));
+  fig.parts.pickaxe = pick;
+  return scStatue(fig, [scXf(new THREE.BoxGeometry(0.6, 0.08, 0.6), [0, 0.04, 0])], 0.08, -0.6);
+}
+
+// Kiếm lưỡi cong: gốc tại chắn tay trên trục lưỡi, lưỡi dọc +y, sống lưng cong về +x, chuôi ở y < 0.
+function makeSabre() {
+  const L = 0.82, c = 0.07, N = 18, sh = new THREE.Shape();
+  const w = (t) => 0.034 * (t < 0.82 ? 1 - 0.25 * t : (1 - 0.25 * 0.82) * (1 - (t - 0.82) / 0.18));
+  sh.moveTo(0, 0);
+  for (let i = 1; i <= N; i++) { const t = i / N; sh.lineTo(c * t * t, L * t); }
+  for (let i = N - 1; i >= 0; i--) { const t = i / N; sh.lineTo(c * t * t - w(t), L * t); }
+  const blade = new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.002, bevelSegments: 1 }).translate(0.017, 0, -0.004);
+  return new THREE.Mesh(scMerge([
+    blade,
+    new THREE.BoxGeometry(0.1, 0.014, 0.03), // chắn tay
+    scXf(new THREE.TorusGeometry(0.06, 0.006, 4, 12, Math.PI), [-0.008, -0.065, 0], [0, 0, Math.PI / 2]), // vành che tay
+    new THREE.CylinderGeometry(0.014, 0.016, 0.12, 10).translate(0, -0.065, 0), // chuôi
+    scSph(0.02, 8, 6).translate(0, -0.13, 0), // núm chuôi
+  ]), SCULPT_MAT);
+}
+
+// Equestrian (chỉ số 2, CAM4_FIXED), design mục 12.2: bệ lớn và ngựa nằm trong group `pedestal` đặt lệch
+// BASE_OFF trong group và xoay YAW = 1,840 (trục thân ngựa vuông góc hướng nhìn CAM 4, đầu ngựa sang phải màn hình);
+// ngựa chồm 32°, đuôi cách mép sau bệ 0,05 m; đầu ngựa tách thành `horseHead` (pivot ở đầu cổ) để quay riêng;
+// người cưỡi ngồi trong `riderTurn` (pivot ở hông); ngựa + người cưỡi cao 5,25 m (không tính bệ, không tính kiếm),
+// đỉnh kiếm ≤ SWORD_MAX kể cả bệ.
+function buildEquestrian() {
+  const baseH = 0.8, HEIGHT = 5.25, SWORD_MAX = 6.3, BASE_OFF = [-0.7, -2.1], YAW = 1.840;
+  const group = new THREE.Group();
+  const pedestal = new THREE.Group(); group.add(pedestal); // offset + yaw đặt sau khi căn ngựa (bên dưới)
+  const base = scMesh(pedestal, [ // footprint đúng 1,4 × 2,8: chân bệ, thân lùi vào, gờ dưới mặt, mặt bệ
+    scXf(new THREE.BoxGeometry(1.4, 0.1, 2.8), [0, 0.05, 0]),
+    scXf(new THREE.BoxGeometry(1.3, 0.6, 2.7), [0, 0.4, 0]),
+    scXf(new THREE.BoxGeometry(1.36, 0.04, 2.76), [0, 0.7, 0]),
+    scXf(new THREE.BoxGeometry(1.38, 0.08, 2.78), [0, 0.76, 0]),
+  ], SCULPT_BASE_MAT);
+  const body = new THREE.Group(); body.position.set(0, baseH, 0); pedestal.add(body);
+  const equine = new THREE.Group(); body.add(equine);
+  // ngựa dựng theo kích thước người thật (người cưỡi T = 1), cuối cùng scale cả cụm
+  const P = new THREE.Vector3(0, 0, -0.45), tilt = rad(32), X1 = new THREE.Vector3(1, 0, 0);
+  const tiltG = new THREE.Group(); tiltG.position.copy(P); tiltG.rotation.x = -tilt; equine.add(tiltG);
+  const horse = new THREE.Group(); horse.position.copy(P).negate(); tiltG.add(horse);
+  const Tl = (x, y, z) => new THREE.Vector3(x, y, z).sub(P).applyAxisAngle(X1, -tilt).add(P).toArray(); // hệ ngựa → hệ equine
+  const hl = [], gl = [], hh = [], hdark = [];
+  const limb = (list, pts, rads, joints) => pts.slice(0, -1).forEach((p, i) => {
+    list.push(scTube(p, pts[i + 1], rads[i], { seg: 12, rows: 8 }));
+    if (i > 0) list.push(scXf(scSph(joints[i - 1], 10, 8), p));
+  });
+  // thân (lathe nằm ngang), mông, ngực, u vai, yên
+  hl.push(scTube([0, 1.15, -0.62], [0, 1.15, 0.62], [0.12, 0.28, 0.34, 0.36, 0.36, 0.35, 0.33, 0.28, 0.14], { seg: 24, rows: 14, sx: 0.8 }));
+  for (const sx of [-1, 1]) hl.push(scXf(scSph(0.25, 14, 10), [sx * 0.12, 1.2, -0.52], [0, 0, 0], [1, 1, 1.1]));
+  hl.push(scXf(scSph(1, 14, 10), [0, 1.1, 0.58], [0, 0, 0], [0.25, 0.32, 0.24]));
+  hl.push(scXf(scSph(1, 12, 8), [0, 1.42, 0.38], [0, 0, 0], [0.12, 0.12, 0.28]));
+  hl.push(scXf(scSph(1, 14, 8), [0, 1.5, 0.02], [0, 0, 0], [0.27, 0.07, 0.32]));
+  // cổ, bờm tạc (ở lại thân)
+  hl.push(scTube([0, 1.28, 0.58], [0, 1.86, 1.08], [0.26, 0.24, 0.21, 0.18, 0.15, 0.13], { seg: 18, sx: 0.6 }));
+  hl.push(scTube([0, 1.39, 0.45], [0, 1.94, 0.99], [0.06, 0.075, 0.075, 0.07, 0.06, 0.045], { seg: 14, rows: 14, sx: 0.32, dr: (y, phi) => 0.014 * Math.sin(26 * y + 2 * phi) }));
+  // đầu ngựa (mục 12.2): ống đầu, trán, mõm, tai, mắt, lỗ mũi dựng trong hệ `horseHead` (pivot HP ở đầu cổ)
+  const HP = [0, 1.86, 1.08], hp = (x, y, z) => [x - HP[0], y - HP[1], z - HP[2]];
+  hh.push(scTube(hp(0, 1.9, 1.1), hp(0, 1.5, 1.42), [0.11, 0.125, 0.12, 0.105, 0.09, 0.08, 0.075], { seg: 16, sx: 0.62 }));
+  hh.push(scXf(scSph(1, 12, 8), hp(0, 1.8, 1.13), [0, 0, 0], [0.09, 0.12, 0.13]));
+  hh.push(scXf(scSph(1, 12, 8), hp(0, 1.5, 1.42), [0, 0, 0], [0.065, 0.075, 0.08]));
+  for (const sx of [-1, 1]) {
+    hh.push(scXf(new THREE.ConeGeometry(0.035, 0.13, 6), hp(sx * 0.055, 2.0, 1.06), [-0.3, 0, -sx * 0.15]));
+    hdark.push(scXf(scSph(0.022, 8, 6), hp(sx * 0.072, 1.82, 1.2)), scXf(scSph(0.015, 6, 4), hp(sx * 0.035, 1.5, 1.48)));
+  }
+  // 2 chân trước co lên (trong hệ ngựa nghiêng)
+  for (const [sx, dy] of [[1, 0], [-1, 0.06]]) {
+    const x = sx * 0.15, fet = [x, 0.39 + dy, 0.51 + dy * 1.2], ht = [x, 0.31 + dy, 0.47 + dy * 1.2];
+    limb(hl, [[sx * 0.13, 1.05, 0.55], [x, 0.85, 0.5], [x, 0.55 + dy, 0.76 + dy * 0.6], fet, ht], [[0.14, 0.1], [0.085, 0.07, 0.055], [0.045, 0.04, 0.045], [0.045, 0.04]], [0.09, 0.055, 0.05]);
+    hl.push(scTube(ht, [x, ht[1] - 0.06, ht[2] - 0.03], [0.05, 0.065], { seg: 12, rows: 3 }));
+  }
+  // 2 chân sau chống bệ và đuôi chạm bệ (hệ equine, không nghiêng)
+  for (const sx of [-1, 1]) {
+    const hip = Tl(sx * 0.15, 1.05, -0.45);
+    limb(gl, [hip, [sx * 0.17, 0.6, -0.7], [sx * 0.15, 0.36, -1.02], [sx * 0.14, 0.1, -0.66], [sx * 0.14, 0.08, -0.57]], [[0.2, 0.18, 0.13], [0.12, 0.09, 0.065], [0.05, 0.042, 0.048], [0.045, 0.042]], [0.13, 0.065, 0.052]);
+    gl.push(new THREE.CylinderGeometry(0.058, 0.072, 0.08, 12).translate(sx * 0.14, 0.04, -0.56));
+  }
+  const tail0 = Tl(0, 1.32, -0.7), tailDr = (y, phi) => 0.012 * Math.sin(9 * phi + y * 6);
+  gl.push(scTube(tail0, [0, 0.62, -1.2], [0.06, 0.08, 0.09], { dr: tailDr }), scTube([0, 0.62, -1.2], [0, 0.03, -1.12], [0.09, 0.11, 0.13], { dr: tailDr }));
+  gl.push(scXf(scSph(1, 12, 6), [0, 0.03, -1.12], [0, 0, 0], [0.14, 0.04, 0.16]), scXf(scSph(0.09, 10, 8), [0, 0.62, -1.2]));
+  const horseHead = new THREE.Group(); horseHead.position.fromArray(HP); horse.add(horseHead);
+  const horseParts = { body: scMesh(horse, hl), legs: scMesh(equine, gl), head: scMesh(horseHead, hh), headEyes: scMesh(horseHead, hdark, SCULPT_EYE_MAT) };
+  // Glowing_Eyes của ngựa (mục 12.5): đĩa r 0,03 + quầng r gấp 2,2, con của horseHead, ẩn ngoài cam4turn.
+  // Đĩa tại mắt ngựa trừ pivot, dời ra ngoài 0,01 theo ±x, pháp tuyến ≈ (±1, 0, 0,3) chuẩn hóa; quầng lùi 0,001 sau đĩa.
+  const glowMat = (o) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false, fog: false, toneMapped: false });
+  const eyeMat = glowMat(0), haloMat = glowMat(0), Z1 = new THREE.Vector3(0, 0, 1);
+  const horseEyes = [-1, 1].map((sx) => new THREE.Vector3(...hp(sx * 0.082, 1.82, 1.2)));
+  const glowMeshes = [];
+  horseEyes.forEach((p, j) => {
+    const sx = j ? 1 : -1, n = new THREE.Vector3(sx, 0, 0.3).normalize(), q = new THREE.Quaternion().setFromUnitVectors(Z1, n);
+    for (const [r, mat, back] of [[0.03, eyeMat, 0], [0.03 * 2.2, haloMat, 0.001]]) {
+      const d = new THREE.Mesh(new THREE.CircleGeometry(r, 16), mat);
+      d.position.copy(p).addScaledVector(n, -back); d.quaternion.copy(q);
+      d.renderOrder = 3; d.visible = false;
+      horseHead.add(d); glowMeshes.push(d);
+    }
+  });
+  const horseGlow = { meshes: glowMeshes, eyes: [eyeMat, haloMat] };
+
+  // người cưỡi: ngồi (hông −1,4, gối +1,6), hai chân dạng ôm thân ngựa, kiếm giơ cao tay phải, tay trái cầm cương ngang ngực
+  const rider = createSculptedFigure({ sex: 'male', outfit: 'rider', seed: 19 });
+  poseMannequin(rider, { shR: [-2.7, -0.2], elR: -0.4, shL: [-0.75, 0.3], elL: -1.25, hipL: -1.4, hipR: -1.4, kneeL: 1.6, kneeR: 1.6 });
+  rider.legs.L.hip.rotation.z = -0.55; rider.legs.R.hip.rotation.z = 0.55;
+  const riderTurn = new THREE.Group(); riderTurn.position.fromArray(Tl(0, 1.57, 0.02)).y += 0.08; equine.add(riderTurn);
+  rider.group.position.y = -0.92 * rider.T; riderTurn.add(rider.group);
+  // dây cương từ hàm ngựa tới tay trái
+  const palmL = scLocalPos(equine, rider.arms.L.hand, [0, -0.05, 0]).toArray();
+  const rein = [-1, 1].map((sx) => scTube(Tl(sx * 0.07, 1.55, 1.36), palmL, [0.008, 0.008], { seg: 6, rows: 2 }));
+  horseParts.reins = scMesh(equine, rein);
+
+  // scale cả cụm để đỉnh mũ (hoặc tai ngựa) cao HEIGHT trên mặt bệ; equine.rotation.y = 0 (yaw nằm ở pedestal).
+  // Box3 của equine tính trong hệ body (pedestal chưa xoay/dời nên hệ group trùng hệ pedestal, body chỉ lệch y):
+  // căn giữa theo bề ngang bệ, rồi đẩy để đuôi cách mép sau bệ (z = −1,4) 0,05 m.
+  group.updateMatrixWorld(true);
+  const top0 = Math.max(new THREE.Box3().setFromObject(horseParts.body, true).max.y, new THREE.Box3().setFromObject(horseParts.head, true).max.y,
+    new THREE.Box3().setFromObject(rider.parts.head, true).max.y) - baseH;
+  const k = HEIGHT / top0;
+  equine.scale.setScalar(k); equine.rotation.y = 0;
+  group.updateMatrixWorld(true);
+  const box1 = new THREE.Box3().setFromObject(equine, true);
+  equine.position.x -= (box1.min.x + box1.max.x) / 2;
+  equine.position.z += (-1.4 + 0.05) - box1.min.z;
+  pedestal.position.set(BASE_OFF[0], 0, BASE_OFF[1]); pedestal.rotation.y = YAW;
+  group.updateMatrixWorld(true);
+
+  // kiếm: hướng lưỡi (0, sin e, cos e) trong hệ người cưỡi, e lớn nhất sao cho đỉnh kiếm ≤ SWORD_MAX
+  const sword = makeSabre(), hand = rider.arms.R.hand;
+  const placeSword = (e) => {
+    sword.removeFromParent();
+    const palmR = scLocalPos(rider.group, hand, [0, -0.05, 0]);
+    const d = new THREE.Vector3(0, Math.sin(e), Math.cos(e)), u = new THREE.Vector3(0, Math.cos(e), -Math.sin(e)), z = new THREE.Vector3().crossVectors(u, d);
+    sword.removeFromParent();
+    scAttachAt(rider.group, hand, sword, new THREE.Matrix4().makeBasis(u, d, z).setPosition(palmR.clone().addScaledVector(d, 0.065)));
+    group.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(sword, true).max.y;
+  };
+  // Ở tỉ lệ ×k, tay giơ thẳng shR -2,7 đã cao hơn giới hạn 6,35 m, nên hạ dần vai từ -2,7 tới khi tìm được
+  // góc kiếm ngẩng ≥ 0,05 rad (mũi kiếm vẫn chĩa lên, tư thế xung trận) mà mũi kiếm ≤ SWORD_MAX.
+  let e = 0, swordTop = Infinity, shRx = -2.7;
+  for (; shRx <= -1.2 && swordTop > SWORD_MAX; shRx += 0.05) {
+    rider.arms.R.sh.rotation.x = shRx;
+    for (e = 1.2; e >= 0.05; e -= 0.05) { swordTop = placeSword(e); if (swordTop <= SWORD_MAX) break; }
+  }
+  if (swordTop > SWORD_MAX) { rider.arms.R.sh.rotation.x = -1.2; e = 0; swordTop = placeSword(e); }
+
+  const headY0 = scLocalPos(group, rider.head, [0, 0.1, 0]).y;
+  return {
+    group, pedestal, body, base, equine, riderTurn, rider, head: rider.head, neck: rider.neck, arms: rider.arms, legs: rider.legs,
+    riderHead: rider.head, horseHead, horseEyes, horseGlow, heads: [rider.head, horseHead],
+    parts: { horse: horseParts, rider: rider.parts, sword }, baseH, headY0, pitchMax: 0.6,
+    height: top0 * k, swordTop, swordElev: e, scale: k,
+  };
 }
 
 // ---------- Wax_Face_Style (Req 16) ----------
@@ -265,13 +917,47 @@ function waxFaceTexture(seed, kind) {
   return t;
 }
 
+// Mesh mặt Wax_Face_Style: mảnh cầu phía trước (+z) dán waxFaceTexture.
+function waxFaceMesh(seed, kind, mat = null) {
+  const faceMat = mat ?? new THREE.MeshBasicMaterial({ map: waxFaceTexture(seed, kind), transparent: true, alphaTest: 0.02, color: 0xd8d8d8 });
+  return new THREE.Mesh(new THREE.SphereGeometry(0.126, 20, 16, Math.PI / 2 - 0.95, 1.9, 0.3, 2.2), faceMat);
+}
+
+// Mặt sáp cho cảnh quay đầu CAM 4 (mục 11.4): group `fit` (elip như attachWaxFace, nhân thêm scale) chứa mặt,
+// material riêng mờ dần từ opacity 0, vẽ sau mặt tạc (renderOrder 2), ẩn mặc định.
+function makeWaxMask(seed, kind, scale) {
+  const mat = new THREE.MeshBasicMaterial({
+    map: waxFaceTexture(seed, kind), transparent: true, opacity: 0, alphaTest: 0.02, color: 0xd8d8d8, depthWrite: true,
+  });
+  const face = waxFaceMesh(seed, kind, mat);
+  face.renderOrder = 2;
+  const fit = new THREE.Group(); fit.scale.set(0.82, 1.08, 0.92); fit.add(face);
+  // Glowing_Eyes (mục 12.5): đĩa r 0,016 + quầng r gấp 2,2 tại tâm mắt canvas (u = (128 ± 28)/256, v = 136/320),
+  // trên mảnh cầu r 0,126 (phiStart π/2 − 0,95, phiLength 1,9, thetaStart 0,3, thetaLength 2,2), dời ra 0,003;
+  // quầng lùi 0,001 sau đĩa. Mặt 'inverted' lộn 180° nên mắt ở v = 1 − 0,425. Opacity do cam4turn đặt (mắt k, quầng 0,35k).
+  const glowMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false });
+  const eyeMat = glowMat(), haloMat = glowMat(), Z1 = new THREE.Vector3(0, 0, 1);
+  const v = kind === 'inverted' ? 1 - 136 / 320 : 136 / 320, theta = 0.3 + v * 2.2;
+  for (const u of [(128 - 28) / 256, (128 + 28) / 256]) {
+    const phi = Math.PI / 2 - 0.95 + u * 1.9;
+    const n = new THREE.Vector3(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta));
+    const q = new THREE.Quaternion().setFromUnitVectors(Z1, n);
+    for (const [r, m, rr] of [[0.016, eyeMat, 0.126 + 0.003], [0.016 * 2.2, haloMat, 0.126 + 0.002]]) {
+      const d = new THREE.Mesh(new THREE.CircleGeometry(r, 16), m);
+      d.position.copy(n).multiplyScalar(rr); d.quaternion.copy(q); d.renderOrder = 3;
+      fit.add(d);
+    }
+  }
+  const mask = new THREE.Group(); mask.add(fit); mask.scale.setScalar(scale); mask.visible = false;
+  return { mask, mat, s0: scale, eyes: [eyeMat, haloMat] };
+}
+
 // Gắn mặt Wax_Face_Style (mặt trước hình cầu) + tóc dài vào đầu ma-nơ-canh.
 function attachWaxFace(head, seed, kind) {
   const fit = new THREE.Group(); fit.position.set(0, 0.09, 0); fit.scale.set(0.82, 1.08, 0.92); head.add(fit);
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.95 });
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.121, 14, 12), hairMat); fit.add(cap);
-  const faceMat = new THREE.MeshBasicMaterial({ map: waxFaceTexture(seed, kind), transparent: true, alphaTest: 0.02, color: 0xd8d8d8 });
-  const face = new THREE.Mesh(new THREE.SphereGeometry(0.126, 20, 16, Math.PI / 2 - 0.95, 1.9, 0.3, 2.2), faceMat);
+  const face = waxFaceMesh(seed, kind);
   fit.add(face);
   // tóc dài rủ sau lưng tới vai
   const longHair = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.42, 14, 1, true, Math.PI / 2, Math.PI), new THREE.MeshStandardMaterial({ color: 0x0c0c0c, roughness: 0.95, side: THREE.DoubleSide }));
@@ -349,13 +1035,141 @@ export function createWaxFigure({ age = 'adult', sex = 'f', form = 'full', seed 
   return { group: outer, head: m.head, setOpacity, dispose };
 }
 
-function makeAxe() {
+// Rìu: cán dọc +y từ y = −pivot tới y = len − pivot, lưỡi xòe +x ở gần đỉnh cán.
+// Mặc định (0,95; 0,195) giữ đúng hình học cũ (cán tâm 0,28, lưỡi 0,66).
+function makeAxe({ len = 0.95, pivot = 0.195 } = {}) {
   const g = new THREE.Group();
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.95, 8), new THREE.MeshStandardMaterial({ color: 0x4a3420, roughness: 0.9 }));
-  handle.position.y = 0.28; g.add(handle);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, len, 8), new THREE.MeshStandardMaterial({ color: 0x4a3420, roughness: 0.9 }));
+  handle.position.y = len / 2 - pivot; g.add(handle);
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.03), new THREE.MeshStandardMaterial({ color: 0x9aa0a4, roughness: 0.35, metalness: 0.7 }));
-  blade.position.set(0.12, 0.66, 0); g.add(blade);
+  blade.position.set(0.12, len - pivot - 0.095, 0); g.add(blade);
   return g;
+}
+
+// ---------- Axe_Figure tạc thô (design đợt 6b mục 11.1, 11.2; Req 12.22–12.25, 12.27) ----------
+// Dịch mỗi đỉnh (gộp theo vị trí để không rách mặt) ngẫu nhiên ±amp, rồi tính lại pháp tuyến.
+// lockY: chỉ dịch theo x/z (giữ mặt trên/dưới phẳng, dùng cho gốc cây).
+function chisel(geo, R, amp, { lockY = false } = {}) {
+  const p = geo.attributes.position, seen = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const key = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
+    let d = seen.get(key);
+    if (!d) { d = [(R() * 2 - 1) * amp, lockY ? 0 : (R() * 2 - 1) * amp, (R() * 2 - 1) * amp]; seen.set(key, d); }
+    p.setXYZ(i, p.getX(i) + d[0], p.getY(i) + d[1], p.getZ(i) + d[2]);
+  }
+  p.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+// Thu/giãn bề ngang (x, và z nếu sz) các đỉnh nửa trên (top) / nửa dưới (bottom) của khối tâm gốc.
+function taperGeo(geo, { top = 1, bottom = 1, sz = false } = {}) {
+  const p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const f = p.getY(i) > 0 ? top : p.getY(i) < 0 ? bottom : 1;
+    p.setX(i, p.getX(i) * f); if (sz) p.setZ(i, p.getZ(i) * f);
+  }
+  return geo;
+}
+// Vân vòng năm cho mặt trên gốc cây: 7 vòng đồng tâm hơi méo + 1 vết nứt xuyên tâm.
+function stumpTopTexture(R) {
+  const c = mkCanvas(128, 128), g = c.getContext('2d');
+  g.fillStyle = '#b8af9c'; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = 'rgba(70,60,46,0.75)';
+  for (let k = 1; k <= 7; k++) {
+    const r0 = k * 8.5, ph = R() * 6.28;
+    g.lineWidth = 1 + R() * 1.2; g.beginPath();
+    for (let a = 0; a <= 64; a++) {
+      const t = (a / 64) * Math.PI * 2, r = r0 * (1 + 0.06 * Math.sin(3 * t + ph) + 0.03 * Math.sin(7 * t + k));
+      const x = 64 + r * Math.cos(t), y = 64 + r * Math.sin(t);
+      a ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(30,26,20,0.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(66, 62);
+  for (let s = 1; s <= 6; s++) g.lineTo(66 + s * 9, 62 - s * 5 + (R() - 0.5) * 6);
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
+const CARVED_MAT = new THREE.MeshStandardMaterial({ color: 0xcfc8b6, roughness: 0.75, metalness: 0, emissive: 0x0e0d0b, flatShading: true });
+const CARVED_DARK_MAT = new THREE.MeshStandardMaterial({ color: 0x2a2824, roughness: 0.9, metalness: 0, flatShading: true });
+const CARVED_GROOVE_MAT = new THREE.MeshStandardMaterial({ color: 0x8f897a, roughness: 0.8, metalness: 0, flatShading: true });
+
+// Axe_Figure (chỉ số 0): H = 1,75 m trên Tree_Stump_Base cao h; cùng trục tay/chân với createMannequin.
+function createCarvedFigure({ seed = 9, baseH = 0.6 } = {}) {
+  const R = rng(seed), h = baseH;
+  const group = new THREE.Group();
+  const blk = (parent, geo, { x = 0, y = 0, z = 0, rx = 0, amp = 0.012, mat = CARVED_MAT } = {}) => {
+    const m = new THREE.Mesh(chisel(geo, R, amp), mat);
+    m.position.set(x, y, z); m.rotation.x = rx; parent.add(m); return m;
+  };
+  const face = [];
+
+  // Tree_Stump_Base: trụ 11 cạnh, đáy y = 0, mặt trên phẳng y = h
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0xa89f8c, roughness: 0.85, metalness: 0, flatShading: true });
+  const topMat = new THREE.MeshStandardMaterial({ color: 0xa89f8c, map: stumpTopTexture(R), roughness: 0.85, metalness: 0, flatShading: true });
+  const stump = new THREE.Mesh(chisel(new THREE.CylinderGeometry(0.42, 0.48, h, 11, 3), R, 0.02, { lockY: true }), [barkMat, topMat, barkMat]);
+  stump.position.y = h / 2; group.add(stump);
+  for (let i = 0; i < 5; i++) { // 5 gờ rễ nghiêng ra ngoài
+    const a = (i / 5) * Math.PI * 2 + 0.4 + R() * 0.3;
+    const root = new THREE.Mesh(chisel(new THREE.BoxGeometry(0.08, 0.12, 0.2), R, 0.012), barkMat);
+    root.position.set(Math.sin(a) * 0.5, 0.05, Math.cos(a) * 0.5);
+    root.rotation.set(0.35, a, 0, 'YXZ'); stump.add(root); root.position.y -= h / 2;
+  }
+
+  // thân vai vát, khố liền thân + vạt trước
+  blk(group, taperGeo(new THREE.BoxGeometry(0.42, 0.46, 0.24), { top: 0.85 }), { y: h + 1.11 });
+  blk(group, new THREE.BoxGeometry(0.36, 0.18, 0.26), { y: h + 0.86, amp: 0.01 });
+  blk(group, taperGeo(new THREE.BoxGeometry(0.26, 0.30, 0.05), { bottom: 0.85 }), { y: h + 0.77, z: 0.13, amp: 0.01 });
+
+  // cổ ngắn + đầu (pivot cằm-cổ y = h + 1,39)
+  const neck = new THREE.Group(); neck.position.set(0, h + 1.33, 0); group.add(neck);
+  blk(neck, new THREE.CylinderGeometry(0.07, 0.07, 0.06, 6), { y: 0.03, amp: 0.008 });
+  const head = new THREE.Group(); head.position.y = 0.06; neck.add(head);
+  blk(head, taperGeo(new THREE.BoxGeometry(0.24, 0.36, 0.26, 1, 2, 1), { bottom: 0.8 }), { y: 0.18, amp: 0.012 }); // mặt dài, cằm thu
+  face.push(blk(head, new THREE.BoxGeometry(0.25, 0.05, 0.07), { y: 0.25, z: 0.135, amp: 0.008 })); // gờ mày
+  face.push(blk(head, new THREE.CylinderGeometry(0.025, 0.04, 0.12, 3), { y: 0.15, z: 0.16, amp: 0.006 })); // mũi nêm
+  for (const sx of [-1, 1]) {
+    face.push(blk(head, new THREE.BoxGeometry(0.06, 0.035, 0.02), { x: sx * 0.055, y: 0.215, z: 0.125, amp: 0.004, mat: CARVED_DARK_MAT })); // hốc mắt
+    blk(head, new THREE.BoxGeometry(0.02, 0.08, 0.05), { x: sx * 0.125, y: 0.18, amp: 0.006 }); // tai
+  }
+  // râu trụ 5 cạnh dài 0,34 từ cằm xuống ngực, nghiêng 8° ra trước, có rãnh lọn râu
+  const beard = blk(head, new THREE.CylinderGeometry(0.10, 0.06, 0.34, 5), { y: 0.02 - 0.17, z: 0.07, rx: -rad(8), amp: 0.02 });
+  for (let i = 0; i < 4; i++) {
+    const gx = (i - 1.5) * 0.035;
+    const gr = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.26, 0.012), CARVED_GROOVE_MAT);
+    gr.position.set(gx, 0.01, 0.075 + 0.012 * (1 - Math.abs(i - 1.5) / 1.5)); beard.add(gr);
+  }
+
+  // tay: cùng trục với createMannequin (buông dọc −y)
+  const arms = {};
+  for (const [side, sx] of [['L', -1], ['R', 1]]) {
+    const sh = new THREE.Group(); sh.position.set(sx * 0.24, h + 1.30, 0); group.add(sh);
+    blk(sh, new THREE.BoxGeometry(0.11, 0.30, 0.11), { y: -0.15 });
+    const el = new THREE.Group(); el.position.y = -0.30; sh.add(el);
+    blk(el, new THREE.BoxGeometry(0.10, 0.27, 0.10), { y: -0.135 });
+    const hand = new THREE.Group(); hand.position.y = -0.27; el.add(hand);
+    blk(hand, new THREE.BoxGeometry(0.09, 0.11, 0.06), { y: -0.055, amp: 0.008 });
+    arms[side] = { sh, el, hand };
+  }
+  // chân khuỵu nhẹ
+  const legs = {};
+  for (const [side, sx] of [['L', -1], ['R', 1]]) {
+    const hip = new THREE.Group(); hip.position.set(sx * 0.10, h + 0.90, 0); hip.rotation.x = -0.18; group.add(hip);
+    blk(hip, new THREE.BoxGeometry(0.15, 0.43, 0.16), { y: -0.215 });
+    const knee = new THREE.Group(); knee.position.y = -0.43; knee.rotation.x = 0.30; hip.add(knee);
+    blk(knee, new THREE.BoxGeometry(0.12, 0.43, 0.13), { y: -0.215 });
+    const foot = new THREE.Group(); foot.position.y = -0.43; foot.rotation.x = -0.12; knee.add(foot); // bàn chân nằm ngang
+    blk(foot, new THREE.BoxGeometry(0.12, 0.05, 0.24), { y: -0.025, z: 0.05, amp: 0.008 });
+    legs[side] = { hip, knee };
+  }
+
+  return {
+    group, head, neck, arms, legs, parts: { face, beard }, headY0: h + 1.55, pitchMax: 0.35,
+    stump, waxFace: null, baseH: h, T: 1,
+  };
 }
 
 // ---------- Knight_Statue CAM 2 (Req 10.6, 10.7) ----------
@@ -469,36 +1283,50 @@ export function createCam4(renderer) {
   const W = 384, H = 216;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x060706);
-  scene.fog = new THREE.Fog(0x060706, 6, 16);
-  const camera = new THREE.PerspectiveCamera(56, W / H, 0.1, 40);
-  camera.position.set(2.6, 4.7, 3.8);
-  camera.lookAt(-0.2, 0.7, -1.7);
-  const view = makeView(camera);
+  scene.fog = new THREE.Fog(0x060706, 8, 22);
+  // Phòng cao 7,5 m (Req 12.4, 12.14): camera đặt cao, lùi về z = 7,2 để thấy trọn 8 tượng và bệ.
+  const camera = new THREE.PerspectiveCamera(60, W / H, 0.1, 40);
+  camera.position.set(3.0, 6.0, 7.2);
+  camera.lookAt(-0.3, 2.4, -2.4);
+  const view = makeView(camera); // lưu fov0/homeQuat SAU khi đặt camera
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 12), new THREE.MeshStandardMaterial({ map: ctex(woodCanvas('#3a2a1a'), 5, 4), roughness: 0.6 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, -1); scene.add(floor);
-  const wallMat = new THREE.MeshStandardMaterial({ map: ctex(wallCanvas(), 3, 1), roughness: 1 });
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(14, 4.5), wallMat); back.position.set(0, 2.25, -5); scene.add(back);
-  const left = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.5), wallMat); left.rotation.y = Math.PI / 2; left.position.set(-6, 2.25, -1); scene.add(left);
-  const right = new THREE.Mesh(new THREE.PlaneGeometry(12, 4.5), wallMat); right.rotation.y = -Math.PI / 2; right.position.set(6, 2.25, -1); scene.add(right);
+  // Sàn 16 × 16 tâm z = 0,5 (z ∈ [-7.5, 8.5]) để camera ở z = 7,2 vẫn đứng trên sàn.
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), new THREE.MeshStandardMaterial({ map: ctex(woodCanvas('#3a2a1a'), 6, 6), roughness: 0.6 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.5); scene.add(floor);
+  const wallMat = new THREE.MeshStandardMaterial({ map: ctex(wallCanvas(), 3, 2), roughness: 1 });
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(16, 7.5), wallMat); back.position.set(0, 3.75, -7.5); scene.add(back);
+  const left = new THREE.Mesh(new THREE.PlaneGeometry(16, 7.5), wallMat); left.rotation.y = Math.PI / 2; left.position.set(-7, 3.75, 0.5); scene.add(left);
+  const right = new THREE.Mesh(new THREE.PlaneGeometry(16, 7.5), wallMat); right.rotation.y = -Math.PI / 2; right.position.set(7, 3.75, 0.5); scene.add(right);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), wallMat); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 7.5, 0.5); scene.add(ceil); // mặt quay xuống
 
   scene.add(new THREE.AmbientLight(0x8a9a8e, 1.3));
-  const spot = new THREE.SpotLight(0xdde8dc, 90, 18, 0.9, 0.7, 1.6);
-  spot.position.set(1.5, 5, 1.5); spot.target.position.set(0.3, 0, -2); scene.add(spot, spot.target);
+  const spot = new THREE.SpotLight(0xdde8dc, 140, 24, 0.9, 0.7, 1.6);
+  spot.position.set(1.8, 7.0, 2.0); spot.target.position.set(0.1, 1.5, -3.5); scene.add(spot, spot.target);
+  // Spot phụ chiếu Axe_Figure ở góc trái, nhắm (-3.1, h + 1,2, -3.4) với h = 0,6.
+  const spot2 = new THREE.SpotLight(0xdde8dc, 60, 16, 0.5, 0.6, 1.6);
+  spot2.position.set(-2.5, 7.0, 0); spot2.target.position.set(-3.1, 1.8, -3.4); scene.add(spot2, spot2.target);
   const moon = new THREE.PointLight(0x7080a0, 5, 12, 1.5); moon.position.set(5, 3, -2); scene.add(moon);
 
   // 8 tượng sáp: [x, z, yaw, tư thế]
   const R = rng(77);
   const defs = [
-    [-3.6, -3.1, 0.5, null], // tượng góc tối cầm rìu
+    [-3.1, -3.4, 0.5, null], // Axe_Figure trên Tree_Stump_Base (mục 11.6)
     [-1.7, -3.7], [0.1, -3.3], [2.0, -3.7],
     [-2.2, -0.7], [0.9, -0.9], [3.3, -2.0], [3.0, 0.1],
   ];
+  // 0 Axe_Figure, 1 Hermes, 2 Equestrian (CAM4_FIXED), 3 David, 4 Victorian lady, 5 Flower_Maiden,
+  // 6 Pickaxe_Labourer, 7 Victorian gent (design đợt 6 mục 1). 4/7: fallback tạc, GLB thay children khi nạp được.
+  const builders = {
+    0: () => createCarvedFigure(), 1: buildHermes, 2: buildEquestrian, 3: buildDavid, 5: buildFlowerMaiden, 6: buildPickaxeLabourer,
+    4: () => scStatue(createSculptedFigure({ sex: 'female', outfit: 'lady', seed: 4 }), [], 0, 0),
+    7: () => scStatue(createSculptedFigure({ sex: 'male', outfit: 'gent', seed: 7 }), [], 0, 0),
+  };
   const statues = defs.map(([x, z, yaw], i) => {
-    const m = createMannequin({ tall: 0.97 + R() * 0.08, kind: i % 2 === 0 ? 'gent' : 'lady' });
+    R(); // giữ số lần gọi R() như bản cũ (tall) để bố cục bụi không đổi
+    const m = builders[i]();
     m.group.position.set(x, 0, z);
     scene.add(m.group);
-    if (i > 0) {
+    if (i === 4 || i === 7) {
       poseMannequin(m, {
         shL: [(R() - 0.5) * 1.1, 0.08 + R() * 0.35], elL: -R() * 1.1,
         shR: [(R() - 0.5) * 1.1, -0.08 - R() * 0.35], elR: -R() * 1.1,
@@ -508,6 +1336,20 @@ export function createCam4(renderer) {
     return m;
   });
   const glbYaw = statues.map(() => 0);
+  // Mặt sáp khi quay đầu (mục 11.4, Req 16.1): kind luân phiên cracked/ghost, seed 40 + i.
+  // Tượng code: con của head; mặt trước mask cách đầu mũi tạc ≥ 0,01 m
+  // (Axe_Figure: mũi tới z ≈ 0,20, mask trước 0,07 + 0,157; Realistic_Human_Form: mũi ≈ 0,10, mask 0,01 + 0,11).
+  const maskKind = (i) => (i % 2 ? 'ghost' : 'cracked');
+  const masks = statues.map((m, i) => {
+    const axeFig = i === 0;
+    const wm = makeWaxMask(40 + i, maskKind(i), axeFig ? 1.35 : 0.95);
+    const T = m.figure?.T ?? m.rider?.T ?? 1;
+    if (axeFig) wm.mask.position.set(0, 0.19, 0.07);
+    else wm.mask.position.set(0, 0.1 * T, 0.01 * T);
+    m.head.add(wm.mask);
+    const face = m.riderTurn ? (m.parts.rider?.face ?? []) : (m.parts?.face ?? []);
+    return { ...wm, face };
+  });
   const base = import.meta.env.BASE_URL + 'assets/';
   const fallback = tryLoadGlb(base + 'victorian_model.glb'); // 1 model dùng chung nếu thiếu file riêng
   for (const kind of ['lady', 'gent']) {
@@ -516,7 +1358,7 @@ export function createCam4(renderer) {
       console.warn('GLB nạp xong', kind, !!src);
       if (!src) return;
       statues.forEach((m, i) => {
-        if (i === 0 || (i % 2 === 0 ? 'gent' : 'lady') !== kind) return; // tượng cầm rìu giữ bản code (còn khớp tay)
+        if (![4, 7].includes(i) || (i === 4 ? 'lady' : 'gent') !== kind) return; // GLB chỉ cho 2 tượng Victoria
         const g = src.clone(true);
         const box = new THREE.Box3().setFromObject(g);
         const s = 1.75 / Math.max(0.01, box.max.y - box.min.y);
@@ -525,27 +1367,74 @@ export function createCam4(renderer) {
         glbYaw[i] = g.rotation.y; // hướng mặt GLB = group.rotation.y + glbYaw (dùng khi quay đầu)
         m.group.children.slice().forEach((c) => c.removeFromParent());
         m.group.add(g);
+        m.headY0 = 1.62; // độ cao đầu GLB (mục 11.5)
+        // faceAnchor tạo SAU bước xóa children (mask fallback đã bị xóa theo đầu tượng code)
+        const c = box.getCenter(new THREE.Vector3()).multiplyScalar(s).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
+        const faceAnchor = new THREE.Group();
+        faceAnchor.position.set(c.x, 1.75 - 0.13, c.z); faceAnchor.rotation.y = glbYaw[i];
+        m.group.add(faceAnchor);
+        const wm = makeWaxMask(40 + i, maskKind(i), 0.95);
+        wm.mask.position.z = 0.11; faceAnchor.add(wm.mask);
+        masks[i] = { ...wm, face: [] };
+        // mục 12.3–12.4: GLB không tách được đầu, faceAnchor (mask + mắt) là node quay thay cho m.head
+        const th = turnHeads.find((h) => h.i === i);
+        th.node = faceAnchor; th.homeQ = faceAnchor.quaternion.clone();
       });
     });
   }
   // bụi lơ lửng trong chùm đèn
   const dustN = 260, dustPos = new Float32Array(dustN * 3);
-  for (let i = 0; i < dustN; i++) { dustPos[i * 3] = (R() - 0.5) * 8; dustPos[i * 3 + 1] = R() * 4; dustPos[i * 3 + 2] = -5 + R() * 9; }
+  for (let i = 0; i < dustN; i++) { dustPos[i * 3] = (R() - 0.5) * 8; dustPos[i * 3 + 1] = R() * 6; dustPos[i * 3 + 2] = -7 + R() * 11; }
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xdfe8df, size: 0.012, transparent: true, opacity: 0.5, depthWrite: false })));
 
-  const axeMan = statues[0];
-  const axe = makeAxe(); axeMan.arms.R.hand.add(axe);
-
+  // Rìu là con của group (mục 11.3): T0 chống trên gốc cây, T1 giơ bổ (từ tư thế tay cũ của poseAxe(1)).
+  const axeMan = statues[0], axeH = axeMan.baseH;
+  const axe = makeAxe({ len: 1.25, pivot: 0 }); axeMan.group.add(axe);
+  const ARM_L1 = 0.30, ARM_L2 = 0.27 + 0.05, GRIP = new THREE.Vector3(0, -0.05, 0); // điểm nắm trong hệ hand
+  const p0 = new THREE.Vector3(0.16, axeH, 0.32), q0 = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.10, 0, 0));
+  const p1 = new THREE.Vector3(), q1 = new THREE.Quaternion();
+  {
+    const A = axeMan.arms, shRx = -2.55, elRx = -0.45;
+    A.R.sh.rotation.set(shRx, 0, -0.12); A.R.el.rotation.set(elRx, 0, 0);
+    A.L.sh.rotation.set(-2.3, 0, -0.3); A.L.el.rotation.set(-0.6, 0, 0);
+    const qa = new THREE.Quaternion().setFromEuler(new THREE.Euler(-(shRx + elRx) - 0.55, 0, 0));
+    const M = scLocalMatrix(axeMan.group, A.R.hand)
+      .multiply(new THREE.Matrix4().makeTranslation(GRIP.x, GRIP.y, GRIP.z))
+      .multiply(new THREE.Matrix4().makeRotationFromQuaternion(qa))
+      .multiply(new THREE.Matrix4().makeTranslation(0, -0.20, 0)); // tay nắm cách đầu dưới 0,20 m
+    M.decompose(p1, q1, new THREE.Vector3());
+  }
+  const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _q = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _e = new THREE.Euler();
+  // IK hai đoạn giải tích trong hệ group: đặt sh (x, 0, z) và el.x (≤ 0) để điểm nắm của bàn tay tới target.
+  // w < 1 trộn từ tư thế hiện tại của tay (đã đặt trước) sang nghiệm IK.
+  function solveArm(arm, target, w = 1) {
+    _d.copy(target).sub(arm.sh.position);
+    const D = Math.min(ARM_L1 + ARM_L2 - 1e-4, Math.max(Math.abs(ARM_L1 - ARM_L2) + 1e-3, _d.length()));
+    _d.setLength(D);
+    const bend = Math.PI - Math.acos(Math.max(-1, Math.min(1, (ARM_L1 ** 2 + ARM_L2 ** 2 - D * D) / (2 * ARM_L1 * ARM_L2))));
+    const vy = -ARM_L1 - ARM_L2 * Math.cos(bend), vz = ARM_L2 * Math.sin(bend); // điểm nắm trong hệ vai (khi sh = 0)
+    if (Math.abs(_d.x) <= Math.abs(vy)) {
+      const z = Math.asin(-_d.x / vy), Y = vy * Math.cos(z);
+      _q.setFromEuler(_e.set(Math.atan2(_d.z, _d.y) - Math.atan2(vz, Y), 0, z));
+    } else { // ngoài miền Euler (x, 0, z): quay ngắn nhất
+      _q.setFromUnitVectors(_v.set(0, vy, vz).normalize(), _d.normalize());
+    }
+    if (w >= 1) { arm.sh.quaternion.copy(_q); arm.el.rotation.set(-bend, 0, 0); return; }
+    _qr.copy(arm.sh.quaternion); arm.sh.quaternion.slerpQuaternions(_qr, _q, w);
+    arm.el.rotation.set(lerp(arm.el.rotation.x, -bend, w), 0, 0);
+  }
+  const axePoint = (s, out) => out.set(0, s, 0).applyQuaternion(axe.quaternion).add(axe.position); // điểm cách đầu dưới s m
+  const _t = new THREE.Vector3();
   function poseAxe(e) {
-    const shRx = lerp(-0.12, -2.55, e), elRx = lerp(-0.45, -0.45, e);
-    const shLx = lerp(0.1, -2.3, e);
-    poseMannequin(axeMan, {
-      shR: [shRx, lerp(-0.1, -0.12, e)], elR: elRx,
-      shL: [shLx, lerp(0.1, -0.3, e)], elL: lerp(0, -0.6, e),
-      headY: lerp(0.5, 0, e), headX: lerp(0, 0.15, e), yaw: lerp(0.5, 0.2, e),
-    });
-    axe.rotation.set(-(shRx + elRx) + lerp(0, -0.55, e), 0, 0);
+    const A = axeMan.arms;
+    axeMan.group.rotation.y = lerp(0.5, 0.2, e);
+    axeMan.head.rotation.set(lerp(0, 0.15, e), lerp(0.3, 0, e), 0);
+    axe.position.lerpVectors(p0, p1, e);
+    axe.quaternion.slerpQuaternions(q0, q1, e);
+    solveArm(A.R, axePoint(lerp(1.05, 0.20, e), _t));
+    A.L.sh.rotation.set(0.05, 0, 0.12); A.L.el.rotation.set(-0.1, 0, 0); // tay trái buông dọc thân
+    if (e >= 0.3) solveArm(A.L, axePoint(0.45, _t), ease((e - 0.3) / 0.7));
   }
   poseAxe(0);
 
@@ -554,18 +1443,61 @@ export function createCam4(renderer) {
     pos: m.group.position.clone(),
     yaw: m.group.rotation.y,
     head: m.head.rotation.clone(),
+    riderYaw: m.riderTurn ? m.riderTurn.rotation.y : 0,
   }));
   const camHome = camera.position.clone();
-  const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+  // Đầu xoay được trong cam4turn (mục 12.3): { i, node, homeQ, yawMax }. homeQ lấy sau poseAxe(0);
+  // GLB 4/7 thay node bằng faceAnchor trong callback GLB (callback chạy bất đồng bộ, sau khi mảng này đã dựng).
+  const turnHeads = [];
+  statues.forEach((m, i) => {
+    const add = (node, yawMax = Infinity) => turnHeads.push({ i, node, homeQ: node.quaternion.clone(), yawMax });
+    if (m.riderHead && m.horseHead) { add(m.riderHead); add(m.horseHead, 2.0); }
+    else add(m.head);
+  });
+  const axeHead = turnHeads.find((h) => h.i === 0);
+  // Quaternion mục tiêu trong hệ cha: trục +z cục bộ của đầu trỏ tới camera, up = trục y thế giới đổi sang hệ cha.
+  // Dùng Matrix4.lookAt(eye = camera, target = pivot) vì nó dựng +z = eye − target (chọn cách thủ công, không dùng
+  // Object3D.lookAt). Camera lấy từ camHome (không dính rung camera cuối pha). Pivot là node.position trong hệ cha,
+  // tức vị trí thế giới của đầu qua parent.matrixWorld, nên đúng cả với ngựa (bệ lệch xa group) và tượng swap/move.
+  const _m = new THREE.Matrix4(), _M = new THREE.Matrix4(), _c = new THREE.Vector3(), _up = new THREE.Vector3(), _eT = new THREE.Euler();
+  function faceCamQuat(node, yawMax, out) {
+    node.parent.updateWorldMatrix(true, false);
+    _m.copy(node.parent.matrixWorld).invert();
+    _c.copy(camHome).applyMatrix4(_m);
+    _up.set(0, 1, 0).transformDirection(_m);
+    _M.lookAt(_c, node.position, _up);
+    out.setFromRotationMatrix(_M);
+    // kẹp pitch ±1,2 rad (mọi đầu); yaw chỉ kẹp khi có yawMax (đầu ngựa ±2,0), người và GLB vặn kiểu ma
+    _eT.setFromQuaternion(out, 'YXZ');
+    _eT.x = Math.max(-1.2, Math.min(1.2, _eT.x));
+    if (Number.isFinite(yawMax)) _eT.y = Math.max(-yawMax, Math.min(yawMax, _eT.y));
+    return out.setFromEuler(_eT);
+  }
+  const _qT = new THREE.Quaternion();
+  const axeParts = statues[0].parts, horseParts = statues[2].parts?.horse, horseGlow = statues[2].horseGlow;
 
   function resetStatues() {
     statues.forEach((m, i) => {
-      if (i === 0) return; // tượng cầm rìu do poseAxe đặt tư thế
       m.group.position.copy(home[i].pos);
+      if (i === 0) return; // Axe_Figure: yaw và đầu do poseAxe đặt
       m.group.rotation.y = home[i].yaw;
-      m.head.rotation.copy(home[i].head);
+      if (m.riderTurn) m.riderTurn.rotation.y = home[i].riderYaw; // không đổi trong cam4turn
     });
-    statues[0].group.position.copy(home[0].pos);
+    // mọi đầu về hướng ban đầu (Req 15.6); Axe_Figure: poseAxe đặt lại đầu ngay sau đó
+    for (const h of turnHeads) h.node.quaternion.copy(h.homeQ);
+    // mặt sáp + Glowing_Eyes chỉ có trong pha cam4turn (Req 16.5, 16.6): ẩn mask, mắt, trả mặt tạc, râu, dây cương
+    for (const w of masks) {
+      w.mask.visible = false; w.mat.opacity = 0; w.mask.scale.setScalar(w.s0);
+      for (const e of w.eyes) e.opacity = 0;
+      for (const f of w.face) f.visible = true;
+    }
+    if (axeParts?.beard) axeParts.beard.visible = true;
+    if (horseParts?.reins) horseParts.reins.visible = true;
+    if (horseGlow) {
+      for (const d of horseGlow.meshes) d.visible = false;
+      for (const e of horseGlow.eyes) e.opacity = 0;
+    }
   }
 
   // Áp biến thể Anomaly CAM 4 (Req 12.2) và cảnh quay đầu (Req 15.1).
@@ -574,7 +1506,7 @@ export function createCam4(renderer) {
     const type = state ? variant?.type : 'axe'; // state undefined -> hành vi cũ (chỉ rìu)
     resetStatues();
     poseAxe(type === 'axe' ? ease(v) : 0);
-    const valid = (k) => Number.isInteger(k) && k >= 1 && k < statues.length;
+    const valid = (k) => CAM4_MOVABLE.includes(k);
     if (type === 'swap' && v > 0.5 && valid(variant.a) && valid(variant.b) && variant.a !== variant.b) {
       const A = statues[variant.a].group.position, B = statues[variant.b].group.position;
       const ax = A.x, az = A.z;
@@ -583,17 +1515,31 @@ export function createCam4(renderer) {
       const [sx, sz] = CAM4_SPOTS[variant.spot];
       statues[variant.a].group.position.set(sx, 0, sz);
     }
+    // home của đầu Axe_Figure = quaternion ngay sau poseAxe của khung này (mục 12.3)
+    if (axeHead.node === statues[0].head) axeHead.homeQ.copy(axeHead.node.quaternion);
     if (state?.stage === 'cam4turn') {
       const p = Math.max(0, Math.min(1, (state.stageT ?? 0) / CAM4_TURN));
       const k = ease(Math.min(1, p / 0.35)); // quay đầu trong ~35% đầu của pha
-      statues.forEach((m, i) => {
-        const g = m.group, dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z;
-        const target = Math.atan2(dx, dz) - glbYaw[i];
-        g.rotation.y += wrapAngle(target - g.rotation.y) * k;
-        // đầu ma-nơ-canh code: nhìn thẳng (bỏ lệch ngang) và ngẩng lên camera cao
-        const pitch = Math.atan2(camera.position.y - (g.position.y + 1.6), Math.hypot(dx, dz));
-        m.head.rotation.set(lerp(m.head.rotation.x, -Math.min(0.6, pitch), k), lerp(m.head.rotation.y, 0, k), 0);
-      });
+      // Chỉ phần đầu quay (Req 15.1): thân, tay, vật cầm, bệ, group giữ trạng thái sau resetStatues + biến thể.
+      for (const h of turnHeads) {
+        faceCamQuat(h.node, h.yawMax, _qT);
+        h.node.quaternion.slerpQuaternions(h.homeQ, _qT, k);
+      }
+      // mặt sáp + Glowing_Eyes hiện dần cùng cú quay đầu (Req 16.4, 16.7); độ sáng chỉ theo k, không sin/ngẫu nhiên,
+      // nên không nhấp nháy kể cả Reduced_Flash_Mode (Req 16.9). k ≥ 0,5 ẩn mặt tạc để không xuyên mask.
+      for (const w of masks) {
+        w.mask.visible = true; w.mat.opacity = k; w.mask.scale.setScalar(w.s0 * (0.7 + 0.3 * k));
+        w.eyes[0].opacity = k; w.eyes[1].opacity = 0.35 * k;
+        if (k >= 0.5) for (const f of w.face) f.visible = false;
+      }
+      if (horseGlow) {
+        for (const d of horseGlow.meshes) d.visible = true;
+        horseGlow.eyes[0].opacity = k; horseGlow.eyes[1].opacity = 0.35 * k;
+      }
+      if (k >= 0.5) {
+        if (axeParts?.beard) axeParts.beard.visible = false; // mặt tạc (parts.face) ẩn qua masks[0].face
+        if (horseParts?.reins) horseParts.reins.visible = false;
+      }
       return p;
     }
     return 0;
@@ -613,10 +1559,10 @@ export function createCam4(renderer) {
     }
     for (let i = 0; i < dustN; i++) {
       dustPos[i * 3 + 1] -= 0.0025; dustPos[i * 3] += Math.sin(t * 0.7 + i) * 0.0012;
-      if (dustPos[i * 3 + 1] < 0) dustPos[i * 3 + 1] = 4;
+      if (dustPos[i * 3 + 1] < 0) dustPos[i * 3 + 1] = 6;
     }
     dustGeo.attributes.position.needsUpdate = true;
-    spot.intensity = 90 * (0.94 + Math.sin(t * 13) * 0.04);
+    spot.intensity = 140 * (0.94 + Math.sin(t * 13) * 0.04);
     cctv.draw(true, 0);
     return 0; // độ tối khung (CAM 4 không có Roaming_Scare)
   }

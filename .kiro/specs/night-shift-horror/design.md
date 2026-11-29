@@ -1187,9 +1187,9 @@ Mục này bổ sung cho Req 12.1–12.21, 15.1, 15.6 và 16.3, thay mô tả "g
 
 | Chỉ số | Vị trí | Tượng | Bệ (kích thước, chiều cao) | Lý do |
 |---|---|---|---|---|
-| 0 | [-3.6, -3.1], yaw 0.5 | Axe_Figure | không bệ | Giữ nguyên (Req 12.6) |
+| 0 | **(sửa 6b)** [-3.1, -3.4], yaw 0.5 (cũ [-3.6, -3.1], dịch (+0,5, −0,3) = 0,58 m ≤ 0,6 m) | Axe_Figure (Rough_Carved_Style, mục 11) | **(sửa 6b)** Tree_Stump_Base trụ 10–11 cạnh, r 0,42 trên / 0,48 dưới, cao h = 0,6 | Req 12.6 ngoại lệ (i): dịch và nâng để mặt, râu, rìu không bị tượng ở vị trí 4 hoặc CAM4_SPOTS che (Req 12.22) |
 | 1 | [-1.7, -3.7] | Hermes_Statue | vuông 0,7 × 0,7, cao 0,5 | Đứng sau bên trái; cánh tay cụt giơ lên nổi trên nền tường |
-| 2 | [0.1, -3.3] | Equestrian_Statue (`CAM4_FIXED`) | chữ nhật 1,4 (x) × 2,8 (z), cao 0,8 | Vị trí giữa và sâu nhất trong khung hình, hợp với "phía cuối phòng" (Req 12.13) |
+| 2 | [0.1, -3.3] | Equestrian_Statue (`CAM4_FIXED`) | chữ nhật 1,4 (x) × 2,8 (z), cao 0,8 (thay bởi 12: bệ xoay 1,840, tâm thế giới (−0,6; −5,4)) | Vị trí giữa và sâu nhất trong khung hình, hợp với "phía cuối phòng" (Req 12.13) |
 | 3 | [2.0, -3.7] | David_Statue | vuông 0,75 × 0,75, cao 0,9 ("bệ vuông cao") | Sau bên phải, bệ cao giúp không bị tượng phía trước che |
 | 4 | [-2.2, -0.7] | Victorian_Wax_Figure (lady) | không bệ | Vị trí cũ của tượng thời Victoria, gần camera, hợp với GLB |
 | 5 | [0.9, -0.9] | Flower_Maiden_Statue | tròn r 0,45, cao 0,35 | Gi
@@ -1213,9 +1213,9 @@ Hai Victorian_Wax_Figure ở chỉ số 4 và 7 vì cả hai đều là vị tr�
 | 1 | [1.5, -2.3] | 0,70 m | OK |
 | 2 | [-1.0, 0.6] | 2,53 m | OK |
 | 3 | [2.2, -1.0] | 1,67 m | OK |
-| 4 | [-2.8, -1.9] | 2,20 m | OK |
+| 4 | **(sửa 6b)** [-3.4, -1.4] (cũ [-2.8, -1.9]) | 2,85 m (tới x = -0.6, z trong dải) | OK |
 
-**Đã chốt (người dùng chọn phương án A):** Spot 0 giao với bệ ngựa nếu bệ đặt giữa vị trí [0.1, -3.3] (vi phạm Req 12.16). Phương án đã chọn: giữ `group.position` của ngựa đúng tại [0.1, -3.3] (8 vị trí không đổi), nhưng dời bệ và ngựa lùi về sau trong group thêm 0,8 m theo trục z (offset con `z = -0.8`), tức footprint x ∈ [-0.6, 0.8], z ∈ [-5.5, -2.7]. Khi đó spot 0 (tượng chiếm z ∈ [-2.55, -1.65]) cách mép trước bệ 0,15 m và không giao; Hermes, David và spot 1 vẫn không giao. Phương án khác: thu bệ còn 0,9 m bề ngang (không đủ chỗ cho ngựa chồm nhìn chéo) hoặc bỏ spot 0 (vi phạm Req 12.16, cần sửa requirements). Mục 3 dưới đây tính khung hình theo phương án dời bệ lùi 0,8 m.
+**Đã chốt (người dùng chọn phương án A) (thay bởi 12):** Spot 0 giao với bệ ngựa nếu bệ đặt giữa vị trí [0.1, -3.3] (vi phạm Req 12.16). Phương án đã chọn: giữ `group.position` của ngựa đúng tại [0.1, -3.3] (8 vị trí không đổi), nhưng dời bệ và ngựa lùi về sau trong group thêm 0,8 m theo trục z (offset con `z = -0.8`), tức footprint x ∈ [-0.6, 0.8], z ∈ [-5.5, -2.7]. Khi đó spot 0 (tượng chiếm z ∈ [-2.55, -1.65]) cách mép trước bệ 0,15 m và không giao; Hermes, David và spot 1 vẫn không giao. Phương án khác: thu bệ còn 0,9 m bề ngang (không đủ chỗ cho ngựa chồm nhìn chéo) hoặc bỏ spot 0 (vi phạm Req 12.16, cần sửa requirements). Mục 3 dưới đây tính khung hình theo phương án dời bệ lùi 0,8 m.
 
 ### 2. Game_Logic: tượng cố định
 
@@ -1234,7 +1234,7 @@ case 4: {
 
 - `pickPair(0, 6)` trả `[i, j]` khác nhau, nên `a ≠ b`, cả hai thuộc `CAM4_MOVABLE`, không bao giờ là 0 hoặc `CAM4_FIXED`.
 - Số lần gọi `rng()` không đổi: 1 (type) + 2 (pickPair) + 1 (spot) = 4, như bản cũ. Chỉ miền giá trị đổi (6 thay cho 7). Test nào ép `seq([...])` cho CAM 4 sẽ ra `a, b` khác bản cũ, nhưng `tests/game.test.mjs` hiện chỉ kiểm `stage`, `cam4.*` và `brainLostCam4`, không kiểm `a, b`, nên không phải sửa.
-- `spot` giữ nguyên miền `0..CAM4_SPOTS.length-1`; `CAM4_SPOTS` không đổi.
+- `spot` giữ nguyên miền `0..CAM4_SPOTS.length-1`. **(sửa 6b)** `CAM4_SPOTS` vẫn 5 phần tử nhưng phần tử 4 đổi (mục 11.6): `[[-0.8,-2.1],[1.5,-2.3],[-1.0,0.6],[2.2,-1.0],[-3.4,-1.4]]`.
 - `createCam4.applyState`: `valid(k)` đổi thành `CAM4_MOVABLE.includes(k)` để debug hash cũng không thể di chuyển ngựa.
 - `src/main.js` `debugBoot`: `overridePair(v, a, b, 1, 7)` vẫn chấp nhận 1..7; thêm lọc: nếu `a` hoặc `b` là `CAM4_FIXED` thì bỏ qua giá trị đó (giữ variant đã sinh). Sửa chú thích "tượng a,b ∈ 1..6" thành "a,b ∈ CAM4_MOVABLE".
 
@@ -1259,11 +1259,11 @@ Sàn kéo tới z = 8,5 để camera ở z = 7,2 vẫn đứng trên sàn; tư�
 
 **Kiểm khung hình (Req 12.4, 12.21):** Chiếu bằng ma trận nhìn của camera mới (fov dọc 60°, tỉ lệ 384/216, nửa góc ngang = atan(tan 30° × 1,778) ≈ 45,8°). Dùng hộp bao bảo thủ cho mọi tượng tại mọi vị trí 0–7 và mọi spot 0–4 (cạnh 0,8–1,2 m, cao 1,85–2,75 m kể cả bệ), và hộp bệ ngựa x ∈ [-0.6, 0.8], z ∈ [-5.5, -2.7], y ∈ [0, 6.35]. Kết quả bằng một script Node tạm (đã xóa): mọi góc hộp nằm trong khung, biên nhỏ nhất còn 16,6 % nửa chiều cao khung, tại chân hộp lớn nhất đặt ở vị trí 7 [3.0, 0.1] (tọa độ chuẩn hóa x = 0,34, y = -0,83). Đỉnh kiếm ngựa nằm ở nửa trên khung, không chạm mép trên. Camera cũ (fov 56, y 4,7) cắt đỉnh ngựa ở y ≈ 4,2, nên bắt buộc đổi camera.
 
-**Spot và khoảng hở:** Với bệ ngựa dời lùi 0,8 m (mục 1), cả 5 spot không giao bệ ngựa (khoảng cách nhỏ nhất 0,15 m ở spot 0, sau khi đã trừ bán kính 0,45 m của tượng lớn nhất). Khoảng cách giữa spot và các vị trí tượng khác giữ như bản cũ (≥ 1,3 m theo chú thích `CAM4_SPOTS`) vì cả spot lẫn vị trí đều không đổi. Bệ ngựa không che hoàn toàn tượng nào (Req 12.14): từ camera (3.0, 6.0, 7.2) nhìn xuống 26°, các tượng ở vị trí 1 và 3 nằm ngang hàng hai bên bệ ngựa, không nằm sau bệ; Axe_Figure ở [-3.6, -3.1] nằm hẳn bên trái bệ (cách mép trái 3,0 m).
+**Spot và khoảng hở:** Với bệ ngựa dời lùi 0,8 m (mục 1), cả 5 spot không giao bệ ngựa (khoảng cách nhỏ nhất 0,15 m ở spot 0, sau khi đã trừ bán kính 0,45 m của tượng lớn nhất). Khoảng cách giữa spot 0–3 và các vị trí tượng khác giữ như bản cũ (≥ 1,3 m theo chú thích `CAM4_SPOTS`). **(sửa 6b)** Spot 4 mới và vị trí 0 mới được kiểm ở mục 11.6. Bệ ngựa không che hoàn toàn tượng nào (Req 12.14): từ camera (3.0, 6.0, 7.2) nhìn xuống 26°, các tượng ở vị trí 1 và 3 nằm ngang hàng hai bên bệ ngựa, không nằm sau bệ; Axe_Figure ở [-3.1, -3.4] (sửa 6b) nằm hẳn bên trái bệ (cách mép trái 2,5 m).
 
 ### 4. Bộ dựng `createSculptedFigure`
 
-Hàm mới trong `src/world3d.js` thay `createMannequin` cho chỉ số 0, 1, 3, 5, 6, người cưỡi ở chỉ số 2, và bản fallback của 4, 7 (Req 12.17, 12.19).
+Hàm mới trong `src/world3d.js` thay `createMannequin` cho chỉ số 1, 3, 5, 6 (**sửa 6b:** chỉ số 0 dùng `createCarvedFigure`, mục 11), người cưỡi ở chỉ số 2, và bản fallback của 4, 7 (Req 12.17, 12.19).
 
 ```js
 createSculptedFigure({ sex: 'male' | 'female', tall = 1, build = 1, outfit, seed })
@@ -1287,21 +1287,21 @@ Kỹ thuật dựng (không có khớp hộp/trụ lộ ra):
 
 ### 5. Thành phần và tư thế cố định từng tượng
 
-Mọi bệ là con của `m.group`, nên khi `swap`/`move` đổi `group.position` thì bệ đi cùng; các vị trí khác vẫn có tượng đứng trên bệ của chính nó. `group.position.y = 0`; thân tượng đặt trong group ở y = chiều cao bệ (dùng group con `body`), nên `cam4turn` vẫn xoay `group.rotation.y` quanh tâm bệ. Pitch đầu trong `cam4turn` dùng độ cao đầu thực: `g.position.y + baseH + 1.6·T` (lưu `m.headY0` thay cho hằng 1,6).
+Mọi bệ là con của `m.group`, nên khi `swap`/`move` đổi `group.position` thì bệ đi cùng; các vị trí khác vẫn có tượng đứng trên bệ của chính nó. `group.position.y = 0`; thân tượng đặt trong group ở y = chiều cao bệ (dùng group con `body`), nên `cam4turn` vẫn xoay `group.rotation.y` quanh tâm bệ (thay bởi 12: chỉ quay đầu). Pitch đầu trong `cam4turn` dùng độ cao đầu thực: `g.position.y + baseH + 1.6·T` (lưu `m.headY0` thay cho hằng 1,6).
 
 | Tượng | Thành phần (mỗi chi tiết là mesh riêng) | Tư thế cố định |
 |---|---|---|
 | Hermes (1) | Nam, `build 1.05`, bệ vuông; cánh tay phải cụt ở giữa cẳng tay (cắt lathe, nắp tròn sần), giơ lên; vải vắt qua cánh tay trái (tấm `PlaneGeometry` 0,35 × 0,9 uốn bằng đẩy đỉnh, đôi mặt) rủ xuống; cột đỡ thân cây (trụ 0,08) cạnh chân trái; vải quấn hông (lathe có nếp) | `shR [-2.6, -0.15]`, `elR -0.3`, `shL [-0.2, 0.25]`, `elL -1.4`, `headY 0.35`, yaw 0.3 |
-| Equestrian (2) | Bệ lớn 1,4 × 2,8 × 0,8 có gờ; ngựa chồm (thân lathe nằm ngang, cổ, đầu, bờm tạc, 4 chân nhiều đốt: 2 chân sau chống bệ, 2 chân trước co lên, đuôi); người cưỡi `createSculptedFigure({ sex:'male' })` ngồi (hông −1,4, gối +1,6) gắn vào lưng ngựa; mũ ba góc (3 tấm cong quanh vành); áo khoác dài có vạt và nếp; kiếm lưỡi cong (`ExtrudeGeometry` từ đường cong, chuôi, chắn tay) trong tay phải giơ cao | Ngựa nghiêng thân 32° lên; người cưỡi `shR [-2.7, -0.2]`, `elR -0.4`, tay trái cầm cương ngang ngực; toàn tượng xoay yaw 0,25 về camera |
+| Equestrian (2) | Bệ lớn 1,4 × 2,8 × 0,8 có gờ; ngựa chồm (thân lathe nằm ngang, cổ, đầu, bờm tạc, 4 chân nhiều đốt: 2 chân sau chống bệ, 2 chân trước co lên, đuôi); người cưỡi `createSculptedFigure({ sex:'male' })` ngồi (hông −1,4, gối +1,6) gắn vào lưng ngựa; mũ ba góc (3 tấm cong quanh vành); áo khoác dài có vạt và nếp; kiếm lưỡi cong (`ExtrudeGeometry` từ đường cong, chuôi, chắn tay) trong tay phải giơ cao | Ngựa nghiêng thân 32° lên; người cưỡi `shR [-2.7, -0.2]`, `elR -0.4`, tay trái cầm cương ngang ngực; toàn tượng xoay yaw 0,25 về camera (thay bởi 12: yaw 1,840, quay ngang) |
 | David (3) | Nam, bệ vuông cao 0,9; vải quấn hông; tóc xoăn tạc (nhiễu biên độ 0,015) | Contrapposto: `hipR 0`, `kneeR 0` (chân trụ), `hipL 0.18`, `kneeL 0.32` (chân thả, hai chân khác góc gập), thân nghiêng 4°; tay trái đặt ở vai trái (`shL [-1.9, 0.6]`, `elL -2.3`), tay phải buông; `headY -0.5` |
 | Flower_Maiden (5) | Nữ, bệ tròn r 0,45; váy dài rủ (lathe loe tới chân, 10 nếp dọc); tay phải giơ giữ vòng hoa (`TorusGeometry` r 0,13 + 10 sphere hoa) trên đầu; giỏ hoa (lathe có đan sọc + sphere hoa) dưới chân trái trên bệ | `shR [-2.9, -0.3]`, `elR -1.2`, `shL [0.1, 0.15]`, `elL -0.5`, `headX -0.1`, yaw -0.2 |
 | Pickaxe_Labourer (6) | Nam, `build 1.1`, tấm đá thấp; áo vải thô (lathe có nếp ngang ở khuỷu và nếp dọc ở thân, xắn tay áo), quần ống rộng, ủng; cuốc: cán trụ 0,022 × 0,9 m, lưỡi cuốc hai đầu nhọn (`ExtrudeGeometry` cong) | Hai tay nắm cán chéo trước ngực: `shR [-0.9, -0.2]`, `elR -1.3`, `shL [-1.1, 0.35]`, `elL -1.0`; cán gắn vào `arms.R.hand`, tay trái ôm cán; yaw -0,6 |
 
-**Người cưỡi và `cam4turn`** (Req 15.1): ngựa không xoay. Người cưỡi gắn trong group `riderTurn` (pivot ở hông trên lưng ngựa). Khi `stage==='cam4turn'`, nhánh chỉ số 2 xoay `riderTurn.rotation.y` về camera, giới hạn ±1,2 rad (vặn thân), và đầu người cưỡi ngẩng/quay theo pitch như tượng khác. `resetStatues` trả `riderTurn.rotation.y` và đầu người cưỡi về giá trị home. `group.rotation.y` của ngựa giữ nguyên trong mọi trạng thái (Req 12.15).
+**Người cưỡi và `cam4turn`** (Req 15.1) (thay bởi 12): ngựa không xoay. Người cưỡi gắn trong group `riderTurn` (pivot ở hông trên lưng ngựa). Khi `stage==='cam4turn'`, nhánh chỉ số 2 xoay `riderTurn.rotation.y` về camera, giới hạn ±1,2 rad (vặn thân), và đầu người cưỡi ngẩng/quay theo pitch như tượng khác. `resetStatues` trả `riderTurn.rotation.y` và đầu người cưỡi về giá trị home. `group.rotation.y` của ngựa giữ nguyên trong mọi trạng thái (Req 12.15).
 
 ### 6. Axe_Figure
 
-`statues[0] = createSculptedFigure({ sex: 'male', tall: 1.02, outfit: 'gent' })`, đặt tại [-3.6, -3.1], yaw 0,5 như cũ, không bệ. `const axe = makeAxe(); axeMan.arms.R.hand.add(axe);` giữ nguyên. `poseAxe(e)` giữ nguyên công thức và chỉ gọi `poseMannequin(axeMan, …)` với `shR, elR, shL, elL, headY, headX, yaw` — các joint `arms.{L,R}.{sh,el,hand}` và `head` có cùng tên, cùng trục và cùng điểm gốc ở `createSculptedFigure`, nên tư thế một tay → hai tay bổ xuống giữ đúng (Req 12.6). Kiểm bằng mắt tay trái chạm cán ở `e = 1`; nếu lệch, chỉ chỉnh độ dài cẳng tay trong builder, không đổi `poseAxe`.
+**(Đã thay bởi mục 11, sửa 6b.)** Bản cũ: `statues[0] = createSculptedFigure({ sex: 'male', tall: 1.02, outfit: 'gent' })`, đặt tại [-3.6, -3.1], yaw 0,5 như cũ, không bệ. `const axe = makeAxe(); axeMan.arms.R.hand.add(axe);` giữ nguyên. `poseAxe(e)` giữ nguyên công thức và chỉ gọi `poseMannequin(axeMan, …)` với `shR, elR, shL, elL, headY, headX, yaw` — các joint `arms.{L,R}.{sh,el,hand}` và `head` có cùng tên, cùng trục và cùng điểm gốc ở `createSculptedFigure`, nên tư thế một tay → hai tay bổ xuống giữ đúng (Req 12.6). Kiểm bằng mắt tay trái chạm cán ở `e = 1`; nếu lệch, chỉ chỉnh độ dài cẳng tay trong builder, không đổi `poseAxe`.
 
 ### 7. GLB
 
@@ -1311,10 +1311,11 @@ Vòng `statues.forEach` trong callback GLB đổi điều kiện thành `if (![4
 
 | Tượng | Tam giác ước tính | Draw call |
 |---|---|---|
-| Axe_Figure, Hermes, David, Flower_Maiden, Pickaxe, 2 fallback Victorian | ~12 000 mỗi tượng (lathe 24×14 thân, 16×10 mỗi đoạn chi, đầu ~2 500, tóc ~1 500) | 12–16 mỗi tượng |
+| **(sửa 6b)** Axe_Figure (`createCarvedFigure`) + Tree_Stump_Base + rìu + mặt sáp ẩn | ~2 000–3 000 | ~20 (chưa gộp) |
+| Hermes, David, Flower_Maiden, Pickaxe, 2 fallback Victorian | ~12 000 mỗi tượng (lathe 24×14 thân, 16×10 mỗi đoạn chi, đầu ~2 500, tóc ~1 500) | 12–16 mỗi tượng |
 | Equestrian (ngựa + người cưỡi + bệ + kiếm) | ~30 000 | ~25 |
 | Phòng (sàn, 3 tường, trần) + bụi | < 100 + 260 điểm | 6 |
-| **Tổng** (không GLB) | ~115 000 | ~130 |
+| **Tổng** (không GLB) | ~105 000 (sửa 6b: Axe_Figure nhẹ hơn ~9 000) | ~135 |
 
 Cảnh render ở 384 × 216 nên chi phí pixel thấp; với ~115k tam giác và ~130 draw call, CAM 4 vẫn giữ ≥ 30 fps trên GPU tích hợp (Req 4.10). Kiểm bằng `renderer.info.render.triangles` và overlay fps. Nếu < 30 fps: giảm phân đoạn lathe còn 16/10 và gộp thêm mesh theo tượng cho các tượng không có cử động (Hermes, David, Flower_Maiden, Pickaxe chỉ cần xoay `group` và `head`).
 
@@ -1327,6 +1328,7 @@ PBT chỉ áp dụng cho phần Game_Logic (`pickVariant(4)`). Phần dựng hì
 - **Smoke thủ công** (bản 3D, zoom 1 rồi W để zoom 2, so với Default_View):
   - `#night=1&scene=monitor&cam=4`: 8 tượng đúng vị trí, ngựa và mũi kiếm không chạm mép khung, trần và tường cuối thấy được, mỗi chi tiết của Req 12.8–12.12 nhìn thấy sau CCTV_Filter, không tượng nào khỏa thân (Req 12.18).
   - `#night=1&scene=monitor&cam=4&anom=4&v4=axe`: rìu một tay → hai tay.
+  - **(thêm 6b)** Kiểm mắt Axe_Figure theo mục 11.8 (dáng tạc thô, chống rìu chạm gốc cây, `v4=swap,3,4`, `v4=move,a,,4`, mặt sáp khi `cam4turn`).
   - `&anom=4&v4=swap,a,b` cho mọi cặp `a, b ∈ {1,3,4,5,6,7}`: bệ đi cùng tượng, không chạm bệ ngựa, không ra ngoài khung.
   - `&anom=4&v4=move,a,,spot` cho mọi `a ∈ {1,3,4,5,6,7}` và `spot ∈ 0..4`: không giao bệ ngựa, nằm trong khung.
   - `&anom=4&v4=swap,2,5` và `v4=move,2,,0`: ngựa không di chuyển (debug hash bỏ qua `CAM4_FIXED`).
@@ -1367,3 +1369,263 @@ Rủi ro:
 - **Camera mới đổi bố cục quen thuộc của CAM 4:** người chơi đã quen bố cục cũ; đây là thay đổi có chủ đích theo Req 12.20–12.21.
 
 Nếu chơi thử cho thấy cần đổi vị trí tượng, bỏ spot hoặc đổi tỉ lệ ngựa, cần quay lại cập nhật requirements.md (Req 12.13, 12.16) trước.
+
+### 11. (MỚI – đợt 6b) Axe_Figure tạc thô, Tree_Stump_Base, CAM4_SPOTS[4], mặt sáp khi quay đầu
+
+Mục này thực hiện Req 12.1, 12.2, 12.6 (ngoại lệ i, ii), 12.16, 12.22–12.27, 16.3–16.6 và glossary Axe_Figure, Rough_Carved_Style, Tree_Stump_Base. Mục này thay mục 6 và các chỗ đánh dấu "(sửa 6b)" ở mục 1, 2, 3, 4, 8, 9. Khi có mâu thuẫn, mục 11 là bản hiện hành.
+
+#### 11.1 `createCarvedFigure()` (Req 12.22–12.25)
+
+Hàm mới trong `src/world3d.js`, chỉ dùng cho `statues[0]`:
+
+```js
+createCarvedFigure({ seed = 9, baseH = 0.6 })
+// trả về { group, head, neck, arms: { L: { sh, el, hand }, R: { sh, el, hand } },
+//          legs: { L: { hip, knee }, R: { hip, knee } }, parts, headY0, stump, waxFace }
+```
+
+- **Kích thước:** H = 1,75 m (1,0 × Victorian_Wax_Figure 1,75 m; Req 12.23 cho 0,9–1,1). Đầu (đỉnh tới cằm, không tính râu) 0,36 m → tỉ lệ 1/4,86, trong khoảng 1/5,5–1/4,5 (0,318–0,389 m). Mọi bộ phận đặt cao lên `baseH` (h = 0,6): lòng bàn chân y = h, hông y ≈ h + 0,86, vai y ≈ h + 1,30, cằm y = h + 1,39, đỉnh đầu y = h + 1,75. Cổ rất ngắn (đầu to ăn xuống vai, đúng dáng tượng tạc).
+- **Kỹ thuật tạc thô (Req 12.24):** mọi khối là `BoxGeometry` hoặc `CylinderGeometry` 5–7 cạnh, `flatShading: true`. Sau khi tạo, mỗi geometry đi qua `chisel(geo, R, amp)`: dịch mỗi đỉnh (gộp theo vị trí để không rách mặt) ngẫu nhiên ±`amp` (0,008–0,02 m) theo `rng(seed)`, rồi `computeVertexNormals()`. Với flatShading, mỗi mặt có pháp tuyến riêng nên cạnh gãy giữa các mặt đẽo hiện rõ dưới spot phụ. Không dùng sphere hay lathe mịn.
+- **Đầu (con của `head`, pivot ở cằm-cổ y = h + 1,39):** khối hộp 0,24 (x) × 0,36 (y) × 0,26 (z), thu hẹp cằm (scale đỉnh dưới 0,8) để thành **mặt dài**; **gờ mày** là hộp 0,25 × 0,05 × 0,07 nhô 0,04 m ra trước ở y +0,25; **mũi to** là nêm (Cylinder 3 cạnh, dài 0,12, đáy 0,07) nhô 0,07 m ở y +0,15; hốc mắt là 2 hộp tối (0x2a2824) chìm dưới gờ mày; tai là 2 hộp mỏng. Các mesh mũi, gờ mày, hốc mắt ghi vào `parts.face` để ẩn khi hiện mặt sáp (mục 11.4).
+- **Râu (con của `head`):** Cylinder 5 cạnh, đáy trên r 0,10, đáy dưới r 0,06, dài 0,34, từ cằm (y +0,02) xuống tới ngực (y thế giới ≈ h + 1,07), nghiêng 8° ra trước, `chisel` amp 0,02; thêm 3–4 rãnh dọc bằng hộp mảnh tối hơn để thấy lọn râu tạc. Gắn vào `head` nên râu đi theo đầu khi quay.
+- **Thân:** hộp 0,42 (vai) × 0,46 × 0,24 từ y h + 0,88 tới h + 1,34, đỉnh vai vát (scale đỉnh trên 0,85); cổ là trụ 6 cạnh r 0,07, cao 0,06.
+- **Khố (Req 12.22, 12.18):** hộp bao hông 0,36 × 0,18 × 0,26 tại y h + 0,86 chồng 0,03 m lên thân, cùng vật liệu, cộng vạt trước 0,26 × 0,30 × 0,05 rủ tới y h + 0,62. Hai khối chồng lên thân nên đọc là "liền khối", che kín vùng hông.
+- **Chân (Req 12.22):** `legs.{L,R}.hip` tại y h + 0,90, x ±0,10; đùi hộp 0,15 × 0,43 × 0,16, `hip.rotation.x = −0,18`; `knee` gắn cuối đùi, ống chân hộp 0,12 × 0,43 × 0,13, `knee.rotation.x = +0,30`; bàn chân là khối 0,12 × 0,05 × 0,24. Hông đặt sao cho lòng bàn chân nằm ở y = h: 0,43·cos 0,18 + 0,43·cos 0,12 + 0,05 ≈ 0,90. Góc gối 0,30 rad (17°) nhìn thấy được là **khuỵu nhẹ**.
+- **Tay:** `arms.{L,R}.sh` tại (±0,24, h + 1,30, 0), cánh tay trên hộp 0,11 × 0,30 × 0,11, `el` tại −0,30, cẳng tay 0,10 × 0,27 × 0,10, `hand` tại −0,27 là khối 0,09 × 0,11 × 0,06. Trục xoay giống `createMannequin`, nên `poseMannequin` dùng được.
+- **Vật liệu (Req 12.25):** một `MeshStandardMaterial({ color: 0xcfc8b6, roughness: 0.75, metalness: 0, emissive: 0x0e0d0b, flatShading: true })` cho cả tượng (sáp ngà xám). Spot phụ đã có (60, tại (-2.5, 7.0, 0)) nhắm lại vào (-3.1, h + 1,2, -3.4). Ánh sáng xiên từ trên bên phải làm các mặt đẽo, gờ mày, râu và vạt khố đổ bóng khác nhau sau CCTV_Filter.
+- `headY0 = h + 1.55` (giữa mặt), dùng cho pitch `cam4turn` (mục 11.5).
+
+#### 11.2 Tree_Stump_Base (Req 12.27)
+
+- `CylinderGeometry(0.42, 0.48, 0.6, 11, 3)` đặt tâm y = 0,3, là con của `group` (đi cùng và xoay cùng tượng). Đỉnh bên hông đi qua `chisel` amp 0,02 để mép hơi méo, thêm 5 gờ rễ (hộp 0,08 × 0,12 × 0,2, nghiêng ra ngoài) quanh chân.
+- Vật liệu dạng mảng `[side, top, bottom]`: side và bottom dùng sáp tối hơn 0xa89f8c, `flatShading`; top dùng cùng màu cộng `map` là `CanvasTexture` 128 × 128 vẽ 7 vòng tròn đồng tâm hơi méo (vân vòng năm) và 1 vết nứt xuyên tâm. Không thêm mesh vòng năm riêng.
+- Đáy gốc cây ở y = 0, mặt trên phẳng ở y = h = 0,6. Mọi bộ phận tượng và đầu dưới cán rìu đặt trên mặt này.
+- Hộp chiếm chỗ của chỉ số 0 là trụ r 0,48 (lớn hơn bóng tượng đứng, x ±0,30).
+
+#### 11.3 Rìu và `poseAxe` (Req 12.6 ngoại lệ ii, 12.26)
+
+- `makeAxe({ len = 0.95, pivot = 0.195 } = {})`: cán `CylinderGeometry(0.02, 0.025, len, 8)` đặt từ y = −pivot tới y = len − pivot; lưỡi `BoxGeometry(0.24, 0.17, 0.03)` giữ nguyên kích thước và vật liệu, tâm tại (0,12, len − pivot − 0,095, 0). Mặc định (0,95; 0,195) cho đúng hình học cũ (cán tâm 0,28, lưỡi 0,66). Axe_Figure gọi `makeAxe({ len: 1.25, pivot: 0 })`: gốc group ở đầu dưới cán. 1,25 m ≤ 1,4 × 0,95 = 1,33 m.
+- **Rìu là con của `group`, không phải con của `hand`.** Trong group (đã gồm gốc cây):
+  - **T0 (chống, e = 0):** gốc rìu tại (0,16, h, 0,32), cán nghiêng 6° về phía thân (`rotation.x = −0.10`), `rotation.y` để lưỡi xòe ra phía +x (ra ngoài, xa râu). Đầu dưới cán chạm mặt gốc cây (y = h, |x|, |z| < 0,42 nên nằm trên mặt). Đỉnh cán ở y ≈ h + 1,24, lưỡi ở y h + 1,08…h + 1,25.
+  - **T1 (bổ, e = 1):** tính một lần khi dựng: đặt tạm tay theo góc cũ của `poseAxe(1)` (`shR [-2.55, -0.12]`, `elR -0.45`, `shL [-2.3, -0.3]`, `elL -0.6`), lấy ma trận `hand` phải trong hệ group, nhân với phép quay cũ `axe.rotation.x = -(shRx + elRx) - 0.55` và dịch −0,20 m dọc cán (tay nắm cách đầu dưới 0,20 m, như cũ 0,195). Lưu thành vị trí + quaternion.
+  - `poseAxe(e)`: `axe.position.lerpVectors(p0, p1, e)`, `axe.quaternion.slerpQuaternions(q0, q1, e)`.
+- **Tay bám cán:** điểm nắm của tay phải chạy dọc cán từ 1,05 m (e = 0, cách đỉnh 0,2 m, lưỡi ở trên tay) tới 0,20 m (e = 1). Mỗi khung, `solveArm(arm, target)` (IK hai đoạn giải tích, khoảng 20 dòng, hệ group) đặt `sh.rotation` và `el.rotation` để `hand` tới điểm nắm. Ở e = 0: vai (0,24, h + 1,30, 0) tới tay (0,16, h + 1,05, 0,32) dài 0,41 m < 0,57 m (tổng hai đoạn), nên khuỷu gập nhẹ và luôn có nghiệm. Tay trái: e = 0 buông dọc thân (`shL [0.05, 0.12]`, `elL -0.1`, bàn tay ở x ≈ −0,30, cách cán ≥ 0,45 m, không chạm cán); e ≥ 0,3 trộn dần sang IK tới điểm 0,45 m dọc cán; e = 1 hai tay giơ bổ như cũ. Đầu: `headY` lerp 0,3 → 0, `headX` 0 → 0,15; `yaw` group lerp 0,5 → 0,2 như cũ.
+- **Không xuyên:** ở e = 0 cán cách mặt trước râu (z ≤ 0,22) ít nhất 0,07 m và cách ngực (z ≤ 0,12) 0,17 m; lưỡi xòe ra +x nên cách mép râu (x ≤ 0,10) ≥ 0,18 m. Ở e = 1 rìu ở trên và sau đầu như bản cũ. Kiểm mắt ở e = 0; 0,5; 1 (mục 11.8).
+- Đường chuyển một tay → hai tay bổ xuống (Anomaly loại a) giữ nguyên ý nghĩa và thời điểm (`ease(v)`).
+
+#### 11.4 Mặt Wax_Face_Style khi quay đầu (Req 16.3–16.6)
+
+- Tách phần tạo mesh mặt của `attachWaxFace` thành `waxFaceMesh(seed, kind)` (cùng `SphereGeometry(0.126, 20, 16, π/2 − 0.95, 1.9, 0.3, 2.2)` và `waxFaceTexture`). `attachWaxFace` gọi lại hàm này nên CAM 2, Roaming_Scare không đổi.
+- `makeWaxMask(seed, kind, scale)`: `waxFaceMesh` với `MeshBasicMaterial` riêng (`transparent: true`, `opacity: 0`, `alphaTest: 0.02`), `renderOrder = 2`, `visible = false`. Kind chỉ là `'cracked'` hoặc `'ghost'` (luân phiên theo chỉ số tượng, seed = 40 + i), không dùng `'inverted'` để mặt "nhìn thẳng vào ống kính".
+- **Gắn mặt:**
+  - Tượng code (0, 1, 3, 5, 6, fallback 4/7): con của `head`, đặt trước mặt tạc sao cho mặt trước của mask cách đầu mũi tạc ≥ 0,01 m. Scale: Axe_Figure 1,35 (đầu 0,36 m), Realistic_Human_Form 0,95 (đầu 0,233 m).
+  - Người cưỡi (chỉ số 2): con của `head` người cưỡi trong `riderTurn`, scale 0,95 (thừa hưởng scale 3,0 của group ngựa).
+  - GLB (4, 7): sau khi callback GLB xóa children và thêm `g`, tạo `faceAnchor` (Group) là con của `m.group`: vị trí (tâm x/z của bbox sau scale, 1,75 − 0,13, tâm z), `rotation.y = glbYaw[i]`, mask đặt ở z = +0,11 trong anchor. Vì `cam4turn` xoay `group.rotation.y` về `target − glbYaw`, anchor quay đúng về camera (thay bởi 12: faceAnchor tự quay về camera, group đứng yên). Phải tạo anchor sau bước xóa children, nếu không mask bị xóa theo.
+- **Hiện/ẩn:** `resetStatues()` (gọi đầu mỗi `applyState`) đặt mọi mask `visible = false`, `opacity = 0` và bật lại `parts.face` của tượng code. Trong nhánh `stage === 'cam4turn'`: `mask.visible = true`, `opacity = k`, `scale = s0 · (0.7 + 0.3k)`; khi k ≥ 0,5 ẩn `parts.face` (mũi, gờ mày, hốc mắt) để mặt tạc không xuyên qua mask. Pha `cam4turn` giữ tới khi CAM4_Destroyed, nên mặt sáp giữ đến hết cảnh quay đầu và phá hủy (Req 16.4). Khi khôi phục (Req 15.6) stage không còn `cam4turn`, `resetStatues` trả mặt tạc (Req 16.5). Ngoài pha này mask luôn ẩn (Req 16.6).
+- Ngân sách: 8 mask × ~640 tam giác, 8 draw call (ẩn thì không vẽ).
+
+#### 11.5 `cam4turn` theo `headY0` (Req 15.1) (thay bởi 12)
+
+- Mọi builder trả `headY0` (độ cao đầu trong group): Axe_Figure `h + 1.55` = 2,15; Realistic_Human_Form `baseH + 1.6·T`; GLB 1,62; người cưỡi theo vị trí trên lưng ngựa. Pitch = `atan2(camera.y − (g.position.y + m.headY0), hypot(dx, dz))`.
+- Giới hạn pitch theo tượng: `m.pitchMax` = 0,35 rad cho Axe_Figure (râu gắn đầu, giới hạn để râu không tách khỏi ngực hay xuyên thân khi đầu xoay), 0,6 cho tượng khác như cũ. Với vị trí 0 mới: dx = 6,1, dz = 10,6, khoảng ngang 12,23 m, chênh cao 6,0 − 2,15 = 3,85 → pitch 0,305 rad < 0,35, không bị cắt.
+- Rìu và gốc cây là con của group nên xoay cùng tượng; `poseAxe` vẫn chạy trước nhánh quay.
+
+#### 11.6 Vị trí chỉ số 0 mới, CAM4_SPOTS[4] mới và số liệu kiểm (Req 12.1, 12.4, 12.6 i, 12.16, 12.22)
+
+- **Vị trí 0:** [-3.1, -3.4], yaw 0,5 (cũ [-3.6, -3.1]). Độ dịch √(0,5² + 0,3²) = 0,583 m ≤ 0,6 m. Cố định cả 3 Night, là `defs[0]` và `home[0]`.
+- **`CAM4_SPOTS` trong `src/game.js`:** `[[-0.8, -2.1], [1.5, -2.3], [-1.0, 0.6], [2.2, -1.0], [-3.4, -1.4]]`. Giữ thứ tự, chỉ đổi phần tử 4 (cũ [-2.8, -1.9]). Sửa chú thích: "cách vị trí ban đầu ≥ 1,3 m (spot 4 cách vị trí 4 khoảng 1,39 m)".
+- **Khoảng cách kiểm tay (tâm tới tâm):**
+
+| Cặp | Δx, Δz | Khoảng cách | Khoảng hở sau khi trừ bán kính | Kết quả |
+|---|---|---|---|---|
+| Spot 4 mới – vị trí 0 mới | 0,3; 2,0 | 2,02 m | 2,02 − 0,48 (gốc cây) − 0,45 (tượng lớn nhất) = 1,09 m | Không giao Tree_Stump_Base |
+| Spot 4 mới – vị trí 4 [-2.2, -0.7] | 1,2; 0,7 | 1,39 m | 1,39 − 0,45 − 0,30 = 0,64 m | Không giao |
+| Spot 4 mới – vị trí 1 [-1.7, -3.7] | 1,7; 2,3 | 2,86 m | 2,86 − 0,45 − 0,49 (nửa chéo bệ Hermes) = 1,92 m | Không giao |
+| Spot 4 mới – bệ ngựa (x ≥ -0,6) | 2,8 | 2,80 m | 2,35 m | Không giao |
+| Spot 4 mới – tường x = -7 | 3,6 | 3,6 m | 3,15 m | OK |
+| Vị trí 0 mới – vị trí 1 | 1,4; 0,3 | 1,43 m | 1,43 − 0,48 − 0,49 = 0,46 m | Không giao |
+| Vị trí 0 mới – vị trí 4 | 0,9; 2,7 | 2,85 m | > 2 m | OK |
+| Vị trí 0 mới – spot 0 [-0.8, -2.1] | 2,3; 1,3 | 2,64 m | > 1,7 m | OK |
+| Vị trí 0 mới – bệ ngựa (x ≥ -0,6) | 2,5 | 2,5 m | 2,02 m | OK |
+
+  Spot 4 mới không trùng vị trí ban đầu nào; vị trí 0 mới không trùng spot nào. Tường trái x = -7 cách gốc cây 3,4 m.
+- **Biên che khuất và khung** (chiếu hộp bao bảo thủ, camera fov 60, (3.0, 6.0, 7.2) → (-0.3, 2.4, -2.4), tỉ lệ 384/216; số px tính trên ảnh 384 × 216):
+  - Trạng thái thường và loại (a): phần nhìn thấy nhỏ nhất của MẶT ≥ 23 px, RÂU ≥ 19 px, RÌU ≥ 15 px, khố ≥ 13 px, gối ≥ 7,1 px. Cả 7 chi tiết thấy được (Req 12.22).
+  - Loại (b)/(c): nhỏ nhất 3,1 px (RÂU và RÌU, khi David bị đổi vào vị trí 4, `v4=swap,3,4`); mặt, râu, rìu không bị che hoàn toàn. Hộp bao bảo thủ hơn mô hình thật nên biên thật rộng hơn. Spot 4 mới cho biên ≈ 12 px với tượng 0; tượng khác bị tượng tại spot 4 mới che gần nhất là Hermes, còn > 35 px.
+  - Khung: mọi cấu hình (vị trí 0–7, spot 0–4, rìu giơ cao ở e = 1) cách mép khung ≥ 77 px; Tree_Stump_Base nằm trọn trong khung (Req 12.4, 12.27).
+
+#### 11.7 Game_Logic và test
+
+- Game_Logic chỉ đổi giá trị phần tử 4 của `CAM4_SPOTS`; số phần tử (5), `pickVariant(4)` và số lần gọi `rng()` không đổi.
+- **Property 4 không đổi.** `tests/prop-04-variants.test.mjs` chỉ dùng `CAM4_SPOTS.length`; không test nào (`tests/*.mjs`) kiểm tọa độ cụ thể của `CAM4_SPOTS`, nên không phải sửa test.
+- Tùy chọn (test ví dụ trong `tests/game.test.mjs`): `CAM4_SPOTS.length === 5`, `CAM4_SPOTS[4]` deep-equal `[-3.4, -1.4]`, và mọi spot cách 8 vị trí ban đầu ≥ 1,3 m (cần export mảng vị trí ban đầu; nếu không export thì bỏ phần này).
+- Phần dựng hình (11.1–11.5) là rendering, kiểm bằng smoke thủ công, không PBT.
+
+#### 11.8 Checklist kiểm mắt (thêm vào mục 9)
+
+- `#night=1&scene=monitor&cam=4`: Axe_Figure tạc thô (cạnh gãy giữa mặt đẽo thấy rõ, không bo tròn), mặt dài, mũi to, gờ mày, râu tới ngực, khố liền thân, gối khuỵu nhẹ; chống rìu một tay trước thân, cán gần thẳng đứng, đầu dưới chạm mặt gốc cây, lưỡi ở trên tay, tay trái buông không chạm cán; gốc cây có vân vòng năm, nằm trọn trong khung.
+- `&anom=4&v4=axe`: chuyển mượt từ chống rìu sang hai tay giơ bổ; tay luôn bám cán; rìu không xuyên râu, thân, đầu; rìu giơ cao không chạm mép khung.
+- `&anom=4&v4=swap,3,4` (David vào vị trí 4): vẫn thấy mặt, râu, rìu tượng 0.
+- `&anom=4&v4=move,a,,4` cho mọi `a ∈ {1, 3, 4, 5, 6, 7}`: tượng nằm ở [-3.4, -1.4], không chạm gốc cây; vẫn thấy mặt, râu, rìu tượng 0.
+- `#night=3&scene=monitor&cam=4&anom=4`: chờ `cam4turn`, cả 8 Wax_Figure (kể cả người cưỡi, Axe_Figure và 2 GLB) hiện mặt Wax_Face_Style nhìn về camera, mũi tạc không xuyên mask, râu Axe_Figure không xuyên ngực; mặt sáp giữ tới khi màn hình bị phá; sau khôi phục, mặt tạc trở lại và mask ẩn.
+- Đổi tên tạm `victorian_model.glb`: mask gắn đúng lên đầu bản fallback.
+
+#### 11.9 Notebook và story (Req 3.14): không đổi
+
+`src/notebook.js` trang 5 viết "Hồ sơ đối tượng số 9. Da cứng lại, bóng như sáp. Ảnh kẹp kèm là pho tượng cầm rìu ở phòng tượng sáp." và `narrative/story.md` viết "da cứng lại, bóng như sáp. Đối tượng số 9 chính là pho tượng cầm rìu". Cả hai khớp nghĩa "da hóa sáp" của glossary Axe_Figure và Req 3.14. Không sửa `notebook.js`, `story.md` hay test notebook.
+
+#### 11.10 File cần sửa và rủi ro
+
+| File | Thay đổi |
+|---|---|
+| `src/game.js` | `CAM4_SPOTS[4]` = [-3.4, -1.4], sửa chú thích |
+| `src/world3d.js` | `createCarvedFigure`, `chisel`, Tree_Stump_Base, `makeAxe({ len, pivot })`, `poseAxe` mới + `solveArm`, `waxFaceMesh`/`makeWaxMask`, mask trong `resetStatues`/`cam4turn`, `faceAnchor` GLB, `headY0`/`pitchMax`, `defs[0]` = [-3.1, -3.4], spot phụ nhắm lại |
+| `src/main.js` | Không đổi logic; chú thích `v4` ghi spot 4 mới nếu cần |
+| tests | Không bắt buộc (mục 11.7) |
+
+Rủi ro:
+
+- **Biên 3,1 px ở loại (b)** (`v4=swap,3,4`) là số bảo thủ; nếu chơi thử thấy râu/rìu khó nhận ra, xoay yaw tượng 0 thêm 0,1–0,2 hoặc dịch thêm trong giới hạn 0,6 m (còn 0,017 m) theo hướng khác; vượt giới hạn thì phải sửa Req 12.6.
+- **Mask đè mặt tạc:** nếu mũi/gờ mày GLB xuyên mask (không ẩn được `parts.face` ở GLB), tăng z của mask trong `faceAnchor`.
+- **IK tay ở e trung gian** có thể vặn khuỷu lạ; nếu vậy giới hạn góc `el` ≤ 0 và chấp nhận tay hở cán ≤ 2 cm.
+
+
+### 12. (MỚI – đợt 6c) Ngựa quay ngang, chỉ quay đầu, Glowing_Eyes
+
+Mục này thực hiện Req 12.10, 12.13 (ngựa quay ngang, bệ xoay theo), 15.1, 15.6 (chỉ phần đầu quay, khôi phục), 16.4–16.9 và glossary Glowing_Eyes. Mục này thay các chỗ đánh dấu "(thay bởi 12)" ở mục 1, 5, 11.4, 11.5. Khi có mâu thuẫn, mục 12 là bản hiện hành. Chỉ sửa `src/world3d.js`.
+
+#### 12.1 Số liệu đã tính (mô hình thật chạy trong Node)
+
+| Đại lượng | Giá trị |
+|---|---|
+| Scale `k` của `equine` | 2,068 |
+| Cụm ngựa ở yaw 0 (không bệ) | dài 3,92 m theo trục thân, rộng 1,71 m, cao 5,25 m |
+| Đỉnh kiếm kể cả bệ | 6,27 m (< trần 7,5 m) |
+| Hướng từ [0.1, -3.3] tới camera (chiếu sàn) | 0,269 rad |
+| Yaw thế giới của `equine` = yaw bệ | 1,840 rad (= 0,269 + π/2): trục thân vuông góc hướng nhìn, đầu ngựa sang PHẢI màn hình (+x), ngược phía Axe_Figure |
+| Phương án bị loại | −1,301 rad (đầu sang trái): đầu ngựa và kiếm lấn Hermes (chỉ số 1) và gốc cây Axe_Figure |
+| Bệ | giữ 1,4 × 2,8 × 0,8, xoay 1,840 quanh tâm bệ, cạnh dài gần dọc trục x |
+| Tâm bệ trong group | offset (−0,7; −2,1) trong hệ group không xoay (`group.position` = [0.1, -3.3], `group.rotation.y` = 0) → tâm thế giới (−0,6; −5,4) |
+| Đặt ngựa trên bệ | equine căn giữa bệ theo trục thân; đuôi cách mép sau bệ ~0,05 m |
+| Khoảng hở nhỏ nhất | 0,30 m (đã trừ bán kính chiếm chỗ 0,45 m và vật cản) với mọi vị trí 0, 1, 3–7 và mọi `CAM4_SPOTS` |
+| Tường gần nhất (z = −7,5) | cách 1,05 m |
+| Khung hình | \|ndc\| lớn nhất ≈ 0,67 < 0,95 |
+| Phương án dự phòng | offset (0,2; −1,8), hở nhỏ nhất 0,12 m (tại `CAM4_SPOTS[1]`, do đầu ngựa ở trên cao) |
+
+Offset (−0,7; −2,1) được chọn từ lưới quét. Khi code xong phải chạy lại script kiểm (hở, tường, trần, ndc) với mô hình thật; nếu hở < 0,15 m thì dùng phương án dự phòng.
+
+Vì tâm bệ lệch xa `group.position`, mọi phép tính hướng camera cho đầu phải dùng vị trí THẾ GIỚI của đầu (`head.getWorldPosition`), không dùng `g.position`.
+
+#### 12.2 `buildEquestrian` mới (Req 12.10, 12.13)
+
+- Bỏ `BZ = -0.8` và yaw 0,25. Hằng mới: `BASE_OFF = [-0.7, -2.1]`, `YAW = 1.840`. Giữ `HEIGHT = 5.25`, `SWORD_MAX = 6.3`, `baseH = 0.8`.
+- Group `pedestal` (con của `group`) đặt tại (−0,7; 0; −2,1), `rotation.y = YAW`. Bốn khối bệ hiện có đặt trong `pedestal` với tâm (0, y, 0) thay cho (0, y, BZ). `body` là con của `pedestal`, `body.position = (0, baseH, 0)`.
+- `equine.rotation.y = 0` trong `body` (yaw đã nằm ở `pedestal`). Sau khi scale `k`, tính `Box3` của `equine` trong hệ `body`: căn giữa theo bề ngang bệ (`position.x -= tâm x`, trục thân nằm trên đường giữa bệ), và theo trục thân (z cục bộ): `position.z += (-1.4 + 0.05) - box.min.z` (đuôi cách mép sau bệ 0,05 m). Cụm dài 3,92 m > 2,8 m nên đầu và hai chân trước chồm vươn ra ngoài mép trước bệ ở trên cao; chân sau và đuôi nằm trên mặt bệ. Script kiểm ở 12.1 dùng đúng thứ tự này. Đặt yaw ở `pedestal` cho kết quả thế giới giống hệt `equine.rotation.y = 1.840` với bệ xoay 1,840 quanh tâm bệ, nhưng gọn hơn vì bệ và ngựa chung một hệ.
+- Vòng tìm góc kiếm giữ nguyên (đỉnh kiếm ≤ `SWORD_MAX`).
+- Trả thêm: `horseHead` (group pivot đầu ngựa), `horseEyes` (mảng 2 vị trí mắt trong hệ `horseHead`), `riderHead` (= `rider.head`), `heads` (danh sách đầu xoay được, mục 12.3). Giữ `riderTurn` nhưng `cam4turn` không xoay nó nữa.
+
+**Tách đầu ngựa.** Pivot `[0; 1,86; 1,08]` trong hệ `horse` (trước scale, là đầu cổ). Tạo `horseHead = new THREE.Group()` tại pivot, con của `horse`. Chuyển khỏi `hl` (body) sang mảng `hh` dựng mesh riêng con của `horseHead` (tọa độ trừ pivot):
+
+- ống đầu `[0,1.9,1.1]→[0,1.5,1.42]`, sphere trán `[0,1.8,1.13]`, sphere mõm `[0,1.5,1.42]`, 2 tai cone `[±0.055, 2.0, 1.06]`;
+- mắt `[±0.072, 1.82, 1.2]` và lỗ mũi `[±0.035, 1.5, 1.48]` (mảng `dark`) chuyển thành `horseParts.headEyes` con của `horseHead`.
+- Cổ và bờm ở lại `horseParts.body`.
+
+**Dây cương (đã chọn):** giữ dây cương cố định trong `equine` (không tách). Khi `cam4turn` có k ≥ 0,5 thì ẩn `horseParts.reins`; `resetStatues` bật lại. Lý do: đầu ngựa quay tới ±2,0 rad thì dây cương nối hàm cũ sẽ lơ lửng; dây mảnh 0,008 × k, ẩn đi gần như không thấy trên 384 × 216, còn tách đoạn dây gần hàm vẫn bị gãy góc ở tay người cưỡi.
+
+#### 12.3 Chỉ quay đầu trong `cam4turn` (Req 15.1, 15.6)
+
+Bỏ hoàn toàn `g.rotation.y += …` và nhánh `riderTurn` trong `applyState`. Thân, chân, tay, vật cầm (rìu, cuốc, kiếm, vòng hoa), bệ, gốc cây và `group` giữ đúng trạng thái sau `resetStatues` + biến thể Anomaly (`poseAxe`, swap/move), tức "như ngay trước cảnh quay đầu".
+
+**Danh sách đầu xoay được** `turnHeads` (dựng một lần trong `createCam4`, cập nhật trong callback GLB):
+
+| Tượng | Node quay | Ghi chú |
+|---|---|---|
+| 0, 1, 3, 5, 6 và fallback 4/7 | `m.head` | mask là con của head nên tự theo |
+| 2 – người cưỡi | `m.riderHead` | |
+| 2 – ngựa | `m.horseHead` | kẹp yaw ±2,0 rad |
+| GLB 4/7 | `faceAnchor` | thay cho `m.head` khi GLB nạp xong |
+
+Mỗi phần tử `{ node, homeQ, yawMax }`, `homeQ = node.quaternion.clone()` lấy sau `poseAxe(0)`. Với Axe_Figure, `poseAxe` đặt `head.rotation` mỗi khung, nên home của đầu 0 lấy từ quaternion ngay sau `poseAxe` của khung đó (lưu vào `homeQ` trước khi quay).
+
+**Quaternion mục tiêu** (trục +z cục bộ của đầu trỏ tới camera), tính trong hệ cha:
+
+```js
+// dùng chung: _m, _p, _c, _qT
+function faceCamQuat(node, out) {
+  node.parent.updateWorldMatrix(true, false);
+  _m.copy(node.parent.matrixWorld).invert();
+  _c.copy(camera.position).applyMatrix4(_m);        // camera trong hệ cha
+  _p.copy(node.position);                           // pivot đầu trong hệ cha
+  // Matrix4.lookAt(eye, target, up) dựng trục +z = eye − target; muốn +z trỏ về camera nên eye = camera
+  _M.lookAt(_c, _p, _up.set(0, 1, 0).applyMatrix4(_mRot)); // _mRot = phần quay của _m
+  return out.setFromRotationMatrix(_M);
+}
+```
+
+`Object3D.lookAt` không dùng trực tiếp: với object thường nó cho +z trỏ tới target, nhưng làm việc theo hệ thế giới và đòi parent đã cập nhật; công thức thủ công trên tránh nhập nhằng (camera dùng −z, object dùng +z). Cách tương đương: một dummy `Object3D` cùng cha, cùng `position`, gọi `dummy.lookAt(camera.position)` (vector thế giới), rồi lấy `dummy.quaternion`. Chọn một trong hai khi code, ghi chú trong code. Vector `up` là trục y thế giới đổi sang hệ cha để đầu không bị lăn ngang.
+
+**Trộn:** `node.quaternion.slerpQuaternions(homeQ, target, k)`, `k = ease(min(1, p / 0.35))` như cũ.
+
+- **Không kẹp yaw** cho người và GLB: đầu vặn kiểu ma, kể cả > 90° so với thân (Req 15.1). Slerp đi đường ngắn nhất nên không vặn quá 180°.
+- **Pitch:** kẹp lỏng ±1,2 rad (đổi target sang Euler `YXZ`, kẹp `x`, dựng lại). Bỏ `headY0`/`pitchMax` cũ khỏi phép tính hướng (giữ trường cho tương thích); Axe_Figure không còn giới hạn 0,35 vì râu sẽ ẩn (dưới đây).
+- **Ngựa:** target của `horseHead` đổi sang Euler `YXZ` trong hệ cha, kẹp `y` về ±2,0 rad và `x` về ±1,2 rad, để đầu không gập ngược hẳn vào cổ.
+- **Axe_Figure:** râu là con của head nên quay theo; khi k ≥ 0,5 ẩn `parts.beard` cùng `parts.face` (mũi, gờ mày, hốc mắt) vì mặt sáp thay thế. Chấp nhận: đầu tạc thô quay với mặt sáp phủ trước, cạnh hộp đầu có thể ló sau mép mask khi nhìn chéo.
+- **Hướng tính bằng vị trí thế giới** của node (qua `parent.matrixWorld`), nên đúng cả với ngựa (tâm bệ lệch xa `group.position`) và với tượng đã swap/move.
+
+**`resetStatues`:** sau khi trả vị trí/yaw như cũ, mọi `turnHeads[j].node.quaternion.copy(homeQ)`; `riderTurn.rotation.y = home.riderYaw` (không bao giờ đổi trong `cam4turn`); `horseParts.reins.visible = true`; `parts.beard` và `parts.face` bật lại; mask và mắt ẩn (mục 12.5). Khi CAM 4 khôi phục (Req 15.6, 16.5) stage không còn `cam4turn` nên mọi đầu về hướng ban đầu, mặt tạc hiện lại, Glowing_Eyes tắt.
+
+#### 12.4 Mặt sáp (Req 16.4)
+
+Giữ như mục 11.4: mask con của head (tượng code, người cưỡi) nên tự quay theo đầu đã xoay. GLB 4/7: `faceAnchor` là node quay trong `turnHeads`, cùng công thức 12.3; `group` của GLB đứng yên. Con ngựa không có mask (Req 16.4), chỉ có Glowing_Eyes.
+
+#### 12.5 Glowing_Eyes (Req 16.7–16.9)
+
+**Mắt trên mặt sáp.** Trong `makeWaxMask` thêm 2 mesh mắt vào group `fit` (cùng biến dạng elip với mặt):
+
+- `CircleGeometry(0.016, 16)` (bán kính theo hệ mask trước `scale`), `MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false })`, `renderOrder = 3`.
+- Vị trí theo mắt canvas: `u = (128 ± 28) / 256` (0,391 và 0,609), `v = 136 / 320 = 0,425`. Với `SphereGeometry(r = 0.126, …, phiStart = π/2 − 0.95, phiLength = 1.9, thetaStart = 0.3, thetaLength = 2.2)`, UV của three.js là `u = (phi − phiStart)/phiLength`, `v_tex = 1 − (theta − thetaStart)/thetaLength`, và canvas y tính từ trên xuống nên `v` canvas = `(theta − thetaStart)/thetaLength`:
+  - `phi = phiStart + u · 1.9` → 1,363 và 1,779 rad;
+  - `theta = 0.3 + 0.425 · 2.2` = 1,235 rad;
+  - đỉnh cầu: `x = −r cos(phi) sin(theta)`, `y = r cos(theta)`, `z = r sin(phi) sin(theta)`, rồi dời ra ngoài theo pháp tuyến thêm 0,003 (dùng `r' = r + 0.003`). Kết quả ≈ (∓0,025; 0,042; 0,118); kiểm trên ảnh rằng mắt trắng nằm đúng tâm hốc mắt, lệch thì chỉnh `u` của mắt trái/phải (texture lật x tùy hướng nhìn).
+  - Xoay đĩa cho pháp tuyến trùng hướng xuyên tâm: `eye.lookAt` theo điểm cách tâm gấp đôi (trong hệ `fit`) hoặc đặt quaternion từ `(0,0,1)` tới vector đỉnh chuẩn hóa.
+- Quầng sáng: thêm `Circle` r = 0,016 × 2,2, cùng material kiểu trên nhưng opacity = 0,35·k, `renderOrder = 3`, lùi 0,001 sau mắt.
+- `makeWaxMask` trả thêm `eyes: [mat mắt, mat quầng]`.
+
+**Mắt ngựa.** 2 mesh `CircleGeometry(0.03, 16)` (trước scale `k`) cùng material kiểu mắt, con của `horseHead`, tại vị trí mắt ngựa `[±0.072, 1.82, 1.2]` trừ pivot, dời ra ngoài thêm 0,01 theo hướng ±x; đĩa quay ra hai bên (pháp tuyến ≈ (±1, 0, 0,3) chuẩn hóa). Camera thấy trọn một bên ngựa nên thấy ít nhất một mắt; khi đầu quay về camera thấy được cả hai ở góc chéo. Thêm quầng r gấp 2,2 như trên. Lưu vào `m.horseGlow`.
+
+**Độ sáng.** Trong `cam4turn`: `opacity mắt = k`, quầng `0,35·k`, `visible = true`; k đạt 1 sau ~35% pha và giữ 1 tới hết cảnh quay đầu và phá hủy (Req 16.7). Không có thành phần `sin(t)` hay ngẫu nhiên, nên không nhấp nháy, kể cả khi Reduced_Flash_Mode bật (Req 16.9); không đọc `settings.reducedFlash` vì hành vi đã ổn định. Rung camera cuối pha (`turnP > 0.7`) không đổi độ sáng mắt. Ngoài `cam4turn` mắt `visible = false`, opacity 0 (Req 16.6).
+
+**Sáng nhất sau CCTV_Filter (Req 16.8).** Mắt dùng `MeshBasicMaterial` trắng, `toneMapped: false`, `fog: false`, nên màu 1,0 vào shader CCTV; với `g = (1 − 0,04) · 1,35` rồi kẹp 1, mắt ra trắng tuyệt đối. Mặt sáp dùng `color 0xd8` (0,847) nhân texture ≤ 1, nên mọi điểm của mặt < 0,85 trước hậu kỳ và tối hơn mắt sau cùng phép biến đổi đơn điệu. Đầu ngựa dùng `MeshStandardMaterial` có ánh sáng, cũng tối hơn 1,0 ở vùng quanh mắt. Kiểm bằng mắt (mục 12.6).
+
+**Ngân sách:** thêm 8 × 4 + 4 = 36 mesh nhỏ (~16 tam giác mỗi đĩa), ẩn ngoài `cam4turn`.
+
+#### 12.6 Checklist kiểm mắt (thay phần `cam4turn` ở mục 9 và 11.8)
+
+- `#night=1&scene=monitor&cam=4`: ngựa quay ngang, thấy trọn một bên thân từ đầu tới đuôi (đầu, thân, 2 chân trước chồm, 2 chân sau, đuôi); đầu ngựa ở bên phải màn hình; bệ xoay theo, không đụng tượng nào ở vị trí 0, 1, 3–7; ngựa, kiếm và bệ không chạm mép khung; không lấn Hermes, gốc cây.
+- `&anom=4&v4=move,a,,s` với `a ∈ {1,3,4,5,6,7}`, `s ∈ 0..4` (đặc biệt `s = 0, 1`): tượng di động không đụng bệ ngựa mới.
+- `#night=3&scene=monitor&cam=4&anom=4`, chờ pha quay đầu:
+  - thân, tay, chân, vật cầm, bệ của mọi tượng đứng yên, chỉ đầu quay; có đầu vặn > 90° so với thân;
+  - mặt sáp hiện, 2 mắt trắng chói là điểm sáng nhất trên mặt;
+  - đầu người cưỡi và đầu ngựa quay về camera, thân người cưỡi và ngựa không xoay; mắt ngựa sáng; dây cương ẩn;
+  - Axe_Figure: râu và mặt tạc ẩn khi mặt sáp hiện; GLB 4/7: mặt sáp và mắt nhìn thẳng ống kính.
+  - Sau 60 s khôi phục: mọi đầu về hướng cũ, mặt tạc, râu, dây cương hiện lại, mắt tắt.
+- Lặp lại với `&anom=4&v4=axe` (rìu đang giơ giữ nguyên khi quay đầu) và `v4=swap,3,4`.
+- Bật Reduced_Flash_Mode: mắt sáng dần đều rồi đứng yên, không nhấp nháy.
+- Đổi tên tạm `victorian_model.glb`: fallback 4/7 quay đầu bằng `m.head`, mắt đúng vị trí.
+
+#### 12.7 File và rủi ro
+
+| File | Thay đổi |
+|---|---|
+| `src/world3d.js` | `buildEquestrian` (pedestal xoay 1,840, offset (−0,7; −2,1), tách `horseHead`, mắt ngựa, trả `horseHead`/`horseEyes`/`riderHead`); `makeWaxMask` thêm mắt + quầng; `createCam4`: `turnHeads`, `faceCamQuat`, nhánh `cam4turn` chỉ quay đầu, ẩn râu/dây cương, `resetStatues` trả `homeQ`; callback GLB đưa `faceAnchor` vào `turnHeads` |
+| `src/game.js`, `src/main.js`, tests | Không đổi (Game_Logic, `CAM4_FIXED`, `CAM4_SPOTS` giữ nguyên; `npm test` phải pass) |
+
+Không thêm property test: thay đổi là rendering trong world3d.js.
+
+Rủi ro:
+
+- **Pivot đầu GLB:** GLB không tách được đầu nên chỉ `faceAnchor` (mask + mắt) quay, đầu mô hình đứng yên phía sau (Req 15.1 cho phép tối thiểu này). Nếu mask lệch khỏi đầu GLB khi quay > 90°, tăng z mask hoặc thu `faceAnchor` vào tâm bbox đầu.
+- **Dây cương:** ẩn khi k ≥ 0,5 có thể thấy "biến mất"; nếu chơi thử thấy rõ, mờ dần theo k thay vì ẩn bước.
+- **Mask xuyên khi vặn cổ:** đầu quay > 90° thì mask có thể chạm vai/cổ áo hoặc mũ; mask vẽ `renderOrder 2`, mắt `depthWrite false` nên không mất mắt, nhưng có thể thấy thân xuyên mặt. Chấp nhận nếu chỉ thoáng qua; nếu không, nhích mask ra +z 0,01–0,02.
+- **Số liệu bệ:** offset (−0,7; −2,1) chọn từ lưới quét; phải kiểm lại bằng script với mô hình thật sau khi code, dùng phương án dự phòng (0,2; −1,8) nếu cần.
+- **Công thức lookAt:** nhầm dấu trục làm đầu quay lưng về camera; kiểm ngay ở tượng 5 (gần camera) trước khi chỉnh tượng khác.
