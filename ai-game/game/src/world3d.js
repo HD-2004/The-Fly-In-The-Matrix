@@ -2,19 +2,201 @@
 // Lưu ý: ColorManagement tắt (xem main.js), mọi màu là giá trị thô như các cảnh 2D.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+<<<<<<< HEAD
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+=======
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+>>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
 import { mkCanvas, rng, grain, stains } from './art.js';
 import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_MOVABLE, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD } from './game.js';
 import { zoomFov } from './view.js';
 
 // Nếu có file public/assets/victorian_lady.glb / victorian_gent.glb thì thay hình nhân dựng bằng code.
+let sharedLoader = null; // một GLTFLoader + decoder dùng chung cho mọi lần nạp
 async function tryLoadGlb(url) {
   try {
     const head = await fetch(url, { method: 'HEAD' });
     if (!head.ok || (head.headers.get('content-type') || '').includes('text/html')) return null;
-    return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene;
+    return (await (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)).loadAsync(url)).scene;
   } catch (err) { console.warn('GLB lỗi', url, err); return null; }
+}
+
+// Đồ trang trí tải về (public/assets/props/*.glb). Gốc model được chuẩn hóa: tâm x/z về 0, đáy y về 0.
+const propCache = new Map();
+function loadProp(name) {
+  if (!propCache.has(name)) propCache.set(name, tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/' + name + '.glb'));
+  return propCache.get(name);
+}
+// opts: x, y, z, ry (xoay quanh trục y), s (tỉ lệ), glow (0..1: tự phát sáng nhẹ để còn thấy trong camera đêm), parent
+// Gộp mesh tĩnh: các mesh dưới holder `userData.staticProp` có cùng material + cùng bộ thuộc tính -> 1 mesh (1 draw call).
+// Bỏ qua: vật liệu trong suốt, mesh có tương tác (userData.hs), mesh hoạt họa/skinned/instanced, mesh đang ẩn.
+const mergeTimers = new WeakMap();
+function scheduleStaticMerge(scene) {
+  clearTimeout(mergeTimers.get(scene));
+  mergeTimers.set(scene, setTimeout(() => mergeStaticProps(scene), 500)); // đợi đợt nạp bất đồng bộ lắng xuống
+}
+export function mergeStaticProps(scene) {
+  scene.updateMatrixWorld(true);
+  const groups = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.userData.merged || o.userData.hs || Array.isArray(o.material)) return;
+    if (o.material.transparent || o.material.alphaTest > 0) return;
+    let p = o, st = false;
+    while (p) { if (!p.visible) return; if (p.userData?.staticProp) st = true; p = p.parent; }
+    if (!st) return;
+    const g = o.geometry; if (!g.attributes.position || !g.attributes.normal) return;
+    const sig = Object.keys(g.attributes).sort().map((k) => k + g.attributes[k].itemSize + g.attributes[k].array.constructor.name + g.attributes[k].normalized).join(',') + (g.index ? 'i' : 'n');
+    const key = o.material.uuid + '|' + sig;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(o);
+  });
+  let merged = 0;
+  for (const meshes of groups.values()) {
+    if (meshes.length < 2) continue;
+    const geos = meshes.map((m) => { const c = m.geometry.clone(); c.applyMatrix4(m.matrixWorld); return c; });
+    const mg = mergeGeometries(geos, false);
+    geos.forEach((c) => c.dispose());
+    if (!mg) continue;
+    const mesh = new THREE.Mesh(mg, meshes[0].material); mesh.userData.merged = true; mesh.frustumCulled = false;
+    scene.add(mesh);
+    meshes.forEach((m) => { m.userData.merged = true; m.visible = false; });
+    merged += meshes.length;
+  }
+  return merged;
+}
+// Vật liệu dùng chung: mọi bản sao cùng (vật liệu gốc, glow, cutout) dùng chung MỘT material (ít state change, ít program).
+const sharedMatCache = new Map();
+function sharedMat(m, glow, cutout) {
+  const k = m.uuid + '|' + glow + '|' + (cutout ? 1 : 0);
+  let c = sharedMatCache.get(k);
+  if (!c) {
+    c = m.clone();
+    if (glow > 0 && c.map) { c.emissive = new THREE.Color(0xffffff); c.emissiveMap = c.map; c.emissiveIntensity = glow; }
+    if (cutout) { c.transparent = false; c.alphaTest = 0.5; c.depthWrite = true; } // cỏ/lá: cắt alpha, không trộn (rẻ hơn, không lỗi sắp xếp)
+    sharedMatCache.set(k, c);
+  }
+  return c;
+}
+// Nhiều bản sao cùng một model tĩnh -> InstancedMesh (mỗi mesh con 1 draw call). list: [{x,y,z,ry,s}]. Trả Promise<boolean> (đã nạp được hay chưa).
+export function placeInstanced(scene, name, list, { glow = 0.25, cutout = false } = {}) {
+  return loadProp(name).then((src) => {
+    if (!src || !list.length) return false;
+    const g = src.clone(true); g.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
+    const pivot = new THREE.Matrix4().makeTranslation(-c.x, -b.min.y, -c.z);
+    const T = new THREE.Matrix4(), R = new THREE.Matrix4(), S = new THREE.Matrix4(), M = new THREE.Matrix4(), I = new THREE.Matrix4();
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const mat = Array.isArray(o.material) ? o.material.map((m) => sharedMat(m, glow, cutout)) : sharedMat(o.material, glow, cutout);
+      const im = new THREE.InstancedMesh(o.geometry, mat, list.length);
+      list.forEach((it, k) => {
+        T.makeTranslation(it.x, it.y || 0, it.z); R.makeRotationY(it.ry || 0); S.makeScale(it.s, it.s, it.s);
+        M.copy(T).multiply(R).multiply(S).multiply(pivot).multiply(o.matrixWorld);
+        im.setMatrixAt(k, M);
+      });
+      im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere?.(); im.frustumCulled = false; // lệch tâm lớn -> tắt cull cho an toàn (1 draw call)
+      scene.add(im);
+    });
+    return true;
+  });
+}
+export function placeProp(scene, name, { x = 0, y = 0, z = 0, ry = 0, s = 1, glow = 0.25, parent = null } = {}) {
+  const holder = new THREE.Group(); holder.position.set(x, y, z); holder.rotation.y = ry; holder.scale.setScalar(s);
+  holder.userData.staticProp = !parent; // gắn vào scene trực tiếp = tĩnh, đủ điều kiện gộp draw call
+  (parent || scene).add(holder);
+  loadProp(name).then((src) => {
+    if (!src) return;
+    const g = src.clone(true);
+    g.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+      o.material = sharedMat(o.material, glow, false);
+    });
+    const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
+    g.position.set(-c.x, -b.min.y, -c.z);
+    holder.add(g);
+    if (!parent) scheduleStaticMerge(scene);
+  });
+  return holder;
+}
+
+// Gộp transform vào lưới rồi ép mọi đỉnh có y < yCut về yCut (cắt phần thân dưới). Trả về group chứa các mesh.
+function bakeClampBelow(root, yCut) {
+  root.updateMatrixWorld(true);
+  const ms = []; root.traverse((o) => { if (o.isMesh) ms.push(o); });
+  const holder = new THREE.Group();
+  ms.forEach((m) => {
+    const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < yCut) p.setY(i, yCut);
+    p.needsUpdate = true; geo.computeBoundingSphere(); geo.computeBoundingBox();
+    m.geometry = geo; m.removeFromParent(); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); m.updateMatrix();
+    holder.add(m);
+  });
+  return holder;
+}
+
+// Tìm xương theo tên (three đổi dấu cách thành _), bỏ qua hoa thường.
+export function findBone(root, key) {
+  const norm = (s) => s.replace(/[\s_.]/g, '').toLowerCase();
+  const k = norm(key); let hit = null;
+  root.traverse((o) => { if (!hit && o.isBone && norm(o.name) === k) hit = o; });
+  return hit;
+}
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
+// Xoay xương quanh trục thế giới `axis` một góc `ang` (root chưa gắn vào cảnh nên thế giới = hệ model).
+export function swingBone(bone, axis, ang) {
+  if (!bone) return;
+  bone.updateWorldMatrix(true, false);
+  const pq = new THREE.Quaternion(); bone.parent?.getWorldQuaternion(pq);
+  const r = new THREE.Quaternion().setFromAxisAngle(axis, ang);
+  bone.quaternion.premultiply(pq).premultiply(r).premultiply(pq.clone().invert());
+  bone.updateMatrixWorld(true);
+}
+// Hạ cánh tay đang dang ngang (T-pose) xuống dọc thân.
+export function dropArm(upper, hand, extra = 0) {
+  if (!upper || !hand) return;
+  upper.updateWorldMatrix(true, true); hand.updateWorldMatrix(true, false);
+  upper.getWorldPosition(_v1); hand.getWorldPosition(_v2);
+  const dx = _v2.x - _v1.x, dy = _v2.y - _v1.y;
+  // góc quanh trục z đưa hướng tay (dx,dy) về (0,-1): cross = dx*(-1) - dy*0, dot = dx*0 + dy*(-1)
+  const ang = Math.atan2(-dx, -dy);
+  swingBone(upper, new THREE.Vector3(0, 0, 1), ang + extra * Math.sign(dx || 1));
+}
+// Ma-nơ-canh dạng lưới tĩnh đang T-pose: bẻ hai cánh tay xuống bằng cách xoay đỉnh quanh vai (trọng số mượt).
+export function relaxTPose(root, down = 1.2) {
+  root.updateMatrixWorld(true);
+  const meshes = [];
+  root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  meshes.forEach((m) => {
+    const geo = m.geometry.clone(); geo.applyMatrix4(m.matrixWorld);
+    m.geometry = geo; m.removeFromParent(); m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.set(1, 1, 1); m.updateMatrix();
+    root.add(m);
+  });
+  const box = new THREE.Box3().setFromObject(root);
+  const H = box.max.y - box.min.y, cx = (box.min.x + box.max.x) / 2;
+  // độ cao vai = trung vị y của các đỉnh nằm xa thân (cánh tay)
+  const ys = [];
+  meshes.forEach((m) => { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i) - cx) > 0.3 * H) ys.push(p.getY(i)); });
+  if (ys.length < 20) return;
+  ys.sort((a, b) => a - b);
+  const ys0 = ys[Math.floor(ys.length / 2)], xs = 0.1 * H, blend = 0.07 * H;
+  meshes.forEach((m) => {
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i) - cx, y = p.getY(i);
+      const side = Math.sign(x), ax = Math.abs(x);
+      if (ax <= xs || y < box.min.y + 0.55 * H) continue;
+      const w = ease(Math.min(1, (ax - xs) / blend));
+      const th = -side * down * w; // tay phải (x>0) xoay xuống = góc âm quanh z
+      const px = side * xs, dxv = x - px, dyv = y - ys0;
+      const c = Math.cos(th), s = Math.sin(th);
+      p.setXYZ(i, cx + px + dxv * c - dyv * s, ys0 + dxv * s + dyv * c, p.getZ(i));
+    }
+    p.needsUpdate = true;
+    m.geometry.computeVertexNormals(); m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere();
+  });
 }
 
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -1307,9 +1489,11 @@ export function createCam4(renderer) {
   spot2.position.set(-2.5, 7.0, 0); spot2.target.position.set(-3.1, 1.8, -3.4); scene.add(spot2, spot2.target);
   const moon = new THREE.PointLight(0x7080a0, 5, 12, 1.5); moon.position.set(5, 3, -2); scene.add(moon);
 
-  // 8 tượng sáp: [x, z, yaw, tư thế]
+  // 8 tượng sáp: [x, z]. Hướng mặt (yaw) do poseAxe (tượng 0) hoặc poseMannequin random (tượng khác) quyết định,
+  // không đọc từ đây — không khai báo cột yaw chết trong defs nữa (trước đây có giá trị 0.5 không bao giờ dùng tới).
   const R = rng(77);
   const defs = [
+<<<<<<< HEAD
     [-3.1, -3.4, 0.5, null], // Axe_Figure trên Tree_Stump_Base (mục 11.6)
     [-1.7, -3.7], [0.1, -3.3], [2.0, -3.7],
     [-2.2, -0.7], [0.9, -0.9], [3.3, -2.0], [3.0, 0.1],
@@ -1324,6 +1508,14 @@ export function createCam4(renderer) {
   const statues = defs.map(([x, z, yaw], i) => {
     R(); // giữ số lần gọi R() như bản cũ (tall) để bố cục bụi không đổi
     const m = builders[i]();
+=======
+    [-3.6, -3.1], // tượng góc tối cầm rìu
+    [-1.7, -3.7], [0.1, -3.3], [2.0, -3.7],
+    [-2.2, -0.7], [0.9, -0.9], [3.3, -2.0], [3.0, 0.1],
+  ];
+  const statues = defs.map(([x, z], i) => {
+    const m = createMannequin({ tall: 0.97 + R() * 0.08, kind: i % 2 === 0 ? 'gent' : 'lady' });
+>>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
     m.group.position.set(x, 0, z);
     scene.add(m.group);
     if (i === 4 || i === 7) {
@@ -1351,12 +1543,13 @@ export function createCam4(renderer) {
     return { ...wm, face };
   });
   const base = import.meta.env.BASE_URL + 'assets/';
-  const fallback = tryLoadGlb(base + 'victorian_model.glb'); // 1 model dùng chung nếu thiếu file riêng
-  for (const kind of ['lady', 'gent']) {
-    tryLoadGlb(base + 'victorian_' + kind + '.glb').then(async (own) => {
-      const src = own || await fallback;
-      console.warn('GLB nạp xong', kind, !!src);
+  // Mỗi tượng (trừ tượng cầm rìu, còn khớp tay) dùng một nhân vật riêng trong public/assets/chars/cNN.glb
+  const CHAR_ORDER = [3, 7, 1, 10, 5, 8, 0, 4, 9, 2, 6, 11];
+  statues.forEach((m, i) => {
+    const url = base + 'chars/c' + (i === 0 ? '04' : String(CHAR_ORDER[(i - 1) % CHAR_ORDER.length]).padStart(2, '0')) + '.glb';
+    tryLoadGlb(url).then((src) => {
       if (!src) return;
+<<<<<<< HEAD
       statues.forEach((m, i) => {
         if (![4, 7].includes(i) || (i === 4 ? 'lady' : 'gent') !== kind) return; // GLB chỉ cho 2 tượng Victoria
         const g = src.clone(true);
@@ -1379,15 +1572,31 @@ export function createCam4(renderer) {
         // mục 12.3–12.4: GLB không tách được đầu, faceAnchor (mask + mắt) là node quay thay cho m.head
         const th = turnHeads.find((h) => h.i === i);
         th.node = faceAnchor; th.homeQ = faceAnchor.quaternion.clone();
+=======
+      const g = src.clone(true);
+      g.traverse((o) => { // áo tối nên tự phát sáng nhẹ để còn thấy trong camera đêm
+        if (o.isMesh && o.material?.map) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.45; }
+>>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
       });
+      const box = new THREE.Box3().setFromObject(g);
+      const s = 1.72 / Math.max(0.01, box.max.y - box.min.y);
+      const ctr = box.getCenter(new THREE.Vector3());
+      g.scale.setScalar(s); g.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s); // nhân vật xuất từ Blender còn lệch tâm
+      const pivot = new THREE.Group(); pivot.add(g); pivot.rotation.y = (i * 0.9) % 6.28;
+      glbYaw[i] = pivot.rotation.y; // hướng mặt GLB = group.rotation.y + glbYaw (dùng khi quay đầu)
+      if (i === 0) { // tượng cầm rìu: ẩn thân ma-nơ-canh code, giữ cây rìu (vẫn theo cánh tay ẩn để làm Anomaly nâng rìu)
+        m.group.traverse((o) => { if (o.isMesh) { let p = o, inAxe = false; while (p) { if (p === axe) { inAxe = true; break; } p = p.parent; } if (!inAxe) o.visible = false; } });
+      } else m.group.children.slice().forEach((c) => c.removeFromParent());
+      m.group.add(pivot);
     });
-  }
+  });
   // bụi lơ lửng trong chùm đèn
   const dustN = 260, dustPos = new Float32Array(dustN * 3);
   for (let i = 0; i < dustN; i++) { dustPos[i * 3] = (R() - 0.5) * 8; dustPos[i * 3 + 1] = R() * 6; dustPos[i * 3 + 2] = -7 + R() * 11; }
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xdfe8df, size: 0.012, transparent: true, opacity: 0.5, depthWrite: false })));
 
+<<<<<<< HEAD
   // Rìu là con của group (mục 11.3): T0 chống trên gốc cây, T1 giơ bổ (từ tư thế tay cũ của poseAxe(1)).
   const axeMan = statues[0], axeH = axeMan.baseH;
   const axe = makeAxe({ len: 1.25, pivot: 0 }); axeMan.group.add(axe);
@@ -1426,6 +1635,55 @@ export function createCam4(renderer) {
   }
   const axePoint = (s, out) => out.set(0, s, 0).applyQuaternion(axe.quaternion).add(axe.position); // điểm cách đầu dưới s m
   const _t = new THREE.Vector3();
+=======
+  // Đồ bảo tàng tải về: cột ở hai góc sau, dây chắn quanh tượng rìu, bệ + tượng, tủ kính có kim cương
+  placeProp(scene, 'Column', { x: -5.3, z: -4.5, s: 1.35 }); placeProp(scene, 'Column', { x: 5.3, z: -4.5, s: 1.35 });
+  placeProp(scene, 'RopeBarrierFull', { x: -3.6, z: -3.1, s: 1.15 });
+  placeProp(scene, 'Pedestal', { x: -5.0, z: 0.6, s: 1.3 }); placeProp(scene, 'Sculpture', { x: -5.0, y: 1.03, z: 0.6, s: 1.1, ry: 0.6 });
+  placeProp(scene, 'Table', { x: 5.0, z: -2.6, s: 1.2, ry: -1.4 });
+  placeProp(scene, 'GlassBox', { x: 5.0, y: 0.7, z: -2.6, ry: -1.4 }); placeProp(scene, 'Diamond', { x: 5.0, y: 0.7, z: -2.6, s: 0.6 });
+  placeProp(scene, 'StoneSlab', { x: 1.0, z: -4.4, s: 1.2 }); placeProp(scene, 'Piramid', { x: 1.0, y: 0.14, z: -4.4, s: 0.7 });
+  // Đồ phố Victoria (Victorian Street): đèn gas tường, cửa sổ, cửa quán, bàn ghế, thùng rượu, hòm gỗ, xe đẩy, ghế dài, đèn đường
+  const VS = 'street/';
+  placeProp(scene, VS + 'Pub_Doors', { x: -1.8, z: -4.93, s: 1.3, glow: 0.35 });
+  placeProp(scene, VS + 'Window_Sash', { x: -4.0, y: 1.0, z: -4.93, s: 1.1, glow: 0.35 });
+  placeProp(scene, VS + 'Window_Sash', { x: 3.6, y: 1.0, z: -4.93, s: 1.1, glow: 0.35 });
+  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: -3.0, y: 1.7, z: -4.9, s: 1.2, glow: 0.8 });
+  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: 2.4, y: 1.7, z: -4.9, s: 1.2, glow: 0.8 });
+  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: -5.9, y: 1.7, z: -1.0, ry: Math.PI / 2, s: 1.2, glow: 0.8 });
+  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: 5.9, y: 1.7, z: 0.4, ry: -Math.PI / 2, s: 1.2, glow: 0.8 });
+  const gasA = new THREE.PointLight(0xffb060, 5, 7, 1.6); gasA.position.set(-3.0, 1.9, -4.5); scene.add(gasA);
+  const gasB = new THREE.PointLight(0xffb060, 5, 7, 1.6); gasB.position.set(5.4, 1.9, 0.4); scene.add(gasB);
+  placeProp(scene, VS + 'Pub_Table', { x: -4.4, z: -0.9, s: 1.4, glow: 0.35 });
+  placeProp(scene, VS + 'Windsor_Chair', { x: -3.7, z: -0.7, ry: 1.9, s: 1.3, glow: 0.35 });
+  placeProp(scene, VS + 'Windsor_Chair', { x: -4.6, z: -1.7, ry: 0.4, s: 1.3, glow: 0.35 });
+  placeProp(scene, VS + 'Ale_Cask', { x: 5.3, z: -0.8, s: 1.2, glow: 0.35 });
+  placeProp(scene, VS + 'Ale_Cask', { x: 5.4, z: 0.1, ry: 0.5, s: 1.2, glow: 0.35 });
+  placeProp(scene, VS + 'Crate_Nailed', { x: -5.2, z: 1.6, ry: 0.3, s: 1.2, glow: 0.35 });
+  placeProp(scene, VS + 'Crate_Nailed', { x: -5.1, y: 0.72, z: 1.6, ry: 0.9, s: 1.0, glow: 0.35 });
+  placeProp(scene, VS + 'Hand_Cart', { x: -2.6, z: 2.6, ry: 0.6, s: 1.1, glow: 0.35 });
+  placeProp(scene, VS + 'Street_Bench', { x: 1.2, z: 2.9, ry: Math.PI, s: 1.1, glow: 0.35 });
+  placeProp(scene, VS + 'Gas_Street_Lamp', { x: 4.9, z: 2.0, s: 1.0, glow: 0.35 });
+  placeProp(scene, VS + 'Gas_Street_Lamp', { x: -5.3, z: -3.9, s: 1.0, glow: 0.35 });
+
+  const axeMan = statues[0];
+  const axe = makeAxe(); axeMan.arms.R.hand.add(axe);
+  // Axe.glb (medieval_axe, 4,5 nghìn mặt) thay rìu dựng bằng code; giữ nhóm `axe` để animation nâng rìu không đổi.
+  // Trục dài của model nằm theo z (glTF) -> xoay về +y; tay cầm tại gốc nhóm như bản code (cán từ -0,2 đến 0,75).
+  loadProp('Axe').then((src) => {
+    if (!src) return;
+    axe.children.slice().forEach((c) => { c.visible = false; });
+    const g = src.clone(true);
+    g.traverse((o) => { if (o.isMesh) o.material = sharedMat(o.material, 0.35, false); });
+    const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
+    const len = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), k = 1.0 / len;
+    g.position.set(-c.x, -c.y, -c.z);
+    const inner = new THREE.Group(); inner.add(g); inner.scale.setScalar(k);
+    inner.rotation.x = -Math.PI / 2; inner.position.y = 0.28;
+    axe.add(inner);
+  });
+
+>>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
   function poseAxe(e) {
     const A = axeMan.arms;
     axeMan.group.rotation.y = lerp(0.5, 0.2, e);
@@ -1446,6 +1704,7 @@ export function createCam4(renderer) {
     riderYaw: m.riderTurn ? m.riderTurn.rotation.y : 0,
   }));
   const camHome = camera.position.clone();
+<<<<<<< HEAD
 
   // Đầu xoay được trong cam4turn (mục 12.3): { i, node, homeQ, yawMax }. homeQ lấy sau poseAxe(0);
   // GLB 4/7 thay node bằng faceAnchor trong callback GLB (callback chạy bất đồng bộ, sau khi mảng này đã dựng).
@@ -1476,6 +1735,23 @@ export function createCam4(renderer) {
   }
   const _qT = new THREE.Quaternion();
   const axeParts = statues[0].parts, horseParts = statues[2].parts?.horse, horseGlow = statues[2].horseGlow;
+=======
+  const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  // Làm mượt chuyển động của tượng (di chuyển/hoán đổi/quay đầu): vị trí và góc xoay đi theo đích bằng giảm chấn theo thời gian thật,
+  // thay vì nhảy tức thời. Không đổi logic game (đích vẫn do applyState tính), chỉ đổi cách hiển thị.
+  const smPos = statues.map((m) => m.group.position.clone()), smYaw = statues.map((m) => m.group.rotation.y);
+  let smLast = performance.now();
+  function smoothStatues() {
+    const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - smLast) / 1000)); smLast = now;
+    const a = 1 - Math.exp(-6 * dt);
+    statues.forEach((m, i) => {
+      const g = m.group;
+      smPos[i].lerp(g.position, a); g.position.copy(smPos[i]);
+      smYaw[i] += wrapAngle(g.rotation.y - smYaw[i]) * a; g.rotation.y = smYaw[i];
+    });
+  }
+
+>>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
 
   function resetStatues() {
     statues.forEach((m, i) => {
@@ -1520,6 +1796,7 @@ export function createCam4(renderer) {
     if (state?.stage === 'cam4turn') {
       const p = Math.max(0, Math.min(1, (state.stageT ?? 0) / CAM4_TURN));
       const k = ease(Math.min(1, p / 0.35)); // quay đầu trong ~35% đầu của pha
+<<<<<<< HEAD
       // Chỉ phần đầu quay (Req 15.1): thân, tay, vật cầm, bệ, group giữ trạng thái sau resetStatues + biến thể.
       for (const h of turnHeads) {
         faceCamQuat(h.node, h.yawMax, _qT);
@@ -1540,8 +1817,20 @@ export function createCam4(renderer) {
         if (axeParts?.beard) axeParts.beard.visible = false; // mặt tạc (parts.face) ẩn qua masks[0].face
         if (horseParts?.reins) horseParts.reins.visible = false;
       }
+=======
+      statues.forEach((m, i) => {
+        const g = m.group, dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z;
+        const target = Math.atan2(dx, dz) - glbYaw[i];
+        g.rotation.y += wrapAngle(target - g.rotation.y) * k;
+        // đầu ma-nơ-canh code: nhìn thẳng (bỏ lệch ngang) và ngẩng lên camera cao
+        const pitch = Math.atan2(camera.position.y - (g.position.y + 1.6), Math.hypot(dx, dz));
+        m.head.rotation.set(lerp(m.head.rotation.x, -Math.min(0.6, pitch), k), lerp(m.head.rotation.y, 0, k), 0);
+      });
+      smoothStatues();
+>>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
       return p;
     }
+    smoothStatues();
     return 0;
   }
 
@@ -1738,10 +2027,18 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const crown = new THREE.Mesh(new THREE.BoxGeometry(W, 0.12, 0.1), trimMat); crown.position.set(0, 2.74, -2.15); scene.add(crown);
 
   // ---- Ánh sáng: tối, đỏ, ánh xanh lạnh từ màn hình ----
+  // Nguyên tắc thiết kế horror chung (tham khảo, không chép tài sản cụ thể): màn hình CRT nên là nguồn
+  // sáng quan trọng của phòng giám sát; tránh biến mọi nguồn sáng thành màu đỏ (giảm cảm giác báo động giả).
+  // monitorGlow đặt đúng vị trí cột CRT thật (STACK_POS ở createCam5, cùng toạ độ (1.15,-1.8) ở đây) để
+  // ánh xanh lạnh hắt lên mặt/tay người chơi đúng như lúc nhìn màn hình thật, thay vì đèn trần chung xa.
   scene.add(new THREE.AmbientLight(0x5c5654, 2.2));
+  const monitorGlow = new THREE.PointLight(0x8fd8c8, 4.2, 3.2, 1.8); monitorGlow.position.set(1.1, 1.5, -1.5); scene.add(monitorGlow);
   const tube = new THREE.PointLight(0xaab8b0, 5, 8, 1.6); tube.position.set(0.2, 2.6, -0.6); scene.add(tube);
-  const redA = new THREE.PointLight(0xff1010, 3.5, 5, 1.8); redA.position.set(-0.4, 2.45, -2.0); scene.add(redA);
-  const redB = new THREE.PointLight(0xff1010, 4, 5, 1.8); redB.position.set(2.7, 2.4, -1.8); scene.add(redB);
+  { const fl = placeProp(scene, 'Fluorescent', { x: 0.83, y: 2.74, z: -0.6, s: 1.0, glow: 1.0 }); fl.rotation.z = Math.PI / 2; } // đèn huỳnh quang nằm ngang trên trần
+  // Đèn đỏ giảm cường độ/bán kính (từ 3.5/5 và 4/5 xuống 2.2/3.5) — vẫn giữ cảnh báo đỏ có chủ đích
+  // (đêm càng về sau càng đỏ hơn qua update()), nhưng không lấn hết màu xanh lạnh của màn hình khi ở mức nghỉ.
+  const redA = new THREE.PointLight(0xff1010, 2.2, 3.5, 1.8); redA.position.set(-0.4, 2.45, -2.0); scene.add(redA);
+  const redB = new THREE.PointLight(0xff1010, 2.5, 3.5, 1.8); redB.position.set(2.7, 2.4, -1.8); scene.add(redB);
 
 
   const backLight = new THREE.PointLight(0x9fb0b8, 6, 7, 1.5); backLight.position.set(0.3, 2.5, 1.2); scene.add(backLight); // đèn mờ phía sau lưng
@@ -1766,6 +2063,12 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const top = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 1.3), wood); top.position.set(0, 0.78, 0); desk.add(top);
   const apron = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.74, 0.06), wood); apron.position.set(0, 0.4, 0.6); desk.add(apron);
   for (const sx of [-2.2, 2.2]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.74, 1.2), wood); leg.position.set(sx, 0.4, 0); desk.add(leg); }
+  // Desk.glb (medieval_table_free, kích thước thật 0,995 × 0,825 × 2,395 m — chiều dài đi theo Z của model)
+  // thay bộ 3 khối code trên khi nạp xong. Model nhỏ hơn mặt bàn code (4,6 m) nên chỉ phủ phần giữa bàn;
+  // giữ bộ khối code làm diềm/chân bàn phía dưới hai bên, model thật nổi trên làm mặt bàn chính.
+  const deskCode = [top, apron];
+  loadProp('Desk').then((src) => { if (src) deskCode.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'Desk', { parent: desk, x: 0, y: 0, z: -0.3, ry: Math.PI / 2, s: 1 });
 
   // ---- Cột 3x2 màn hình CRT cũ, viền nâu đỏ, xoay nhẹ hướng về người ngồi ----
   const casing = new THREE.MeshStandardMaterial({ color: 0x2a1512, roughness: 0.55, emissive: 0x000000 });
@@ -1785,6 +2088,31 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
     screens.push({ cam, mat: scrMat, mesh: scr });
   }
 
+  // Retro_Tv.glb (máy tính cũ: màn hình CRT đặt trên thùng máy, đã bỏ bàn phím + chuột) xếp chồng 3x2 thay khung hộp.
+  // Kính màn hình (Monitor_Glass) dùng chung vật liệu feed của khung cũ nên ảnh camera hiện đúng trên kính.
+  const fallbackTv = stack.children.slice();
+  loadProp('Retro_Tv').then((src) => {
+    if (!src) return;
+    fallbackTv.forEach((o) => { o.visible = false; const k = hitMeshes.indexOf(o); if (k >= 0) hitMeshes.splice(k, 1); });
+    const TS = 1.15, COLX = [-0.55, 0, 0.55];
+    let unitH = 0;
+    grid.forEach(([, , cam], i) => {
+      const g = src.clone(true);
+      g.traverse((o) => {
+        if (!o.isMesh) return;
+        if (o.material?.name === 'Monitor_Glass') o.material = screens[i].mat;
+        else o.material = o.material.clone();
+        tag(o, 'console', 'Bàn điều khiển camera', o.material);
+      });
+      const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
+      g.position.set(-c.x, -b.min.y, -c.z);
+      unitH = (b.max.y - b.min.y) * TS;
+      const holder = new THREE.Group(); holder.rotation.y = -Math.PI / 2; holder.scale.setScalar(TS);
+      holder.position.set(COLX[i % 3], 0.82 + (i >= 3 ? unitH : 0), 0);
+      holder.add(g); stack.add(holder);
+    });
+  });
+
   // ---- Sổ trực mở, sổ đóng, đèn pin, chùm chìa khóa ----
   const nbMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(art.notebook_small), transparent: true, color: 0xaa9a8a });
   const nb = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.38), nbMat);
@@ -1794,9 +2122,16 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const book2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.14), new THREE.MeshStandardMaterial({ color: 0x7a6a50, roughness: 0.9 })); book2.position.set(-0.95, 0.88, -1.5); book2.rotation.y = 0.25; scene.add(book2);
   const torch = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.3, 12), new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.35, metalness: 0.6 }));
   torch.rotation.z = Math.PI / 2; torch.rotation.y = -0.4; torch.position.set(0.55, 0.85, -0.85); scene.add(torch);
+  loadProp('Flashlight').then((src) => { if (src) torch.visible = false; });
+  placeProp(scene, 'Flashlight', { x: 0.55, y: 0.82, z: -0.85, ry: -0.4, s: 0.05, glow: 0.5 });
   const keyMat = new THREE.MeshStandardMaterial({ color: 0x8a7a50, roughness: 0.4, metalness: 0.8 });
+  const keyStart = scene.children.length;
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.005, 6, 14), keyMat); ring.rotation.x = Math.PI / 2; ring.position.set(0.95, 0.82, -0.8); scene.add(ring);
   for (let i = 0; i < 3; i++) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.004, 0.07), keyMat); k.position.set(0.95 + (i - 1) * 0.03, 0.82, -0.72); k.rotation.y = (i - 1) * 0.5; scene.add(k); }
+
+  const keyCode = scene.children.slice(keyStart);
+  loadProp('Keys').then((src) => { if (src) keyCode.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'Keys', { x: 0.95, y: 0.82, z: -0.75, ry: 0.3, s: 0.2, glow: 0.5 });
 
   // ---- Tranh chân dung tập thể (mặt bị bôi đen) trên tường trước, bên trái ----
   const frameMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(paintingFrameCanvas()), roughness: 0.6, emissive: 0x000000 });
@@ -1806,7 +2141,13 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.18), pMat);
   pic.position.set(-1.0, 1.55, -2.098); pic.rotation.y = 0.12; scene.add(pic); tag(pic, 'painting', 'Bức ảnh tập thể', pMat);
 
+  // Máy tính cũ và sách tải về đặt trên bàn
+  placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5 });
   const glove = makeGlove(); glove.position.set(0.3, 0.87, -0.78); glove.rotation.y = 0.5; glove.scale.setScalar(1.25); scene.add(glove);
+  loadProp('Glove').then((src) => { if (src) glove.visible = false; });
+  placeProp(scene, 'Glove', { x: 0.3, y: 0.83, z: -0.78, ry: 0.5, s: 0.12, glow: 0.5 });
+  // security_male.glb là người đứng nguyên khối, không tách riêng được bàn tay bằng mã,
+  // nên bàn tay đeo găng trên bàn vẫn dùng bản dựng bằng code (makeGlove) như trước.
 
   // ---- Biển cảnh báo kim loại cũ, treo nghiêng ----
   const sMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCanvas()), color: 0xa09890 });
@@ -1818,12 +2159,15 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.55), chairMat); seat.position.set(-1.55, 0.52, 0.25); scene.add(seat);
   const chairBack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.1), chairMat); chairBack.position.set(-1.55, 0.95, 0.55); chairBack.rotation.x = -0.12; chairBack.rotation.y = 0.35; scene.add(chairBack);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), chairMat); post.position.set(-1.55, 0.25, 0.25); scene.add(post);
+  loadProp('Chair').then((src) => { if (src) { seat.visible = false; chairBack.visible = false; post.visible = false; } });
+  placeProp(scene, 'Chair', { x: -1.55, z: 0.4, ry: Math.PI + 0.35, s: 1.5, glow: 0.3 });
 
   // ---- Phía sau lưng: cửa, kệ, ma-nơ-canh cao ----
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.08), new THREE.MeshStandardMaterial({ color: 0x0a0808, roughness: 0.9 }));
   door.position.set(0, 1.05, 2.76); scene.add(door);
   const exit = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.14), new THREE.MeshBasicMaterial({ color: 0x2a8a45 }));
   exit.position.set(0, 2.3, 2.71); exit.rotation.y = Math.PI; scene.add(exit);
+  const shelfStart = scene.children.length;
   const shelfMat = new THREE.MeshStandardMaterial({ color: 0x1f160e, roughness: 0.8 });
   for (const y of [0.9, 1.5]) { const s = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.4), shelfMat); s.position.set(1.6, y, 2.55); scene.add(s); }
   const R = rng(5);
@@ -1831,6 +2175,10 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
     const b = new THREE.Mesh(new THREE.BoxGeometry(0.12 + R() * 0.08, 0.2 + R() * 0.12, 0.2), new THREE.MeshStandardMaterial({ color: new THREE.Color(0.2 + R() * 0.15, 0.15 + R() * 0.1, 0.1), roughness: 1 }));
     b.position.set(1.05 + i * 0.15, 0.93 + b.geometry.parameters.height / 2 + (i > 4 ? 0.6 : 0), 2.55); scene.add(b);
   }
+  const shelfCode = scene.children.slice(shelfStart);
+  loadProp('Bookshelf').then((src) => { if (src) shelfCode.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'Bookshelf', { x: 1.6, z: 2.55, ry: Math.PI, s: 1.0, glow: 0.4 });
+  placeProp(scene, 'Clock', { x: 2.75, z: 2.5, ry: Math.PI, s: 1.0, glow: 0.4 });
   const tall = createMannequin({ tall: 1.35, tone: 0xb5b3aa, kind: 'gent' });
   tall.group.position.set(-0.7, 0, 2.3); tall.group.rotation.y = Math.PI; // quay lưng về phía người chơi
   poseMannequin(tall, { shL: [0.1, 0.1], elL: -0.3, shR: [0.05, -0.1], elR: -0.25, headY: 0.1 });
@@ -1868,8 +2216,11 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   function update(t, st) {
     const f = Math.sin(t * 37) * Math.sin(t * 11.3) > 0.7 ? 0.3 : 1;
     tube.intensity = 5 * f;
+    monitorGlow.intensity = 4.2 * (0.92 + 0.08 * Math.sin(t * 1.4)); // CRT nhấp nháy rất nhẹ, như quét dòng thật
     const pulse = 0.55 + 0.45 * Math.sin(t * 2.6);
-    redA.intensity = 3.5 * pulse; redB.intensity = 4 * (1.15 - pulse * 0.6);
+    // Hệ số giảm theo cùng tỉ lệ với mức khởi tạo mới (2.2/3.5 thay 3.5/4) để không bị đèn trần/đỏ lấn
+    // ánh xanh lạnh của màn hình CRT khi ở mức nghỉ (nguyên tắc "avoid making every light red").
+    redA.intensity = 2.2 * pulse; redB.intensity = 2.5 * (1.15 - pulse * 0.6);
     lampMat.color.setRGB(0.6 + pulse * 0.4, 0.1, 0.08);
     for (const s of screens) {
       const alert = s.cam && st.alerts?.has(s.cam) && Math.floor(t * 6) % 2 === 0;
@@ -1932,7 +2283,13 @@ function makeCctvCore(renderer, W, H, { samples = 0, overlayW = 512, overlayH = 
     renderer.setRenderTarget(null);
     renderer.autoClear = prev;
   }
-  return { texture: rtOut.texture, overlayCanvas, overlayTex, drawWith };
+  // Đổi độ phân giải/MSAA lúc chạy (chất lượng thích ứng). Chỉ tạo lại bộ đệm khi thật sự đổi.
+  function setRes(w, h, s = samples) {
+    if (rtRaw.width !== w || rtRaw.height !== h) { rtRaw.setSize(w, h); rtOut.setSize(w, h); }
+    const ss = webgl2 ? s : 0;
+    if (rtRaw.samples !== ss) { rtRaw.samples = ss; rtRaw.dispose(); }
+  }
+  return { texture: rtOut.texture, overlayCanvas, overlayTex, drawWith, setRes };
 }
 
 // Bộ CCTV gắn với một cảnh (ô nhỏ 384x216 mặc định). opts.samples mặc định 0.
@@ -1950,7 +2307,7 @@ function makeCctv(renderer, scene, camera, W = 384, H = 216, opts = {}) {
 // - darkness: độ tối khung của Approach_Step (giá trị trả về từ `cams3d[c].render(...)`).
 export const MAIN_FEED_W = 1280, MAIN_FEED_H = 720;
 export function makeMainCctv(renderer) {
-  const core = makeCctvCore(renderer, MAIN_FEED_W, MAIN_FEED_H, { samples: 4, overlayW: MAIN_FEED_W, overlayH: MAIN_FEED_H });
+  const core = makeCctvCore(renderer, MAIN_FEED_W, MAIN_FEED_H, { samples: 2, overlayW: MAIN_FEED_W, overlayH: MAIN_FEED_H });
   const own = core.overlayCanvas, octx = own.getContext('2d');
   function render(scene, camera, overlayCanvas, active = true, darkness = 0) {
     if (overlayCanvas && overlayCanvas !== own) {
@@ -1961,7 +2318,9 @@ export function makeMainCctv(renderer) {
     core.overlayTex.needsUpdate = true;
     core.drawWith(scene, camera, active !== false && active !== null, darkness);
   }
-  return { texture: core.texture, overlayCanvas: own, overlayTex: core.overlayTex, width: MAIN_FEED_W, height: MAIN_FEED_H, render };
+  // scale 0..1 so với 1280x720; samples = MSAA. Lớp chữ vẫn 1280x720 nên chữ luôn rõ.
+  function setQuality(scale, samples) { core.setRes(Math.round(MAIN_FEED_W * scale), Math.round(MAIN_FEED_H * scale), samples); }
+  return { texture: core.texture, overlayCanvas: own, overlayTex: core.overlayTex, width: MAIN_FEED_W, height: MAIN_FEED_H, render, setQuality };
 }
 
 // Xoay/zoom camera (Req 4.11–4.18). Gọi ngay sau camera.lookAt: lưu fov0 và homeQuat.
@@ -1988,7 +2347,7 @@ const texAniso = (renderer) => Math.min(8, renderer?.capabilities?.getMaxAnisotr
 
 let statueModel = null; // 1 model GLB dùng chung cho các tượng
 function getStatueModel() {
-  statueModel ??= tryLoadGlb(import.meta.env.BASE_URL + 'assets/victorian_model.glb');
+  statueModel ??= tryLoadGlb(import.meta.env.BASE_URL + 'assets/chars/c06.glb');
   return statueModel;
 }
 function swapToGlb(m, height) {
@@ -2221,6 +2580,7 @@ export function createCam1(renderer) {
   });
 
   // ---- mặt tiền bảo tàng tân cổ điển ----
+  const facadeStart = scene.children.length;
   box(stoneDark, 18, 8.2, 6, 4, 4.1, -13); // khối nhà chính
   box(stone, 18.2, 0.5, 6.2, 4, 8.25, -13); // gờ mái
   const winMat = new THREE.MeshBasicMaterial({ color: 0x2c2e2c });
@@ -2260,6 +2620,22 @@ export function createCam1(renderer) {
     box(k % 2 ? stone : stoneDark, 6.4, (k + 1) * 0.15, -depth, 6, (k + 1) * 0.075, (zf - 8.2) / 2);
   }
   for (const sx of [2.6, 9.4]) box(stone, 0.5, 1.2, 2.6, sx, 0.6, -7.3); // má bậc
+  // Nếu có public/assets/museum.glb thì thay toàn bộ mặt tiền dựng bằng code ở trên (cửa chính tại x=6, bậc thang kết thúc quanh z=-6.3).
+  const oldFacade = scene.children.slice(facadeStart);
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/museum.glb').then((src) => {
+    if (!src) return;
+    const g = src.clone(true);
+    g.scale.setScalar(0.36);
+    g.position.set(6, 0, -12.4);
+    oldFacade.forEach((o) => { o.visible = false; });
+    g.userData.staticProp = true; scheduleStaticMerge(scene);
+    scene.add(g);
+  });
+
+  // Ghế dài + dây chắn tải về trên sân
+  placeProp(scene, 'Bench', { x: -1.7, z: -4.6, ry: Math.PI / 2, s: 1.2, glow: 0.35 });
+  placeProp(scene, 'Bench', { x: 1.0, z: -1.2, ry: -0.25, s: 1.2, glow: 0.35 });
+  placeProp(scene, 'RopeBarrier', { x: 6, z: -5.6, s: 1.6, glow: 0.35 });
 
   // ---- hàng rào sắt (song sắt) ở nửa trái ----
   const FX = -3.2, FZ0 = 1.0, FZ1 = -9.6;
@@ -2270,6 +2646,7 @@ export function createCam1(renderer) {
 
   // ---- cây lớn bên trái (thân + tán nhiều khối cầu) trong bồn đá ----
   const TX = -5.5, TZ = -3.5;
+  const treeStart = scene.children.length;
   box(stoneDark, 2.0, 0.55, 2.0, TX, 0.275, TZ);
   const bark = new THREE.MeshStandardMaterial({ color: 0x1e1a16, roughness: 1 });
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.38, 4.2, 10), bark); trunk.position.set(TX, 2.4, TZ); scene.add(trunk);
@@ -2285,6 +2662,21 @@ export function createCam1(renderer) {
     const l = new THREE.Mesh(ball, leaf); l.position.set(Math.cos(a) * r, 4.6 + RT() * 1.6, Math.sin(a) * r); l.scale.set(s, s * 0.85, s); canopy.add(l);
   }
 
+  // Cây chết tải về (island_tree trụi lá) thay cây dựng bằng code; thêm cây khô + cỏ khô rải quanh sân.
+  const oldTree = scene.children.slice(treeStart + 1); // giữ bồn đá, ẩn thân/cành/tán
+  loadProp('nature/Island_Trunk').then((src) => { if (src) oldTree.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'nature/Island_Trunk', { x: TX, y: 0.55, z: TZ, ry: 0.8, s: 1.5, glow: 0.12 });
+  [['A', -7.4, -8.0, 0.2, 1.5], ['B', -9.0, -6.5, 2.0, 1.6], ['C', 0.2, -11.0, 1.1, 1.3], ['B', 11.6, -4.8, 3.0, 1.4], ['A', 10.2, 3.2, 4.0, 1.1]]
+    .forEach(([k, x, z, ry, s]) => placeProp(scene, 'nature/Dead_Tree_' + k, { x, z, ry, s, glow: 0.1 }));
+  const RG = rng(311);
+  const grassList = []; // toàn bộ cỏ khô của CAM 1 gộp vào MỘT InstancedMesh (1 draw call thay vì hàng chục)
+  for (let i = 0; i < 10; i++) {
+    // dọc hàng rào + hai bên lối đi + rìa sân; tránh bậc thang/lối vào
+    const zone = i % 3;
+    const x = zone === 0 ? -3.0 - RG() * 4.5 : zone === 1 ? -2.4 + RG() * 1.8 : 3 + RG() * 8;
+    const z = zone === 2 ? 0.8 + RG() * 3.4 : 2 - RG() * 12;
+    grassList.push({ x, y: 0, z, ry: RG() * 6.28, s: 2.2 + RG() * 1.2 });
+  }
   // ---- bồn cây vuông bằng đá + bụi/hàng rào cây ----
   const bushMat = new THREE.MeshStandardMaterial({ color: 0x18221a, roughness: 1 });
   const bushes = CAM1_BUSH_SPOTS.map(([x, z, s, base], i) => {
@@ -2303,15 +2695,30 @@ export function createCam1(renderer) {
     return { g, x, z, s, y: base, i };
   });
 
+  // Bụi cây = cụm cỏ khô (grass_medium) phóng to, thay các quả cầu; vị trí/độ cao giữ nguyên để tay ma-nơ-canh vẫn thò ra từ bụi.
+  bushes.forEach(({ x, z, s, y }, i) => {
+    const hedge = y === 0, n = hedge ? 4 : 3;
+    for (let k = 0; k < n; k++) {
+      const off = (k - (n - 1) / 2) * (hedge ? 0.62 : 0.45) * s;
+      grassList.push({ x: hedge ? x : x + off * 0.7, y, z: hedge ? z + off : z + ((k * 7) % 3 - 1) * 0.18 * s, ry: i * 1.7 + k * 2.1, s: (hedge ? 3.4 : 3.0) * s });
+    }
+  });
+  placeInstanced(scene, 'nature/Grass_Tuft', grassList, { glow: 0.9, cutout: true }).then((ok) => { if (ok) bushes.forEach(({ g }) => { g.visible = false; }); });
   // ---- cột đèn đường kiểu cổ có PointLight ----
+  // Gas_Street_Lamp.glb (đã dùng ở sân ngoài khác, dòng ~746) thay bản code khi nạp xong; code chỉ còn là
+  // khung chờ + đèn PointLight thật (model không tự phát sáng).
   const glass = new THREE.MeshBasicMaterial({ color: 0xf4efdc });
   const lampLights = [];
   for (const [lx, lz] of [[-1.4, -6.3], [7.2, -0.2]]) {
+    const lampCodeStart = scene.children.length;
     box(iron, 0.34, 0.4, 0.34, lx, 0.2, lz);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 3.4, 8), iron); pole.position.set(lx, 2.0, lz); scene.add(pole);
     box(iron, 0.36, 0.06, 0.36, lx, 3.72, lz);
     const lan = new THREE.Mesh(unitBox, glass); lan.scale.set(0.26, 0.38, 0.26); lan.position.set(lx, 3.95, lz); scene.add(lan);
     const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.22, 4), iron); cap.position.set(lx, 4.25, lz); cap.rotation.y = Math.PI / 4; scene.add(cap);
+    const lampCode = scene.children.slice(lampCodeStart);
+    loadProp(VS + 'Gas_Street_Lamp').then((src) => { if (src) lampCode.forEach((o) => { o.visible = false; }); });
+    placeProp(scene, VS + 'Gas_Street_Lamp', { x: lx, z: lz, s: 1.0, glow: 0.35 });
     const light = new THREE.PointLight(0xe8e2cc, 12, 12, 1.3); light.position.set(lx, 3.9, lz); scene.add(light);
     lampLights.push(light);
   }
@@ -2545,7 +2952,19 @@ export function createCam2(renderer) {
   }
   bench(-1, -7.0); bench(1, -10.3);
 
+  // Đồ bảo tàng tải về: cổng vòm cuối hành lang, tranh treo tường, dây chắn, bệ + tượng
+  placeProp(scene, 'Arch', { z: -12.8, s: 1.07, glow: 0.3 });
+  placeProp(scene, 'Picture7', { x: HW - 0.07, y: 1.1, z: -8.4, ry: -Math.PI / 2, glow: 0.4 }); placeProp(scene, 'Picture7Image', { x: HW - 0.12, y: 1.14, z: -8.4, ry: -Math.PI / 2, glow: 0.5 });
+  placeProp(scene, 'Picture3', { x: -HW + 0.07, y: 0.8, z: -11.4, ry: Math.PI / 2, glow: 0.4 }); placeProp(scene, 'Picture3Image', { x: -HW + 0.12, y: 0.84, z: -11.4, ry: Math.PI / 2, glow: 0.5 });
+  placeProp(scene, 'RopeBarrier', { x: -1.7, z: -5.8, ry: Math.PI / 2, s: 1.3, glow: 0.4 });
+  placeProp(scene, 'RopeBarrier', { x: 1.7, z: -12.0, ry: Math.PI / 2, s: 1.3, glow: 0.4 });
+  placeProp(scene, 'Pedestal', { x: 1.75, z: -16.8, s: 1.3, glow: 0.4 }); placeProp(scene, 'Sculpture', { x: 1.75, y: 1.03, z: -16.8, s: 1.1, glow: 0.4 });
+
   // 2 Knight_Statue trên bệ, quay mặt ra lối đi (hơi về phía camera). Tĩnh: dựng một lần, render không đụng tới (Req 10.9).
+  // knight.glb (model Tripo, 1 mesh liền khối, không xương/không tách vũ khí, 31.601 tam giác thật — xem
+  // docs/perf/ASSET_AUDIT.csv) thay bản code dựng tay khi nạp được (xem loadProp('knight') dưới đây). Vì tượng
+  // là vật tĩnh không cần hoạt họa tay cầm vũ khí, khối liền này dùng được; bản code chỉ còn là fallback khi
+  // model tải lỗi. Hệ quả: 2 tượng (giáo/rìu) dùng chung đúng 1 mesh khi GLB nạp xong, không còn phân biệt vũ khí.
   const knightMats = createKnightMats();
   const handPos = new THREE.Vector3();
   function statue(s, z, kind) {
@@ -2564,6 +2983,9 @@ export function createCam2(renderer) {
     // lưỡi rìu dựng sẵn ở phía -x; với bệ phải (s = 1) xoay π để vẫn xòe về phía tường
     if (s > 0) k.weaponGroup.rotation.y = Math.PI;
     scene.add(k.weaponGroup);
+    // knight.glb (xuất lại, giảm mặt nhẹ ~237k) thay bản code khi nạp xong
+    loadProp('knight').then((src) => { if (src) { k.group.visible = false; k.weaponGroup.visible = false; } });
+    placeProp(scene, 'knight', { x, y: 1.06, z, ry: yaw, s: 1.8, glow: 0.35 });
     // đèn bệ cố định, không nằm trong danh sách nhấp nháy, không có chóp đèn (Req 10.8)
     const kl = new THREE.SpotLight(0xe6ece2, 22, 5, 0.42, 0.6, 1.5);
     kl.position.set(s * 1.0, 3.7, z + 0.9);
@@ -2572,6 +2994,7 @@ export function createCam2(renderer) {
   }
   statue(1, -2.2, 'spear'); statue(-1, -9.0, 'axe');
 
+  const fountainStart = scene.children.length;
   // bồn đá/đài phun nước giữa lối đi, sau mọi điểm CAM2_POSITIONS (z ≥ -13) để không che Wax_Figure
   const FZ = -15.2;
   add(new THREE.CylinderGeometry(0.98, 1.0, 0.08, 24), marbleMat, 0, 0.04, FZ);
@@ -2583,8 +3006,14 @@ export function createCam2(renderer) {
   add(new THREE.TorusGeometry(0.38, 0.03, 6, 18), marbleMat, 0, 1.47, FZ).rotation.x = Math.PI / 2;
   add(new THREE.SphereGeometry(0.08, 10, 8), marbleMat, 0, 1.58, FZ);
 
-  // bệ trưng bày có hộp kính ở giữa, phía sau bồn đá
+  const fountainCode = scene.children.slice(fountainStart);
+  loadProp('Fountain').then((src) => { if (src) fountainCode.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'Fountain', { x: 0, z: FZ, s: 0.0085, glow: 0.45 });
+
+  // bệ trưng bày có hộp kính ở giữa, phía sau bồn đá. Tách riêng khỏi fountainCode (lỗi cũ: biến cờ của
+  // Fountain từng vô tình kiểm soát luôn việc ẩn bệ này, không liên quan tới Fountain.glb).
   const PZ = -17.4;
+  const pedestalStart = scene.children.length;
   add(box(0.7, 1.05, 0.7), plinthMat, 0, 0.525, PZ);
   add(box(0.8, 0.06, 0.8), trimMat, 0, 1.08, PZ);
   const caseGeo = box(0.6, 0.55, 0.6);
@@ -2593,6 +3022,12 @@ export function createCam2(renderer) {
   edges.position.set(0, 1.385, PZ); scene.add(edges);
   add(new THREE.SphereGeometry(0.12, 12, 10), marbleMat, 0, 1.35, PZ).scale.set(0.85, 1.1, 0.9); // tượng bán thân nhỏ
   add(box(0.18, 0.12, 0.14), marbleMat, 0, 1.17, PZ);
+  // BustPedestal.glb (antique_classical_pedestal_stands_type_d, biến thể Austere 01, kích thước thật
+  // 0,61 × 0,854 × 0,61 m) thay khối bệ + hộp kính + tượng nhỏ dựng bằng code khi nạp xong.
+  const pedestalCode = scene.children.slice(pedestalStart);
+  loadProp('BustPedestal').then((src) => { if (src) pedestalCode.forEach((o) => { o.visible = false; }); });
+  placeProp(scene, 'BustPedestal', { x: 0, z: PZ, s: 1.2, glow: 0.4 });
+  placeProp(scene, 'Vitrine', { x: 0, z: PZ, s: 0.5, glow: 0.45 });
 
   // cửa đôi cuối hành lang
   add(box(1.9, 2.9, 0.12), frameMat, 0, 1.45, Z1 + 0.05);
@@ -2917,6 +3352,27 @@ export function createCam3(renderer) {
   add(box(RW * 2, 0.16, 0.12), trimMat, 0, WH - 0.08, -RW + 0.06); add(box(0.12, 0.16, RW * 2), trimMat, -RW + 0.06, WH - 0.08, 0);
   add(box(RW * 2, 0.03, 0.04), gildDeep, 0, 3.12, -RW + 0.02); add(box(0.04, 0.03, RW * 2), gildDeep, -RW + 0.02, 3.12, 0); // thanh treo tranh
 
+  // Bệ đá + bức tượng bảo tàng ở góc phòng, cạnh chân dung (đồ tải từ MuseumAsset)
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/Pedestal.glb').then((src) => {
+    if (!src) return;
+    const g = src.clone(true); g.scale.setScalar(1.3); g.position.set(2.7, 0, 2.7); scene.add(g);
+  });
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/Sculpture1.glb').then((src) => {
+    if (!src) return;
+    const g = src.clone(true); g.scale.setScalar(1.3); g.position.set(2.7, 1.03 * 1.3, 2.7); scene.add(g);
+  });
+  // Thêm đồ bảo tàng tải về: cột góc, ghế dài giữa phòng, bục + tượng có dây chắn, bàn kính kim cương, kim tự tháp, bảng triển lãm
+  placeProp(scene, 'Column', { x: -3.5, z: -3.5, s: 1.1, glow: 0.4 }); placeProp(scene, 'Column', { x: 3.5, z: -3.5, s: 1.1, glow: 0.4 });
+  placeProp(scene, 'Bench', { x: 0.3, z: 0.2, ry: 0.2, s: 1.2, glow: 0.4 });
+  placeProp(scene, 'StoneSlab', { x: -1.6, z: -1.3, s: 1, glow: 0.4 }); placeProp(scene, 'Sculpture', { x: -1.6, y: 0.12, z: -1.3, ry: 0.5, glow: 0.4 });
+  placeProp(scene, 'RopeBarrierFull', { x: -1.6, z: -1.3, s: 1.05, glow: 0.4 });
+  placeProp(scene, 'Table', { x: 1.1, z: -2.2, ry: 0.15, s: 1.3, glow: 0.4 });
+  placeProp(scene, 'GlassBox', { x: 1.1, y: 0.75, z: -2.2, ry: 0.15, s: 1, glow: 0.4 }); placeProp(scene, 'Diamond', { x: 1.1, y: 0.75, z: -2.2, s: 0.6, glow: 0.6 });
+  placeProp(scene, 'Piramid', { x: -3.3, z: 1.6, s: 0.8, glow: 0.4 });
+  placeProp(scene, 'ExhibitPanel2', { x: 0.7, z: -3.6, s: 1.2, glow: 0.4 });
+  const cornerLight = new THREE.SpotLight(0xd8e0d4, 16, 5, 0.55, 0.6, 1.4);
+  cornerLight.position.set(2.0, 3.4, 2.0); cornerLight.target.position.set(2.7, 1.4, 2.7); scene.add(cornerLight, cornerLight.target);
+
   // ---- 12 chân dung, mỗi bức một canvas riêng ----
   const maxAniso = renderer?.capabilities?.getMaxAnisotropy?.() ?? 4;
   const torusGeo = new THREE.TorusGeometry(0.5, 0.09, 8, 40), discGeo = new THREE.CircleGeometry(0.5, 40);
@@ -3084,6 +3540,24 @@ export function createCam3(renderer) {
   }
   rig.visible = false;
   let rigHost = null;
+  // Bóng ma bước ra từ bức tranh: nhân vật tải về (bà lão trùm đầu, chars/c11.glb) thay cho ma-nơ-canh dựng bằng code.
+  // Gốc rig = eo; phần dưới eo bị ép phẳng về eo để không lòi ra dưới khung tranh.
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/chars/c11.glb').then((src) => {
+    if (!src) return;
+    const g = src.clone(true);
+    const b0 = new THREE.Box3().setFromObject(g);
+    g.scale.setScalar(1.7 / Math.max(0.01, b0.max.y - b0.min.y));
+    const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
+    g.position.set(-c.x, -(b.min.y + 0.95), -c.z);
+    g.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+      o.material = o.material.clone();
+      if (o.material.map) { o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.55; }
+    });
+    const holder = bakeClampBelow(g, 0);
+    lean.group.visible = false;
+    rig.add(holder);
+  });
 
   // ---- ray đèn hình chữ L trên trần, 4 spotlight chiếu lên hai tường + 1 đèn ở góc ----
   const TR = -2.5, TY = WH - 0.05;
@@ -3203,48 +3677,255 @@ export function createCam3(renderer) {
 }
 
 // ====================== CAM 5: phòng bảo vệ nhìn từ góc trần (đêm 3) ======================
+// CAM 5 phải là CÙNG một phòng bảo vệ (createRoom), chỉ nhìn từ góc trần khác — không phải phòng dựng riêng.
+// Các hằng số dưới đây sao y kích thước/vị trí tường, sàn, bàn và cột CRT của createRoom để hai cảnh khớp nhau.
+const ROOM_W = 6.4, ROOM_FLOOR_Z = 0.3; // createRoom: wall(W=6.4,...), floor z=0.3, tường trước z=-2.2, tường sau z=2.8
+const DESK_POS = [0.2, 0, -1.45], DESK_RY = -0.08; // createRoom: desk.position/.rotation.y
+const STACK_POS = [1.15, 0, -1.8], STACK_RY = -0.38; // createRoom: stack (cột CRT 3x2)
 export function createCam5(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x040404);
   scene.fog = new THREE.Fog(0x040404, 5.6, 16.8); // +40% (Req 21.9)
+  // Góc trần phía sau-phải phòng, nhìn chéo bao quát ghế Minh, bàn, cột CRT và cả đường đi ma-nơ-canh (MQ_A/B/C)
+  // dùng trong cảnh kết thúc be2. Vị trí/hướng đã kiểm bằng chiếu NDC (|x|,|y| < 0,95 cho mọi điểm mốc) trước khi chốt,
+  // vì đây là camera "góc trần" duy nhất còn lại phục vụ cảnh bắt người — sai ở đây là mất cả cảnh kết thúc.
   const camera = new THREE.PerspectiveCamera(66, 16 / 9, 0.1, 30);
-  camera.position.set(-2.3, 2.6, 2.6);
-  camera.lookAt(0.3, 0.9, -1.0);
+  camera.position.set(2.7, 2.65, 2.55);
+  camera.lookAt(-0.4, 0.85, 0.75);
   const view = makeView(camera);
 
   const wallMat = new THREE.MeshStandardMaterial({ map: ctex(wallCanvas(), 3, 1), roughness: 1, color: 0xa8a0a0 });
   const mk = (w, h, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), wallMat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); };
-  mk(6, 2.8, 0, 1.4, -2.2, 0); mk(6, 2.8, -3, 1.4, 0.8, Math.PI / 2); mk(6, 2.8, 3, 1.4, 0.8, -Math.PI / 2);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshStandardMaterial({ map: ctex(floorCanvas(), 3, 3), roughness: 0.5 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 0.8); scene.add(floor);
+  mk(ROOM_W, 2.8, 0, 1.4, -2.2, 0); mk(5, 2.8, -3.2, 1.4, 0.3, Math.PI / 2); mk(5, 2.8, 3.2, 1.4, 0.3, -Math.PI / 2);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, 5), new THREE.MeshStandardMaterial({ map: ctex(floorCanvas(), 3, 2.5), roughness: 0.45 }));
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, ROOM_FLOOR_Z); scene.add(floor);
 
   const wood = new THREE.MeshStandardMaterial({ map: ctex(woodCanvas('#2c1a10'), 2, 1), roughness: 0.5 });
-  const top = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.08, 1.0), wood); top.position.set(0.2, 0.78, -1.5); scene.add(top);
-  const apron = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.74, 0.06), wood); apron.position.set(0.2, 0.4, -1.05); scene.add(apron);
-  // màn hình sáng nhấp nháy
+  const desk = new THREE.Group(); desk.position.set(...DESK_POS); desk.rotation.y = DESK_RY; scene.add(desk);
+  const top = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 1.3), wood); top.position.set(0, 0.78, 0); desk.add(top);
+  const apron = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.74, 0.06), wood); apron.position.set(0, 0.4, 0.6); desk.add(apron);
+  // Desk.glb cùng cách dùng với createRoom: thay phần mặt bàn chính, giữ diềm code làm viền dưới.
+  loadProp('Desk').then((src) => { if (src) top.visible = false; });
+  placeProp(scene, 'Desk', { parent: desk, x: 0, y: 0, z: -0.3, ry: Math.PI / 2, s: 1 });
+  // Cột CRT 3x2 cùng vị trí/góc xoay với createRoom (stack), chỉ hiển thị trạng thái sáng nhấp nháy (không cần feed riêng ở CAM 5).
   const scr = [];
-  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+  const stack = new THREE.Group(); stack.position.set(...STACK_POS); stack.rotation.y = STACK_RY; scene.add(stack);
+  const stackGrid = [[-0.7, 1.12], [0, 1.12], [0.7, 1.12], [-0.7, 1.7], [0, 1.7], [0.7, 1.7]];
+  for (const [x, y] of stackGrid) {
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.48, 0.3), new THREE.MeshStandardMaterial({ color: 0x1c1210, roughness: 0.6 }));
-    body.position.set(-0.4 + c * 0.64, 1.07 + r * 0.54, -1.75); scene.add(body);
+    body.position.set(x, y, 0); stack.add(body);
     const m = new THREE.MeshBasicMaterial({ color: 0xaecab8 });
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.36), m); s.position.set(-0.4 + c * 0.64, 1.08 + r * 0.54, -1.595); scene.add(s); scr.push(m);
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.36), m); s.position.set(x, y + 0.02, 0.155); stack.add(s); scr.push(m);
   }
   scene.add(new THREE.AmbientLight(0x54504e, 1.5));
-  const glow = new THREE.PointLight(0xb8d8d0, 8, 5, 1.6); glow.position.set(0.2, 1.4, -0.9); scene.add(glow);
-  const red = new THREE.PointLight(0xff1010, 3, 5, 1.8); red.position.set(-2.4, 2.5, -1.8); scene.add(red);
+  const glow = new THREE.PointLight(0xb8d8d0, 8, 5, 1.6); glow.position.set(0.9, 1.9, -1.4); scene.add(glow);
+  // Sách trên bàn: cùng vị trí với createRoom (-0.55; 0.82; -1.1). Không đặt Retro_Tv riêng ở đây —
+  // createRoom không có máy này trên bàn, chỉ có trong cột CRT (stack) phía trên.
+  placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5, glow: 0.4 });
+  // Đèn rọi góc phòng nơi Minh đứng hóa sáp sau khi bị bắt (chỉ sáng trong cảnh kết thúc)
+  const cornerSpot = new THREE.SpotLight(0xe8f0e4, 0, 9, 0.5, 0.5, 1.2);
+  cornerSpot.position.set(-1.8, 2.7, -0.2); cornerSpot.target.position.set(-2.75, 1.0, -1.9); scene.add(cornerSpot, cornerSpot.target);
+  const red = new THREE.PointLight(0xff1010, 3, 5, 1.8); red.position.set(-2.75, 2.5, -1.9); scene.add(red);
 
-  // Minh ngồi quay lưng về phía camera
-  const minh = new THREE.Group(); minh.position.set(0.2, 0, -0.1); scene.add(minh);
+  // Minh ngồi ở ghế bảo vệ, cùng vị trí ghế thật trong createRoom (-1.55, 0.52, 0.25), quay lưng về phía camera trần.
+  const minh = new THREE.Group(); minh.position.set(-1.55, 0, 0.25); scene.add(minh);
   const chairM = new THREE.MeshStandardMaterial({ color: 0x15100f, roughness: 0.6 });
   const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.5), chairM); seat.position.set(0, 0.5, 0); minh.add(seat);
   const cback = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.07), chairM); cback.position.set(0, 0.88, 0.25); minh.add(cback);
   const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), chairM); post.position.set(0, 0.25, 0); minh.add(post);
+  // Chair.glb (phóng 1,5 lần) thay ghế code; lưng ghế phía +z như bản code
+  loadProp('Chair').then((src) => { if (src) { seat.visible = false; cback.visible = false; post.visible = false; } });
+  placeProp(scene, 'Chair', { parent: minh, x: 0, z: 0.05, ry: 0, s: 1.5, glow: 0.3 });
+  // Minh dựng bằng code (ghế thấy luôn); khi model nhân viên bảo vệ nạp xong, ẩn khối code và thay bằng model thật.
   const jacket = new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 0.9 });
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 12), jacket); torso.position.set(0, 0.88, 0.05); torso.scale.z = 0.7; minh.add(torso);
   const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 8), jacket); shoulders.position.set(0, 1.16, 0.05); shoulders.scale.set(1.15, 0.45, 0.7); minh.add(shoulders);
   const head = new THREE.Group(); head.position.set(0, 1.32, 0.05); minh.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), new THREE.MeshStandardMaterial({ color: 0x1a120e, roughness: 1 })); hair.scale.set(0.95, 1.1, 1); head.add(hair);
   const cap = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 8, 0, 6.3, 0, 1.2), new THREE.MeshStandardMaterial({ color: 0x1a2030, roughness: 0.9 })); cap.position.y = 0.02; head.add(cap);
+  // guardRig: phần người của Minh (tách khỏi ghế) để cảnh bị ma-nơ-canh bắt đi kéo được.
+  const guardRig = new THREE.Group(); minh.add(guardRig);
+  [torso, shoulders, head].forEach((o) => guardRig.add(o));
+  // Vật liệu của Minh, để đổi dần sang màu tượng sáp.
+  const WAX = new THREE.Color(0xeeebe2);
+  const waxParts = [];
+  const GUARD_FWD = 1; // model security_male nhìn về +z (đổi thành -1 nếu thấy đùi gập ra sau)
+  const eyePos = new THREE.Vector3(-1.55, 1.2, 0.15); let guardG = null, guardPoseApi = null, guardPose = 'sit';
+  // Sau khi bị bắt đi, Minh đứng hóa sáp ở góc phòng phía sau bàn bên trái, nhìn về phía ghế.
+  // Phải nằm trong phòng thật (x ∈ [-3.2, 3.2], z ∈ [-2.2, 2.8]) — góc gần tường trái, phía sau bàn/cột CRT.
+  const CORNER = new THREE.Vector3(-2.75, 0, -1.9);
+  const cornerFace = Math.atan2(-(DESK_POS[0] - CORNER.x), -(DESK_POS[2] - CORNER.z)); // hướng nhìn: quay rig về phía bàn
+  const cornerRig = new THREE.Vector3(CORNER.x - minh.position.x, 0, CORNER.z - minh.position.z); // vị trí rig (con của minh)
+  const addWax = (m) => { if (m?.color) waxParts.push({ m, c0: m.color.clone(), map0: m.map || null, e0: m.emissive ? m.emissive.clone() : null }); };
+  [jacket, hair.material, cap.material].forEach(addWax);
+  function waxify(k) {
+    for (const p of waxParts) {
+      p.m.color.copy(p.c0).lerp(WAX, k);
+      if (p.m.emissive) { p.m.emissive.copy(p.e0).lerp(new THREE.Color(0x2a2924), k); }
+      const want = k > 0.5 ? null : p.map0;
+      if (p.m.map !== want) { p.m.map = want; p.m.needsUpdate = true; }
+      if (k > 0.5 && p.m.metalness != null) { p.m.metalness = 0; p.m.roughness = 0.5; }
+    }
+  }
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/security_male.glb').then((src) => {
+    if (!src) return;
+    const g = cloneSkinned(src);
+    g.updateMatrixWorld(true);
+    // Box3 của mesh có xương bị sai (mesh xoay -90 độ), nên đo chiều cao bằng xương đầu và bàn chân
+    const hy = findBone(g, 'Bip01 Head')?.getWorldPosition(new THREE.Vector3()).y ?? 1.6;
+    const fy = findBone(g, 'Bip01 L Foot')?.getWorldPosition(new THREE.Vector3()).y ?? 0.1;
+    const sc = 1.75 / Math.max(0.5, (hy - fy) * 1.1); // người thật cao ~1,75 m
+    // Tạo dáng ngồi trên xương (model gốc đang T-pose): tay buông, đùi hướng ra trước, cẳng chân rủ xuống.
+    // Làm khi g chưa đặt vào cảnh nên "thế giới" = hệ tọa độ model; model nhìn về +z.
+    const FWD = GUARD_FWD;
+    g.updateMatrixWorld(true);
+    const X = new THREE.Vector3(1, 0, 0);
+    const bones = []; g.traverse((o) => { if (o.isBone) bones.push(o); });
+    const snap = () => bones.map((b) => b.quaternion.clone());
+    const pel = findBone(g, 'Bip01 Pelvis');
+    const pelRestY = (pel?.getWorldPosition(new THREE.Vector3()).y ?? 0.9) * sc;
+    // dáng đứng: tay buông thẳng dọc thân
+    ['L', 'R'].forEach((s) => {
+      dropArm(findBone(g, `Bip01 ${s} UpperArm`), findBone(g, `Bip01 ${s} Hand`));
+      swingBone(findBone(g, `Bip01 ${s} Forearm`), X, -0.2 * FWD);
+    });
+    const standQ = snap();
+    // dáng ngồi: khuỷu gập, đùi ra trước, cẳng chân rủ xuống
+    ['L', 'R'].forEach((s) => {
+      swingBone(findBone(g, `Bip01 ${s} Forearm`), X, -0.7 * FWD);
+      swingBone(findBone(g, `Bip01 ${s} Thigh`), X, -Math.PI / 2 * FWD);
+      swingBone(findBone(g, `Bip01 ${s} Calf`), X, Math.PI / 2 * FWD);
+    });
+    swingBone(findBone(g, 'Bip01 Spine1'), X, -0.08 * FWD); // hơi gù
+    const sitQ = snap();
+    g.scale.setScalar(sc);
+    g.rotation.y = FWD > 0 ? Math.PI : 0; // quay mặt về phía màn hình (-z), lưng về camera
+    guardRig.add(g);
+    // đặt dáng + đặt xương chậu ngay trên gốc guardRig (ngồi: 0,62 m; đứng: chiều cao gốc)
+    guardPoseApi = {
+      set(kind) {
+        const q = kind === 'stand' ? standQ : sitQ;
+        bones.forEach((b, i) => b.quaternion.copy(q[i]));
+        guardRig.updateWorldMatrix(true, true);
+        if (pel) {
+          const pl = guardRig.worldToLocal(pel.getWorldPosition(new THREE.Vector3()));
+          g.position.x += 0 - pl.x; g.position.z += 0.04 - pl.z; g.position.y += (kind === 'stand' ? pelRestY : 0.62) - pl.y;
+          guardRig.updateWorldMatrix(true, true);
+        }
+        guardPose = kind;
+      },
+      head() { return findBone(g, 'Bip01 Head')?.getWorldPosition(new THREE.Vector3()); },
+    };
+    guardPoseApi.set('sit');    guardG = g;
+    g.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) { o.frustumCulled = false; o.material = o.material.clone(); addWax(o.material); } });
+    [torso, shoulders, hair, cap].forEach((o) => { o.visible = false; });
+  });
+
+  // Ma-nơ-canh đáng sợ đi vào bắt Minh (chỉ hiện trong kết thúc be2).
+  const mq = new THREE.Group(); mq.visible = false; scene.add(mq);
+  const mqFallback = createMannequin({ tall: 1.1, tone: 0xeeebe2, kind: 'gent' });
+  mq.add(mqFallback.group);
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/creepy_mannequin.glb').then((src) => {
+    if (!src) return;
+    const g = src.clone(true);
+    const b = new THREE.Box3().setFromObject(g);
+    const s = 1.75 / Math.max(0.01, b.max.y - b.min.y);
+    g.scale.setScalar(s);
+    g.position.set(-(b.min.x + b.max.x) / 2 * s, -b.min.y * s, -(b.min.z + b.max.z) / 2 * s);
+    g.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) { o.material = o.material.clone(); if (o.material.emissive) o.material.emissive.setRGB(0.12, 0.12, 0.11); } });
+    const pivot = new THREE.Group(); pivot.rotation.y = MQ_YAW; pivot.add(g);
+    mq.clear(); mq.add(pivot);
+  });
+  const MQ_YAW = 0; // chỉnh nếu mặt ma-nơ-canh không hướng về phía nó đi
+  // Đường đi dịch theo cùng offset với ghế Minh (Δx=-1.75, Δz=+0.35) để điểm chộp (MQ_B) vẫn đúng cạnh ghế thật.
+  const MQ_A = new THREE.Vector3(1.05, 0, 2.05), MQ_B = new THREE.Vector3(-0.8, 0, 0.45), MQ_C = new THREE.Vector3(1.55, 0, 1.25);
+  const mqFace = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+  function catchReset() {
+    if (guardRig.parent !== minh) minh.add(guardRig);
+    mq.visible = false; cornerSpot.intensity = 0; guardRig.position.set(0, 0, 0); guardRig.rotation.set(0, 0, 0); waxify(0); if (guardPoseApi && guardPose !== 'sit') guardPoseApi.set('sit');
+  }
+  // t: giây từ lúc bắt đầu kết thúc. 0-3,2 đi tới, 3,2-4 chộp, 4-5,4 kéo đi, từ 5,4 Minh ngồi lại, hóa sáp dần.
+  // Phòng tượng sáp (CAM 4) nối từ main.js; Minh sau khi bị bắt sẽ đứng yên ở WAX_SPOT trong phòng đó.
+  let waxRoom = null;
+  function linkWaxRoom(room) { waxRoom = room; }
+  const WAX_SPOT = new THREE.Vector3(-0.8, 0, -2.1);
+  const WAX_FACE = Math.atan2(-0.5, -0.86); // mặt hướng về phía camera CAM 4 (đang ở +x, +z)
+  const endCam4 = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 40);
+  endCam4.position.set(2.6, 4.7, 3.8); endCam4.lookAt(-0.2, 0.7, -1.7);
+  const povCam = new THREE.PerspectiveCamera(74, 16 / 9, 0.05, 30);
+  const povQ0 = new THREE.Quaternion(), povP0 = new THREE.Vector3();
+  function catchUpdate(t) {
+    const out = { cam: camera, eyelid: 0, caption: '', showRec: true };
+    red.intensity = 3 * (0.6 + 0.4 * Math.sin(t * 9)) + (t < 5.4 ? t * 0.8 : 0);
+    tall.group.visible = false;
+    const pos = new THREE.Vector3();
+    if (t < 5.4) {
+      mq.visible = true; cornerSpot.intensity = 0;
+      if (guardRig.parent !== minh) minh.add(guardRig);
+      if (guardPoseApi && guardPose !== 'sit') guardPoseApi.set('sit');
+      if (t < 3.2) {
+        const k = Math.floor(ease(t / 3.2) * 16) / 16; // chuyển động giật như tượng
+        pos.lerpVectors(MQ_A, MQ_B, k); mq.rotation.y = mqFace(MQ_A, MQ_B);
+        guardRig.position.set(0, 0, 0); guardRig.rotation.set(0, 0, 0);
+        head.rotation.y = Math.sin(t * 0.5) * 0.25 + Math.min(1, t / 3.2) * 0.8;
+      } else if (t < 4) {
+        const u = ease((t - 3.2) / 0.8);
+        pos.copy(MQ_B); mq.rotation.y = mqFace(MQ_B, new THREE.Vector3(0.2, 0, -0.1));
+        guardRig.position.set(0.1 * u, 0.1 * u, 0); guardRig.rotation.set(0, 0, -0.25 * u);
+      } else {
+        const u = ease(Math.min(1, (t - 4) / 1.4));
+        pos.lerpVectors(MQ_B, MQ_C, u); mq.rotation.y = mqFace(MQ_B, MQ_C);
+        const w = Math.min(1, u * 3);
+        guardRig.position.set(0.1 + (pos.x - 0.55 - 0.2 - 0.1) * w, 0.1 + 0.05 * w, (pos.z - 0.1 + 0.1) * w);
+        guardRig.rotation.set(0, 0, -0.25 - 1.1 * Math.min(1, u * 2.5));
+      }
+      mq.position.copy(pos); mq.position.y = Math.abs(Math.sin(t * 5)) * 0.015;
+    } else {
+      mq.visible = false;
+      // sau khi bị bắt đi: Minh bị lôi sang phòng tượng sáp (CAM 4) và đứng yên ở đó như một bức tượng
+      const host = waxRoom?.scene ?? scene;
+      if (guardRig.parent !== host) host.add(guardRig);
+      if (guardPoseApi && guardPose !== 'stand') guardPoseApi.set('stand');
+      if (waxRoom) { guardRig.position.copy(WAX_SPOT); guardRig.rotation.set(0, WAX_FACE, 0); out.scene = waxRoom.scene; out.camNo = 4; }
+      else { guardRig.position.copy(cornerRig); guardRig.rotation.set(0, cornerFace, 0); }
+      const fy = waxRoom ? WAX_FACE : cornerFace;
+      head.rotation.y = 0;
+      guardRig.updateWorldMatrix(true, true);
+      const hp = guardPoseApi?.head();
+      if (hp) eyePos.set(hp.x - Math.sin(fy) * 0.12, hp.y + 0.04, hp.z - Math.cos(fy) * 0.12);
+      const clamp01 = (v) => Math.min(1, Math.max(0, v));
+      waxify(ease(clamp01((t - 7.5) / 4.5))); // hóa sáp từ giây 7,5 đến 12
+      if (t < 9.6) {
+        // POV: Minh tỉnh dậy ở góc phòng, mở mắt từ từ, nhìn về chiếc ghế trống mà không nhúc nhích được
+        const tp = t - 5.6;
+        out.cam = povCam; out.showRec = false;
+        const open = ease(clamp01(tp / 1.4));
+        const blink = (c) => Math.max(0, 1 - Math.abs(tp - c) / 0.18) * 0.9;
+        out.eyelid = Math.min(1, (1 - open * 0.97) + Math.max(blink(2.4), blink(3.3)));
+        const tr = tp > 1.4 ? 0.0025 * Math.min(1, (tp - 1.4)) : 0; // cố cựa mà chỉ run nhẹ
+        povCam.position.set(eyePos.x + Math.sin(t * 41) * tr, eyePos.y + Math.sin(t * 2) * 0.004 + Math.cos(t * 37) * tr, eyePos.z);
+        povCam.lookAt(eyePos.x - Math.sin(fy) * 3 + Math.sin(t * 0.7) * 0.03, eyePos.y - 0.2, eyePos.z - Math.cos(fy) * 3);
+        povCam.fov = 74; povCam.updateProjectionMatrix();
+        out.caption = tp > 3.2 ? 'Cơ thể anh cứng lại. Anh không còn cảm thấy gì nữa.' : tp > 1.2 ? 'Minh tỉnh dậy. Anh không thể cử động.' : '';
+        povQ0.copy(povCam.quaternion); povP0.copy(povCam.position);
+      } else {
+        // kéo camera ra khỏi đầu Minh, lùi lên góc nhìn thứ ba (camera CAM 5) rồi thấy anh ta thành người sáp
+        const u = ease(clamp01((t - 9.6) / 3));
+        povCam.position.copy(eyePos); povCam.lookAt(eyePos.x - Math.sin(fy) * 3, eyePos.y - 0.2, eyePos.z - Math.cos(fy) * 3); povQ0.copy(povCam.quaternion); povP0.copy(eyePos);
+        // đích: góc camera CAM 4 (nếu đã nối phòng tượng sáp) hoặc camera CAM 5
+        const dest = waxRoom ? endCam4 : camera;
+        out.cam = povCam; out.showRec = u > 0.95;
+        povCam.position.lerpVectors(povP0, dest.position, u);
+        povCam.quaternion.slerpQuaternions(povQ0, dest.quaternion, u);
+        povCam.fov = lerp(74, dest.fov, u); povCam.updateProjectionMatrix();
+        out.eyelid = 0;
+        out.caption = t > 14 ? '' : t > 11 ? 'Một bức tượng nữa trong bảo tàng.' : '';
+        // tượng Minh đứng yên, không xoay, không dịch chuyển
+      }
+    }
+    if (location.hash.includes('dbgcam')) { out.cam = out.scene ? endCam4 : camera; out.eyelid = 0; out.showRec = true; }
+    return out;
+  }
 
   // tượng cao ngoằng đứng trong góc tối sau lưng Minh (xuất hiện khi có hiện tượng lạ)
   const tall = createMannequin({ tall: 1.45, tone: 0xb9b7ae, kind: 'gent' });
@@ -3269,7 +3950,7 @@ export function createCam5(renderer) {
     cctv.draw(active, roamFx.dark);
     return roamFx.dark; // độ tối khung, để main.js truyền cho makeMainCctv().render
   }
-  return { ...cctv, ...view, scene, render };
+  return { ...cctv, ...view, scene, render, catchUpdate, catchReset, linkWaxRoom };
 }
 
 

@@ -1,2 +1,11 @@
 node_modules
 dist
+
+# Model 3D goc qua 100MB (GitHub tu choi push) - giu tren dia, khong commit.
+# Xem asset-src/downloads_raw/MAPPING.md de biet nguon goc va ban da xu ly dang dung trong game.
+asset-src/downloads_raw/antique_classical_pedestal_stands_type_d.glb
+asset-src/downloads_raw/hollow_warrior__cursed_empty_knight_armor.glb
+asset-src/downloads_raw/medieval_axe.glb
+asset-src/downloads_raw/weathered_fluorescent_lightlamp_-_4096px2.glb
+asset-src/downloads_raw/generic_leather_glove.glb
+asset-src/downloads_raw/HorrorKit-V2.0/Mesh/GLB_GLTF/HorrorKit-2.0.glb

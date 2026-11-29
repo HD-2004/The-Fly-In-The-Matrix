@@ -9,7 +9,7 @@ export const ENDINGS = {
     text: 'Hết giờ. Anh chưa tìm đủ bất thường.',
   },
   be2: {
-    duration: 9, glitch: false, title: 'BAD ENDING',
+    duration: 15.5, glitch: false, title: 'BAD ENDING',
     text: 'Khi mở mắt ra, Minh đã trở thành một người sáp. Một bức tượng nữa trong bảo tàng.',
   },
   good: {
@@ -46,14 +46,22 @@ export function drawEnding(ctx, kind, t, assets) {
   return t >= ENDINGS[kind].duration;
 }
 
+// Phase 12.1 be1 (New GAME Fix.md): cấu trúc "look, delay, reveal" (tham khảo nguyên tắc chung về timing
+// jumpscare, không chép tài sản cụ thể) — cho một khoảnh khắc trông như bình thường trước khi lộ ra vấn đề,
+// thay vì glitch + mặt phình to ngay từ đầu. Vẫn giữ nguyên ENDINGS.be1.duration = 2,6s (không đổi gameplay).
 function drawBe1(ctx, t) {
-  staticNoise(ctx, Math.floor(t * 30), 200, 0.35);
-  if (t > 0.3) {
-    const e = Math.min(1, (t - 0.3) / 0.9);
-    const size = 60 + e * e * e * 430;
-    const shake = (1 - e) * 0 + Math.sin(t * 90) * 6 * e;
-    drawFace(ctx, W / 2 + shake, H / 2 + 30, size, t);
+  if (t < 0.5) {
+    // "Look": màn hình gần như bình thường, chỉ tối dần — người chơi vẫn tưởng là màn hình tắt thường
+    ctx.fillStyle = `rgba(10,10,10,${Math.min(1, t * 2)})`; ctx.fillRect(0, 0, W, H);
+    staticNoise(ctx, Math.floor(t * 30), 40, 0.08); // nhiễu rất nhẹ, "lời giải thích bình thường có vẻ đủ"
+    return;
   }
+  // "Delay -> Reveal": từ 0,5s, nhiễu tăng dần và khuôn mặt xuất hiện — chứng minh lời giải thích bình thường không đủ
+  staticNoise(ctx, Math.floor(t * 30), 200, 0.35);
+  const e = Math.min(1, (t - 0.5) / 0.7);
+  const size = 60 + e * e * e * 430;
+  const shake = Math.sin(t * 90) * 6 * e;
+  drawFace(ctx, W / 2 + shake, H / 2 + 30, size, t);
   const g = ctx.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 800);
   g.addColorStop(0, 'rgba(139,0,0,0)'); g.addColorStop(1, 'rgba(139,0,0,0.65)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);

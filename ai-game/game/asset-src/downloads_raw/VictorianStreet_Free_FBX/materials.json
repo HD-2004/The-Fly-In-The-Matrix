@@ -1,0 +1,218 @@
+{
+ "Brick_London_Stock": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.015,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Brick_Red_Sooty": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.015,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Stone_Limestone": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.006,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Stone_Granite": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.006,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Stone_Flagstone": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.012,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Cobble_Setts": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.006,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Plaster_Whitewash_Dirty": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.006,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Mud_Wet": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.01,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Glass_Etched": {
+  "mode": "transparent",
+  "emission": null,
+  "parallax": 0.0,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": true
+ },
+ "Wood_Oak_Old": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.002,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Wood_Pine_Rough": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.004,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Wood_Floorboards_Worn": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.006,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Wood_Painted_Green_Old": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.002,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Wood_Painted_Black_Old": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.002,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Wood_Wet_Rotten": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.01,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Cast_Iron_Black": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.002,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Cast_Iron_Rusty": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.004,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Wrought_Iron": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.003,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Metal_Brass_Tarnished": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.0,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Canvas_Sack": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.002,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Rope_Hemp": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.002,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Coal": {
+  "mode": "opaque",
+  "emission": null,
+  "parallax": 0.02,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": false
+ },
+ "Glass_Old_Wavy": {
+  "mode": "transparent",
+  "emission": null,
+  "parallax": 0.0,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": true
+ },
+ "Glass_Frosted": {
+  "mode": "transparent",
+  "emission": null,
+  "parallax": 0.0,
+  "scroll": null,
+  "hasEmission": false,
+  "hasAlpha": true
+ },
+ "Gas_Flame": {
+  "mode": "fade",
+  "emission": [
+   1.0,
+   0.72,
+   0.35,
+   4.0
+  ],
+  "parallax": 0.0,
+  "scroll": null,
+  "hasEmission": true,
+  "hasAlpha": true
+ },
+ "Water_Murky": {
+  "mode": "fade",
+  "emission": null,
+  "parallax": 0.0,
+  "scroll": [
+   0.0,
+   0.08
+  ],
+  "hasEmission": false,
+  "hasAlpha": true
+ }
+}
