@@ -725,6 +725,18 @@ function frame(now) {
     $('#paraSec').textContent = Math.ceil(game.paralysis ?? 0);
   }
 
+  // Người chơi (Minh) run sợ khi có ma trong phòng bảo vệ: tượng cao sau lưng (đêm 3) hoặc Roaming_Scare ở CAM 5.
+  // Ở phòng/quay lưng thì rung camera 3D; ở Monitor_View thì rung cả khung hình (xem cuối hàm).
+  {
+    const playingNow = game.status === 'playing';
+    const roam5 = playingNow && game.roam?.active?.cam === 5 ? game.roam.active : null;
+    const tallV = game.night === 3 && playingNow ? game.visibility(5) : 0;
+    const fear = Math.max(
+      tallV > 0.3 ? 0.35 + 0.4 * tallV : 0,
+      roam5 ? (roam5.lunging != null ? 1 : roam5.approach != null ? 0.5 + 0.2 * roam5.approach : 0.3) : 0,
+    );
+    fearShake += (fear - fearShake) * (1 - Math.exp(-(fear > fearShake ? 10 : 3) * dt));
+  }
   // góc nhìn phòng bảo vệ (bản 3D): xoay theo chuột, quay đầu 180 độ khi bấm nút
   if (use3d && (mode === 'room' || mode === 'rear')) {
     camXTarget = Math.max(-250, Math.min(250, camXTarget));
@@ -735,15 +747,6 @@ function frame(now) {
     look3d.yaw += (yawT - look3d.yaw) * a7;
     look3d.pitch += (pitchT - look3d.pitch) * a7;
     look3d.turn += (turnT - look3d.turn) * a5;
-    // Minh run sợ khi có ma trong phòng bảo vệ: tượng cao sau lưng (đêm 3) hoặc Roaming_Scare ở CAM 5.
-    const playingNow = game.status === 'playing';
-    const roam5 = playingNow && game.roam?.active?.cam === 5 ? game.roam.active : null;
-    const tallV = game.night === 3 && playingNow ? game.visibility(5) : 0;
-    const fear = Math.max(
-      tallV > 0.3 ? 0.35 + 0.4 * tallV : 0,
-      roam5 ? (roam5.lunging != null ? 1 : roam5.approach != null ? 0.5 + 0.2 * roam5.approach : 0.3) : 0,
-    );
-    fearShake += (fear - fearShake) * (1 - Math.exp(-(fear > fearShake ? 10 : 3) * dt));
     room3d.look(look3d.yaw, look3d.pitch, look3d.turn, paused ? 0 : fearShake);
     const tall = game.night === 3 && game.status === 'playing' && game.visibility(5) > 0.3;
     room3d.update(elapsed, { alerts: game.alerts, tall });
@@ -813,6 +816,14 @@ function frame(now) {
   u.time.value = elapsed; u.noise.value = Math.min(1, fx.noise + 0.03);
   u.flash.value = fx.flash; u.red.value = fx.red; u.shake.value = fx.noise;
   u.calm.value = mode === 'monitor' ? 1 : 0; // CRT nhẹ hơn ở Monitor_View (Req 18.1)
+  // Monitor_View: rung cả khung hình như Minh run (phóng 4% để không lộ mép đen)
+  const fs = mode === 'monitor' && !paused ? fearShake : 0;
+  if (fs > 0.001) {
+    const k = fs * 0.012;
+    post.position.set((Math.sin(elapsed * 47) + Math.sin(elapsed * 31.7)) * k, (Math.sin(elapsed * 53) + Math.cos(elapsed * 37.3)) * k, 0);
+    post.rotation.z = Math.sin(elapsed * 43) * 0.01 * fs;
+    post.scale.setScalar(1.04);
+  } else { post.position.set(0, 0, 0); post.rotation.z = 0; post.scale.setScalar(1); }
   if (mode !== 'ending' && cam5Dirty) { cams3d[5]?.catchReset?.(); cam5Dirty = false; end3d = false; }
   if ((mode !== 'ending' || end3d) && mode !== 'warning') {
     const scene = mode === 'monitor' || mode === 'ending' ? monScene : mode === 'rear' ? rearScene : roomScene;
