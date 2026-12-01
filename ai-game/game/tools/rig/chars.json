@@ -1,333 +1,352 @@
 {
-    "_default":  {
-                     "source":  "public/assets/chars/{id}.glb",
-                     "export":  "public/assets/rigged/{id}.glb",
-                     "class":  "A",
-                     "weights":  "auto",
-                     "smooth":  2,
-                     "dress":  false,
-                     "fit":  {
-                                 "shoulder_below_neck":  0.045,
-                                 "shoulder_half":  0.115,
-                                 "hip_z":  0.52,
-                                 "hip_half":  0.055,
-                                 "knee_z":  0.285,
-                                 "ankle_z":  0.045,
-                                 "upper_arm":  0.186,
-                                 "forearm":  0.146,
-                                 "hand":  0.108,
-                                 "arm_out":  0.012,
-                                 "elbow_back":  0.0,
-                                 "foot_len":  0.085
-                             },
-                     "walk":  {
-                                  "leg":  0.42,
-                                  "knee":  0.75,
-                                  "arm":  0.35,
-                                  "bob":  0.012
-                              }
-                 },
-    "c00":  {
-                "class":  "A",
-                "pose":  [
-                             [
-                                 "Chest",
-                                 "X",
-                                 0.1
-                             ],
-                             [
-                                 "Head",
-                                 "X",
-                                 0.1
-                             ],
-                             [
-                                 "Head",
-                                 "Z",
-                                 -0.16
-                             ],
-                             [
-                                 "Pelvis",
-                                 "Y",
-                                 -0.04
-                             ],
-                             [
-                                 "Thigh_R",
-                                 "X",
-                                 -0.1
-                             ],
-                             [
-                                 "Shin_R",
-                                 "X",
-                                 0.18
-                             ]
-                         ]
-            },
-    "c02":  {
-                "dress":  true,
-                "class":  "D",
-                "prox":  0.03,
-                "prox_it":  12
-            },
-    "c03":  {
-                "dress":  true,
-                "class":  "D",
-                "prox":  0.03,
-                "prox_it":  12
-            },
-    "c07":  {
-                "dress":  true,
-                "class":  "D",
-                "prox":  0.03,
-                "prox_it":  12,
-                "pose":  [
-                             [
-                                 "Pelvis",
-                                 "Z",
-                                 0.05
-                             ],
-                             [
-                                 "Chest",
-                                 "Z",
-                                 -0.06
-                             ],
-                             [
-                                 "Head",
-                                 "X",
-                                 0.06
-                             ],
-                             [
-                                 "Head",
-                                 "Y",
-                                 0.08
-                             ]
-                         ]
-            },
-    "c09":  {
-                "dress":  true,
-                "class":  "D"
-            },
-    "c05":  {
-                "dress":  true,
-                "class":  "D",
-                "pose":  [
-                             [
-                                 "Head",
-                                 "X",
-                                 0.26
-                             ],
-                             [
-                                 "Head",
-                                 "Z",
-                                 0.1
-                             ],
-                             [
-                                 "Chest",
-                                 "X",
-                                 0.04
-                             ]
-                         ]
-            },
-    "creepy_mannequin":  {
-                             "source":  "public/assets/props/creepy_mannequin.glb",
-                             "class":  "C",
-                             "weights":  "rigid",
-                             "fit":  {
-                                         "upper_arm":  0.135,
-                                         "forearm":  0.105,
-                                         "hand":  0.09
-                                     }
-                         },
-    "c02_axe":  {
-                    "source":  "public/assets/chars/c02.glb",
-                    "class":  "C",
-                    "weights":  "segment",
-                    "dress":  true,
-                    "prox":  0.012,
-                    "seg_soft":  3,
-                    "axe":  {
-                                "rest":  {
-                                             "UpperArm_R":  -0.7,
-                                             "Forearm_R":  -0.6,
-                                             "UpperArm_L":  0.05,
-                                             "Forearm_L":  -0.1
-                                         },
-                                "raise":  {
-                                              "UpperArm_R":  -1.9,
-                                              "Forearm_R":  -0.2,
-                                              "Spine":  -0.1,
-                                              "Chest":  -0.1
-                                          },
-                                "low":  0.32
-                            }
-                },
-    "c03_axe":  {
-                    "source":  "public/assets/chars/c03.glb",
-                    "class":  "C",
-                    "weights":  "segment",
-                    "dress":  true,
-                    "prox":  0.012,
-                    "seg_soft":  2,
-                    "axe":  {
-                                "low":  0.32,
-                                "rest":  {
-                                             "UpperArm_R":  -0.7,
-                                             "Forearm_R":  -0.6
-                                         },
-                                "raise":  {
-                                              "UpperArm_R":  -1.9,
-                                              "Forearm_R":  -0.2,
-                                              "Spine":  -0.1,
-                                              "Chest":  -0.1
-                                          }
-                            }
-                },
-    "c01_axe":  {
-                    "source":  "public/assets/chars/c01.glb",
-                    "class":  "C",
-                    "weights":  "segment",
-                    "dress":  true,
-                    "prox":  0.012,
-                    "seg_soft":  2,
-                    "axe":  {
-                                "low":  0.32,
-                                "rest":  {
-                                             "UpperArm_R":  -0.7,
-                                             "Forearm_R":  -0.6
-                                         },
-                                "raise":  {
-                                              "UpperArm_R":  -1.9,
-                                              "Forearm_R":  -0.2,
-                                              "Spine":  -0.1,
-                                              "Chest":  -0.1
-                                          }
-                            }
-                },
-    "c09_axe":  {
-                    "source":  "public/assets/chars/c09.glb",
-                    "class":  "C",
-                    "weights":  "segment",
-                    "dress":  true,
-                    "prox":  0.012,
-                    "seg_soft":  2,
-                    "axe":  {
-                                "low":  0.32,
-                                "rest":  {
-                                             "UpperArm_R":  -0.7,
-                                             "Forearm_R":  -0.6
-                                         },
-                                "raise":  {
-                                              "UpperArm_R":  -1.9,
-                                              "Forearm_R":  -0.2,
-                                              "Spine":  -0.1,
-                                              "Chest":  -0.1
-                                          }
-                            }
-                },
-    "c08":  {
-                "pose":  [
-                             [
-                                 "Pelvis",
-                                 "Y",
-                                 -0.04
-                             ],
-                             [
-                                 "Chest",
-                                 "Y",
-                                 0.05
-                             ],
-                             [
-                                 "Head",
-                                 "X",
-                                 0.22
-                             ],
-                             [
-                                 "Head",
-                                 "Z",
-                                 -0.12
-                             ],
-                             [
-                                 "Thigh_L",
-                                 "X",
-                                 -0.1
-                             ],
-                             [
-                                 "Shin_L",
-                                 "X",
-                                 0.18
-                             ]
-                         ]
-            },
-    "c10":  {
-                "pose":  [
-                             [
-                                 "Chest",
-                                 "X",
-                                 0.12
-                             ],
-                             [
-                                 "Head",
-                                 "X",
-                                 0.1
-                             ],
-                             [
-                                 "Pelvis",
-                                 "Y",
-                                 0.04
-                             ],
-                             [
-                                 "Thigh_L",
-                                 "X",
-                                 -0.16
-                             ],
-                             [
-                                 "Shin_L",
-                                 "X",
-                                 0.26
-                             ],
-                             [
-                                 "Foot_L",
-                                 "X",
-                                 -0.1
-                             ]
-                         ]
-            },
-    "c04":  {
-                "pose":  [
-                             [
-                                 "Pelvis",
-                                 "Y",
-                                 0.05
-                             ],
-                             [
-                                 "Chest",
-                                 "Y",
-                                 -0.06
-                             ],
-                             [
-                                 "Head",
-                                 "Z",
-                                 0.22
-                             ],
-                             [
-                                 "Head",
-                                 "Y",
-                                 0.06
-                             ],
-                             [
-                                 "Thigh_R",
-                                 "X",
-                                 -0.12
-                             ],
-                             [
-                                 "Shin_R",
-                                 "X",
-                                 0.22
-                             ],
-                             [
-                                 "Foot_R",
-                                 "X",
-                                 -0.1
-                             ]
-                         ]
-            }
+  "_default": {
+    "source": "public/assets/chars/{id}.glb",
+    "export": "public/assets/rigged/{id}.glb",
+    "class": "A",
+    "weights": "auto",
+    "smooth": 2,
+    "dress": false,
+    "fit": {
+      "shoulder_below_neck": 0.045,
+      "shoulder_half": 0.115,
+      "hip_z": 0.52,
+      "hip_half": 0.055,
+      "knee_z": 0.285,
+      "ankle_z": 0.045,
+      "upper_arm": 0.186,
+      "forearm": 0.146,
+      "hand": 0.108,
+      "arm_out": 0.012,
+      "elbow_back": 0.0,
+      "foot_len": 0.085
+    },
+    "walk": {
+      "leg": 0.42,
+      "knee": 0.75,
+      "arm": 0.35,
+      "bob": 0.012
+    }
+  },
+  "c00": {
+    "class": "A",
+    "pose": [
+      [
+        "Chest",
+        "X",
+        0.1
+      ],
+      [
+        "Head",
+        "X",
+        0.1
+      ],
+      [
+        "Head",
+        "Z",
+        -0.16
+      ],
+      [
+        "Pelvis",
+        "Y",
+        -0.04
+      ],
+      [
+        "Thigh_R",
+        "X",
+        -0.1
+      ],
+      [
+        "Shin_R",
+        "X",
+        0.18
+      ]
+    ]
+  },
+  "c02": {
+    "dress": true,
+    "class": "D",
+    "prox": 0.03,
+    "prox_it": 12
+  },
+  "c03": {
+    "dress": true,
+    "class": "D",
+    "prox": 0.03,
+    "prox_it": 12
+  },
+  "c07": {
+    "dress": true,
+    "class": "D",
+    "prox": 0.03,
+    "prox_it": 12,
+    "pose": [
+      [
+        "Pelvis",
+        "Z",
+        0.05
+      ],
+      [
+        "Chest",
+        "Z",
+        -0.06
+      ],
+      [
+        "Head",
+        "X",
+        0.06
+      ],
+      [
+        "Head",
+        "Y",
+        0.08
+      ]
+    ]
+  },
+  "c09": {
+    "dress": true,
+    "class": "D"
+  },
+  "c05": {
+    "dress": true,
+    "class": "D",
+    "pose": [
+      [
+        "Head",
+        "X",
+        0.26
+      ],
+      [
+        "Head",
+        "Z",
+        0.1
+      ],
+      [
+        "Chest",
+        "X",
+        0.04
+      ]
+    ]
+  },
+  "creepy_mannequin": {
+    "source": "public/assets/props/creepy_mannequin.glb",
+    "class": "C",
+    "weights": "rigid",
+    "fit": {
+      "upper_arm": 0.135,
+      "forearm": 0.105,
+      "hand": 0.09
+    }
+  },
+  "c02_axe": {
+    "source": "public/assets/chars/c02.glb",
+    "class": "C",
+    "weights": "segment",
+    "dress": true,
+    "prox": 0.012,
+    "seg_soft": 3,
+    "axe": {
+      "rest": {
+        "UpperArm_R": -0.7,
+        "Forearm_R": -0.6,
+        "UpperArm_L": 0.05,
+        "Forearm_L": -0.1
+      },
+      "raise": {
+        "UpperArm_R": -1.9,
+        "Forearm_R": -0.2,
+        "Spine": -0.1,
+        "Chest": -0.1
+      },
+      "low": 0.32
+    }
+  },
+  "c03_axe": {
+    "source": "public/assets/chars/c03.glb",
+    "class": "C",
+    "weights": "segment",
+    "dress": true,
+    "prox": 0.012,
+    "seg_soft": 2,
+    "axe": {
+      "low": 0.32,
+      "rest": {
+        "UpperArm_R": -0.7,
+        "Forearm_R": -0.6
+      },
+      "raise": {
+        "UpperArm_R": -1.9,
+        "Forearm_R": -0.2,
+        "Spine": -0.1,
+        "Chest": -0.1
+      }
+    }
+  },
+  "c01_axe": {
+    "source": "public/assets/chars/c01.glb",
+    "class": "C",
+    "weights": "segment",
+    "dress": true,
+    "prox": 0.012,
+    "seg_soft": 2,
+    "axe": {
+      "low": 0.32,
+      "rest": {
+        "UpperArm_R": -0.7,
+        "Forearm_R": -0.6
+      },
+      "raise": {
+        "UpperArm_R": -1.9,
+        "Forearm_R": -0.2,
+        "Spine": -0.1,
+        "Chest": -0.1
+      }
+    }
+  },
+  "c09_axe": {
+    "source": "public/assets/chars/c09.glb",
+    "class": "C",
+    "weights": "segment",
+    "dress": true,
+    "prox": 0.012,
+    "seg_soft": 2,
+    "axe": {
+      "low": 0.32,
+      "rest": {
+        "UpperArm_R": -0.7,
+        "Forearm_R": -0.6
+      },
+      "raise": {
+        "UpperArm_R": -1.9,
+        "Forearm_R": -0.2,
+        "Spine": -0.1,
+        "Chest": -0.1
+      }
+    }
+  },
+  "c08": {
+    "pose": [
+      [
+        "Pelvis",
+        "Y",
+        -0.04
+      ],
+      [
+        "Chest",
+        "Y",
+        0.05
+      ],
+      [
+        "Head",
+        "X",
+        0.22
+      ],
+      [
+        "Head",
+        "Z",
+        -0.12
+      ],
+      [
+        "Thigh_L",
+        "X",
+        -0.1
+      ],
+      [
+        "Shin_L",
+        "X",
+        0.18
+      ]
+    ]
+  },
+  "c10": {
+    "pose": [
+      [
+        "Chest",
+        "X",
+        0.12
+      ],
+      [
+        "Head",
+        "X",
+        0.1
+      ],
+      [
+        "Pelvis",
+        "Y",
+        0.04
+      ],
+      [
+        "Thigh_L",
+        "X",
+        -0.16
+      ],
+      [
+        "Shin_L",
+        "X",
+        0.26
+      ],
+      [
+        "Foot_L",
+        "X",
+        -0.1
+      ]
+    ]
+  },
+  "c04": {
+    "pose": [
+      [
+        "Pelvis",
+        "Y",
+        0.05
+      ],
+      [
+        "Chest",
+        "Y",
+        -0.06
+      ],
+      [
+        "Head",
+        "Z",
+        0.22
+      ],
+      [
+        "Head",
+        "Y",
+        0.06
+      ],
+      [
+        "Thigh_R",
+        "X",
+        -0.12
+      ],
+      [
+        "Shin_R",
+        "X",
+        0.22
+      ],
+      [
+        "Foot_R",
+        "X",
+        -0.1
+      ]
+    ]
+  },
+  "Mandela_L": {
+    "source": "public/assets/props/Mandela_L.glb",
+    "export": "public/assets/rigged/Mandela_L.glb",
+    "class": "A",
+    "dress": false
+  },
+  "Mandela_R": {
+    "source": "public/assets/props/Mandela_R.glb",
+    "export": "public/assets/rigged/Mandela_R.glb",
+    "class": "A",
+    "dress": false
+  },
+  "Ghost_Girl": {
+    "source": "public/assets/props/Ghost_Girl.glb",
+    "export": "public/assets/rigged/Ghost_Girl.glb",
+    "class": "A",
+    "dress": true,
+    "ground": true
+  }
 }

@@ -2550,7 +2550,7 @@ function makeMonsterFigure(def) {
   const head = new THREE.Object3D(); head.position.set(def.face[0], def.face[1] - 0.09, def.face[2]); outer.add(head);
   const mats = new Set(); let mixer = null, cur = null, disposed = false, curOpacity = 1; const actions = {};
   const apply = () => { outer.visible = curOpacity > 0.01 && (mats.size > 0); mats.forEach((m) => { m.opacity = curOpacity; }); };
-  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/' + def.glb + '.glb').then((src) => {
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/' + (def.dir || 'props') + '/' + def.glb + '.glb').then((src) => {
     if (!src || disposed) return;
     const g = cloneSkinned(src);
     g.scale.setScalar(def.scale);
@@ -2584,8 +2584,8 @@ function makeMonsterFigure(def) {
 // The Rake (CAM 1, sân): đi tuần trong sân, bị nhìn thì chạy tới rồi nhảy vào ống kính. Mandela trái/phải: CAM 2 / CAM 3.
 const ROAM_MONSTERS = {
   rake: { glb: 'Rake', scale: 2.8, yaw: 0, face: [0, 1.4, 0.9], depth: 0.25, glow: 0.7, patrol: [1.4, 1.2] },
-  mandelaL: { glb: 'Mandela_L', scale: 1, yaw: 0, face: [0, 1.62, 0.12], depth: 0.14, glow: 0.6 },
-  mandelaR: { glb: 'Mandela_R', scale: 1, yaw: 0, face: [0, 1.62, 0.14], depth: 0.16, glow: 0.6 },
+  mandelaL: { glb: 'Mandela_L', dir: 'rigged', scale: 1, yaw: 0, face: [0, 1.62, 0.12], depth: 0.14, glow: 0.6 },
+  mandelaR: { glb: 'Mandela_R', dir: 'rigged', scale: 1, yaw: 0, face: [0, 1.62, 0.14], depth: 0.16, glow: 0.6 },
 };
 
 function makeRoamFigure(scene, camera, spot, seed, renderer, monster = null) {
@@ -2680,6 +2680,7 @@ function makeRoamFigure(scene, camera, spot, seed, renderer, monster = null) {
       const a = roam.approach;
       const k = a == null ? 0 : roamStepsDone(a);
       place(STEP_FACE[k], STEP_QUAT[k]);
+      if (mon) fig.play(a == null ? 'Idle' : 'Walk', performance.now() / 1000);
       if (a != null) OUT.dark = roamDark(a);
       return OUT;
     }
@@ -2690,6 +2691,7 @@ function makeRoamFigure(scene, camera, spot, seed, renderer, monster = null) {
       q.slerpQuaternions(STEP_QUAT[4], hitQuat, Math.min(1, u * 1.6));
       face.lerpVectors(STEP_FACE[4], hitFace, k);
       place(face, q);
+      if (mon) fig.play('Lunge', L);
       return OUT;
     }
     // Lunge_Hold: mặt phủ kín khung, rung nhẹ, phóng to chậm (thân 3D ẩn, plane đã che toàn bộ)
@@ -2697,6 +2699,7 @@ function makeRoamFigure(scene, camera, spot, seed, renderer, monster = null) {
       const tj = L * 60, cr = _roamR.setFromMatrixColumn(camera.matrixWorld, 0), cu = _roamU.setFromMatrixColumn(camera.matrixWorld, 1);
       face.copy(hitFace).addScaledVector(cr, Math.sin(tj * 1.7) * 0.012).addScaledVector(cu, Math.cos(tj * 2.3) * 0.01);
       place(face, hitQuat);
+      fig.play('Lunge', LUNGE_HIT + (L - LUNGE_HIT) * 0.5);
       return OUT;
     }
     fig.setOpacity(0);
@@ -3766,24 +3769,25 @@ export function createCam3(renderer) {
   }
   rig.visible = false;
   let rigHost = null;
-  // Bóng ma bước ra từ bức tranh: cô gái váy trắng dính máu (props/Ghost_Girl.glb) thay cho ma-nơ-canh dựng bằng code.
-  // Gốc rig = eo; phần dưới eo bị ép phẳng về eo để không lòi ra dưới khung tranh. Model nhìn về +x nên xoay -90° về +z.
-  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/Ghost_Girl.glb').then((src) => {
+  // Bóng ma bước ra từ bức tranh: cô gái váy trắng dính máu (rigged/Ghost_Girl.glb, có xương + clip Idle/Walk/Reach).
+  // Gốc rig = eo; phần dưới eo bị cắt bằng mặt phẳng clip để không lòi ra dưới khung tranh.
+  let ghostMixer = null, ghostCur = null; const ghostActs = {}; const ghostPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  renderer.localClippingEnabled = true;
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/rigged/Ghost_Girl.glb').then((src) => {
     if (!src) return;
-    const g0 = src.clone(true);
-    const b0 = new THREE.Box3().setFromObject(g0);
-    g0.scale.setScalar(1.7 / Math.max(0.01, b0.max.y - b0.min.y));
-    const g = new THREE.Group(); g.add(g0); g.rotation.y = -Math.PI / 2; g.updateMatrixWorld(true);
-    const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
-    g.position.set(-c.x, -(b.min.y + 0.95), -c.z);
+    const g0 = cloneSkinned(src);
+    g0.scale.setScalar(1.7); // model rigged cao 1,0 m, chân ở y = 0
+    const g = new THREE.Group(); g.add(g0); g.position.y = -0.95;
     g.traverse((o) => {
+      if (o.isSkinnedMesh) o.frustumCulled = false;
       if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
-      o.material = o.material.clone();
-      if (o.material.map) { o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.55; }
+      o.material = o.material.clone(); o.material.clippingPlanes = [ghostPlane];
+      if (o.material.map && o.material.isMeshStandardMaterial) { o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.55; }
     });
-    const holder = bakeClampBelow(g, 0);
+    ghostMixer = new THREE.AnimationMixer(g0);
+    for (const c of src.animations || []) ghostActs[c.name] = ghostMixer.clipAction(c);
     lean.group.visible = false;
-    rig.add(holder);
+    rig.add(g);
   });
 
   // ---- ray đèn hình chữ L trên trần, 4 spotlight chiếu lên hai tường + 1 đèn ở góc ----
@@ -3878,6 +3882,11 @@ export function createCam3(renderer) {
       // eo ở mép dưới khung, nhô dọc pháp tuyến tường (+z của group) và nghiêng người ra phòng
       rig.position.set(0, -a.h * (a.oval ? 0.4 : 0.48), 0.04 + 0.3 * e * rig.scale.x);
       rig.rotation.set(0.5 * e, 0, 0.08 * s * e);
+      if (ghostMixer) { // Walk khi đang bước ra, Idle khi đứng; thời gian tất định theo t
+        const act = ghostActs[active && e > 0.05 ? 'Walk' : 'Idle'];
+        if (act) { if (ghostCur !== act) { ghostMixer.stopAllAction(); act.play(); ghostCur = act; } const d = act.getClip().duration; act.time = ((t * 0.9) % d + d) % d; ghostMixer.update(0); }
+        rig.updateMatrixWorld(true); ghostPlane.set(new THREE.Vector3(0, 1, 0), 0).applyMatrix4(rig.matrixWorld);
+      }
       lean.head.rotation.set(lerp(0, -0.8, e) + 0.18 * c * e, 0.45 * s * e, 0.3 * c * e); // ngẩng lên, lắc đầu
       for (const [side, sx] of [['R', 1], ['L', -1]]) {
         const { sh, el, hand } = lean.arms[side], ph = side === 'R' ? 0 : Math.PI;

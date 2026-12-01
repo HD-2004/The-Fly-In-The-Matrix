@@ -31,10 +31,15 @@ for o in bpy.context.scene.objects:
     else:
         o.select_set(False)
 with bpy.context.temp_override(active_object=meshes[0], selected_editable_objects=meshes, selected_objects=meshes):
-    for o in meshes: o.parent = None
+    for o in meshes:
+        mw = o.matrix_world.copy(); o.parent = None; o.matrix_world = mw  # giu phep bien doi cua node cha (model Sketchfab xoay -90 X)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     if len(meshes) > 1: bpy.ops.object.join()
 mesh = [o for o in bpy.context.scene.objects if o.type == 'MESH'][0]
+if cfg.get('ground'):  # dat day ve z=0, tam x/y ve 0
+    _zs = [v.co.z for v in mesh.data.vertices]; _xs = [v.co.x for v in mesh.data.vertices]; _ys = [v.co.y for v in mesh.data.vertices]
+    _d = Vector((-(min(_xs) + max(_xs)) / 2, -(min(_ys) + max(_ys)) / 2, -min(_zs)))
+    for v in mesh.data.vertices: v.co += _d
 mesh.name = CID + '_mesh'
 for o in list(bpy.context.scene.objects):
     if o.type not in ('MESH',): bpy.data.objects.remove(o, do_unlink=True)
