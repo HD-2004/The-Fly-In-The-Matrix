@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mkCanvas, rng, grain, stains } from './art.js';
-import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_MOVABLE, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD } from './game.js';
+import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_MOVABLE, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD, ROAM_APPROACH } from './game.js';
 import { zoomFov } from './view.js';
 
 // Thư mục con của đồ phố Victoria trong public/assets/props (dùng chung cho CAM 1 và CAM 4).
@@ -2501,6 +2501,7 @@ function swapToGlb(m, height) {
 // - Lunge_Hold (`lunging` ∈ [LUNGE_HIT, 1.0)): plane mặt Wax_Face_Style gắn trước ống kính phủ 100% khung, rung.
 // Reduced_Flash_Mode (setRoamReducedFlash): dark ≤ 0,5; 4 bước cách nhau 0,45 giây → ≤ 3 lần tắt/sáng trong 1 giây.
 const ROAM_LUNGE_GAP = 0.15, ROAM_NEAR = 1.2;
+const _roamR = new THREE.Vector3(), _roamU = new THREE.Vector3();
 const ROAM_STEPS = [0.35, 0.8, 1.25, 1.7], ROAM_BLACKOUT = 0.12;
 let roamReducedFlash = false;
 export function setRoamReducedFlash(on) { roamReducedFlash = !!on; }
@@ -2542,13 +2543,59 @@ function roamHoldTexture(seed, renderer) {
   return t;
 }
 
-function makeRoamFigure(scene, camera, spot, seed, renderer) {
-  const fig = createWaxFigure({ age: 'adult', sex: seed % 2 ? 'f' : 'm', form: 'full', seed, faceKind: 'ghost', rigged: true });
+// Quái tải về cho Roaming_Scare (props/<glb>.glb). def: { glb, scale, yaw, face:[x,y,z] (tâm mặt, theo group), depth, patrol? }.
+// Chưa nạp xong thì không hiện gì (opacity 0 cho tới khi có model). play(clip, t) đặt dáng tất định theo giây t.
+function makeMonsterFigure(def) {
+  const outer = new THREE.Group();
+  const head = new THREE.Object3D(); head.position.set(def.face[0], def.face[1] - 0.09, def.face[2]); outer.add(head);
+  const mats = new Set(); let mixer = null, cur = null, disposed = false, curOpacity = 1; const actions = {};
+  const apply = () => { outer.visible = curOpacity > 0.01 && (mats.size > 0); mats.forEach((m) => { m.opacity = curOpacity; }); };
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/' + def.glb + '.glb').then((src) => {
+    if (!src || disposed) return;
+    const g = cloneSkinned(src);
+    g.scale.setScalar(def.scale);
+    const pivot = new THREE.Group(); pivot.rotation.y = def.yaw || 0; pivot.add(g); outer.add(pivot);
+    g.traverse((o) => {
+      if (o.isSkinnedMesh) o.frustumCulled = false;
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+      o.material = o.material.clone(); o.material.transparent = true;
+      if (o.material.map && !o.material.isMeshStandardMaterial && !o.material.isMeshPhongMaterial) {
+        const old = o.material; o.material = new THREE.MeshStandardMaterial({ map: old.map, roughness: 1, metalness: 0, transparent: true, side: old.side });
+      }
+      if (o.material.map) { o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = def.glow ?? 0.5; }
+      mats.add(o.material);
+    });
+    if (src.animations?.length) { mixer = new THREE.AnimationMixer(g); for (const c of src.animations) actions[c.name] = mixer.clipAction(c); }
+    apply();
+  });
+  outer.visible = false;
+  return {
+    group: outer, head,
+    setOpacity(v) { curOpacity = Math.max(0, Math.min(1, v)); apply(); },
+    dispose() { disposed = true; },
+    play(name, t) {
+      const a = actions[name]; if (!mixer || !a) return;
+      if (cur !== a) { mixer.stopAllAction(); a.play(); cur = a; }
+      a.time = ((t % a.getClip().duration) + a.getClip().duration) % a.getClip().duration; mixer.update(0);
+    },
+  };
+}
+// Ba loại quái cho Roaming_Scare theo camera (CAM 5 vẫn dùng tượng sáp rig).
+// The Rake (CAM 1, sân): đi tuần trong sân, bị nhìn thì chạy tới rồi nhảy vào ống kính. Mandela trái/phải: CAM 2 / CAM 3.
+const ROAM_MONSTERS = {
+  rake: { glb: 'Rake', scale: 2.8, yaw: 0, face: [0, 1.4, 0.9], depth: 0.25, glow: 0.7, patrol: [1.4, 1.2] },
+  mandelaL: { glb: 'Mandela_L', scale: 1, yaw: 0, face: [0, 1.62, 0.12], depth: 0.14, glow: 0.6 },
+  mandelaR: { glb: 'Mandela_R', scale: 1, yaw: 0, face: [0, 1.62, 0.14], depth: 0.16, glow: 0.6 },
+};
+
+function makeRoamFigure(scene, camera, spot, seed, renderer, monster = null) {
+  const mon = monster ? ROAM_MONSTERS[monster] : null;
+  const fig = mon ? makeMonsterFigure(mon) : createWaxFigure({ age: 'adult', sex: seed % 2 ? 'f' : 'm', form: 'full', seed, faceKind: 'ghost', rigged: true });
   const g = fig.group;
   // tâm mặt trong hệ tọa độ của group (group đang ở gốc, chưa xoay)
   g.updateMatrixWorld(true);
   const faceLocal = fig.head.localToWorld(new THREE.Vector3(0, 0.09, 0));
-  const FACE_DEPTH = 0.126 * 0.92; // bán kính mặt theo trục z (fit.scale.z)
+  const FACE_DEPTH = mon ? mon.depth : 0.126 * 0.92; // bán kính mặt theo trục z (fit.scale.z)
   g.position.set(spot[0], 0, spot[1]);
   g.rotation.y = Math.atan2(camera.position.x - spot[0], camera.position.z - spot[1]);
   g.updateMatrixWorld(true);
@@ -2588,11 +2635,46 @@ function makeRoamFigure(scene, camera, spot, seed, renderer) {
   const q = new THREE.Quaternion(), face = new THREE.Vector3();
   const place = (f, qq) => { g.quaternion.copy(qq); g.position.copy(f).sub(faceLocal.clone().applyQuaternion(qq)); };
   const OUT = { dark: 0 };
+  // The Rake: đi tuần (đường số 8 quanh `spot`, clip walk); bị nhìn thì chạy mượt tới camera (standing_run), rồi nhảy vào
+  // ống kính (Lunge_Hit, vòng cung) và bám sát ống kính trong Lunge_Hold. Không cần tối/nhảy cóc như các Roaming_Scare khác.
+  const patrolQ = new THREE.Quaternion(), qa = new THREE.Quaternion(), pf = new THREE.Vector3(), nearGround = new THREE.Vector3();
+  const _yq = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
+  const smooth01 = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+  function rakeUpdate(roam) {
+    const now = performance.now() / 1000, [px, pz] = mon.patrol;
+    const ox = Math.sin(now * 0.35) * px, oz = Math.sin(now * 0.7) * pz;
+    const dx = Math.cos(now * 0.35) * 0.35 * px, dz = Math.cos(now * 0.7) * 0.7 * pz;
+    patrolQ.setFromAxisAngle(_up, Math.atan2(dx, dz));
+    pf.set(restFace.x + ox, restFace.y, restFace.z + oz);
+    if (roam.lunging == null) {
+      const k = roam.approach == null ? 0 : smooth01((roam.approach - 0.9) / (ROAM_APPROACH - 0.9)); // 0,9 giây đầu: còn đi tuần, rồi mới chạy
+      if (k <= 0) { place(pf, patrolQ); fig.play('walk', now); return OUT; }
+      // chạy: từ điểm đi tuần tới điểm mặt cách ống kính ROAM_NEAR (cùng đích với Approach_Step cuối)
+      const onRay = pf.clone().lerp(nearFace, k);
+      nearGround.copy(onRay).setY(restFace.y);
+      face.copy(nearGround).lerp(onRay, k * k * k);
+      q.slerpQuaternions(patrolQ, hitQuat, k * k * 0.85);
+      place(face, q); fig.play('standing_run', now * 1.3); return OUT;
+    }
+    const L = roam.lunging;
+    if (L < LUNGE_HIT) {
+      const u = Math.max(0, L / LUNGE_HIT), k = u * u * u;
+      qa.slerpQuaternions(patrolQ, hitQuat, 0.85);
+      q.slerpQuaternions(qa, hitQuat, Math.min(1, u * 1.6));
+      face.lerpVectors(nearFace, hitFace, k); face.y += Math.sin(u * Math.PI) * 0.35; // nhảy vòng cung
+      place(face, q); fig.play('standing_run', now * 1.3); return OUT;
+    }
+    const tj = L * 60, cr = _roamR.setFromMatrixColumn(camera.matrixWorld, 0), cu = _roamU.setFromMatrixColumn(camera.matrixWorld, 1);
+    face.copy(hitFace).addScaledVector(cr, Math.sin(tj * 1.7) * 0.012).addScaledVector(cu, Math.cos(tj * 2.3) * 0.01);
+    place(face, hitQuat); fig.play('standing_run', now * 2);
+    return OUT;
+  }
   return function update(roam) {
     OUT.dark = 0;
     hold.visible = false;
     if (!roam) { fig.setOpacity(0); return OUT; }
     fig.setOpacity(1);
+    if (mon?.patrol) return rakeUpdate(roam);
     if (roam.lunging == null) {
       // đứng xa (approach null) hoặc ở Approach_Step gần nhất đã nhảy
       const a = roam.approach;
@@ -2611,6 +2693,12 @@ function makeRoamFigure(scene, camera, spot, seed, renderer) {
       return OUT;
     }
     // Lunge_Hold: mặt phủ kín khung, rung nhẹ, phóng to chậm (thân 3D ẩn, plane đã che toàn bộ)
+    if (mon) { // quái tải về: giữ chính model sát ống kính, rung mạnh, không dùng plane mặt sáp
+      const tj = L * 60, cr = _roamR.setFromMatrixColumn(camera.matrixWorld, 0), cu = _roamU.setFromMatrixColumn(camera.matrixWorld, 1);
+      face.copy(hitFace).addScaledVector(cr, Math.sin(tj * 1.7) * 0.012).addScaledVector(cu, Math.cos(tj * 2.3) * 0.01);
+      place(face, hitQuat);
+      return OUT;
+    }
     fig.setOpacity(0);
     const h = Math.min(1, (L - LUNGE_HIT) / LUNGE_HOLD);
     const tt = L * 60;
@@ -2896,7 +2984,7 @@ export function createCam1(renderer) {
   scene.add(new THREE.LineSegments(rgeo, new THREE.LineBasicMaterial({ color: 0xaabccc, transparent: true, opacity: 0.35 })));
 
   // Roaming_Scare đứng giữa sân, trên lối đi; đường thẳng tới camera không bị vật nào chắn.
-  const roamFigure = makeRoamFigure(scene, camera, [2.6, -2.0], 11, renderer);
+  const roamFigure = makeRoamFigure(scene, camera, [3.2, -3.4], 11, renderer, 'rake');
 
   const cctv = makeCctv(renderer, scene, camera);
   function render(v, t, active, state) {
@@ -3218,7 +3306,7 @@ export function createCam2(renderer) {
     scene.add(fig.group);
   }
 
-  const roamFigure = makeRoamFigure(scene, camera, [0.3, -4.5], 22, renderer); // giữa hành lang
+  const roamFigure = makeRoamFigure(scene, camera, [0.3, -4.5], 22, renderer, 'mandelaL'); // giữa hành lang
 
   const cctv = makeCctv(renderer, scene, camera);
   function render(v, t, active, state) {
@@ -3678,13 +3766,14 @@ export function createCam3(renderer) {
   }
   rig.visible = false;
   let rigHost = null;
-  // Bóng ma bước ra từ bức tranh: nhân vật tải về (bà lão trùm đầu, chars/c11.glb) thay cho ma-nơ-canh dựng bằng code.
-  // Gốc rig = eo; phần dưới eo bị ép phẳng về eo để không lòi ra dưới khung tranh.
-  tryLoadGlb(import.meta.env.BASE_URL + 'assets/chars/c11.glb').then((src) => {
+  // Bóng ma bước ra từ bức tranh: cô gái váy trắng dính máu (props/Ghost_Girl.glb) thay cho ma-nơ-canh dựng bằng code.
+  // Gốc rig = eo; phần dưới eo bị ép phẳng về eo để không lòi ra dưới khung tranh. Model nhìn về +x nên xoay -90° về +z.
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/Ghost_Girl.glb').then((src) => {
     if (!src) return;
-    const g = src.clone(true);
-    const b0 = new THREE.Box3().setFromObject(g);
-    g.scale.setScalar(1.7 / Math.max(0.01, b0.max.y - b0.min.y));
+    const g0 = src.clone(true);
+    const b0 = new THREE.Box3().setFromObject(g0);
+    g0.scale.setScalar(1.7 / Math.max(0.01, b0.max.y - b0.min.y));
+    const g = new THREE.Group(); g.add(g0); g.rotation.y = -Math.PI / 2; g.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
     g.position.set(-c.x, -(b.min.y + 0.95), -c.z);
     g.traverse((o) => {
@@ -3743,7 +3832,7 @@ export function createCam3(renderer) {
 
   const dustTick = makeDust(scene, 140, 7, 3.4, 7, -4, 9);
 
-  const roamFigure = makeRoamFigure(scene, camera, [0.7, 0.3], 33, renderer); // giữa phòng, giữa camera và băng ghế
+  const roamFigure = makeRoamFigure(scene, camera, [0.7, 0.3], 33, renderer, 'mandelaR'); // giữa phòng, giữa camera và băng ghế
 
   // Ô nhỏ 384x216 như các cảnh khác; Main_Feed nét dùng makeMainCctv 1280x720 (Req 21.1).
   const cctv = makeCctv(renderer, scene, camera);
