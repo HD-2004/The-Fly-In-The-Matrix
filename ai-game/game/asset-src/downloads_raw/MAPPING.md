@@ -96,3 +96,9 @@ thay file, không hỏng gì.
 3. Xóa `VictorianStreet_Free_FBX/Textures/` (~95 MB PNG rời) khỏi repo nếu không có kế hoạch dựng lại trong Blender — các GLB đã xuất sẵn tự chứa texture cần dùng.
 4. `tripo_model_1795624443082` cần tải lại từ nguồn gốc nếu vẫn cần — bản trên Downloads hỏng.
 5. Cân nhắc giảm mặt thêm cho `props/Fountain.glb` (score cao nhất trong audit, 25,1 MB texture) nếu cần tối ưu tiếp.
+
+## Luot 4 (2026-12-01): HorrorKit
+- HorrorKit_MultiTexture-2.0.glb -> tach bang Blender (texture 1024 -> 512): props/Radio.glb (bo dam, tren ban phong bao ve), props/Lock.glb (o khoa, cua phong bao ve), props/Knife.glb (chua dung).
+- Flashlight, Key: da co tu truoc (props/Flashlight.glb, props/Keys.glb).
+- street/Horse_Trough.glb, street/Mooring_Bollard.glb: dung o CAM 1.
+

@@ -2084,6 +2084,9 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
 
   // Máy tính cũ và sách tải về đặt trên bàn
   placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5 });
+  // HorrorKit V2.0: bộ đàm (cao ~0,22 m kể cả ăng-ten) trên bàn, ổ khóa treo ở tay nắm cửa sau lưng.
+  placeProp(scene, 'Radio', { x: 1.45, y: 0.82, z: -1.15, ry: -0.5, s: 0.046, glow: 0.5 });
+  placeProp(scene, 'Lock', { x: 0.38, y: 1.0, z: 2.62, ry: Math.PI, s: 0.09, glow: 0.4 });
   const glove = makeGlove(); glove.position.set(0.3, 0.87, -0.78); glove.rotation.y = 0.5; glove.scale.setScalar(1.25); scene.add(glove);
   loadProp('Glove').then((src) => { if (src) glove.visible = false; });
   placeProp(scene, 'Glove', { x: 0.3, y: 0.83, z: -0.78, ry: 0.5, s: 0.12, glow: 0.5 });
@@ -2580,6 +2583,10 @@ export function createCam1(renderer) {
   placeProp(scene, 'Bench', { x: -1.7, z: -4.6, ry: Math.PI / 2, s: 1.2, glow: 0.35 });
   placeProp(scene, 'Bench', { x: 1.0, z: -1.2, ry: -0.25, s: 1.2, glow: 0.35 });
   placeProp(scene, 'RopeBarrier', { x: 6, z: -5.6, s: 1.6, glow: 0.35 });
+  // Máng nước ngựa (2,5 × 0,8 m) cạnh hàng rào, hai trụ neo (0,6 m, phóng 1,5 lần) đánh dấu hai bên đầu lối đi.
+  placeProp(scene, VS + 'Horse_Trough', { x: -2.45, z: -2.9, ry: Math.PI / 2, s: 1.0, glow: 0.35 });
+  placeProp(scene, VS + 'Mooring_Bollard', { x: 1.1, z: 0.3, s: 1.5, glow: 0.35 });
+  placeProp(scene, VS + 'Mooring_Bollard', { x: 3.9, z: 0.3, s: 1.5, glow: 0.35 });
 
   // ---- hàng rào sắt (song sắt) ở nửa trái ----
   const FX = -3.2, FZ0 = 1.0, FZ1 = -9.6;
