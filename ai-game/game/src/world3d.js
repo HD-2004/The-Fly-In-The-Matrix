@@ -1533,36 +1533,43 @@ export function createCam4(renderer) {
     return { ...wm, face };
   });
   const base = import.meta.env.BASE_URL + 'assets/';
-  const fallback = tryLoadGlb(base + 'victorian_model.glb'); // 1 model dùng chung nếu thiếu file riêng
-  for (const kind of ['lady', 'gent']) {
-    tryLoadGlb(base + 'victorian_' + kind + '.glb').then(async (own) => {
-      const src = own || await fallback;
-      if (!src) return;
-      statues.forEach((m, i) => {
-        if (![4, 7].includes(i) || (i === 4 ? 'lady' : 'gent') !== kind) return; // GLB chỉ cho 2 tượng Victoria
-        const g = src.clone(true);
-        const box = new THREE.Box3().setFromObject(g);
-        const s = 1.75 / Math.max(0.01, box.max.y - box.min.y);
-        g.scale.setScalar(s); g.position.y = -box.min.y * s;
-        g.rotation.y = (i * 0.9) % 6.28;
-        glbYaw[i] = g.rotation.y; // hướng mặt GLB = group.rotation.y + glbYaw (dùng khi quay đầu)
-        m.group.children.slice().forEach((c) => c.removeFromParent());
-        m.group.add(g);
-        m.headY0 = 1.62; // độ cao đầu GLB (mục 11.5)
-        // faceAnchor tạo SAU bước xóa children (mask fallback đã bị xóa theo đầu tượng code)
-        const c = box.getCenter(new THREE.Vector3()).multiplyScalar(s).applyAxisAngle(new THREE.Vector3(0, 1, 0), g.rotation.y);
-        const faceAnchor = new THREE.Group();
-        faceAnchor.position.set(c.x, 1.75 - 0.13, c.z); faceAnchor.rotation.y = glbYaw[i];
-        m.group.add(faceAnchor);
-        const wm = makeWaxMask(40 + i, maskKind(i), 0.95);
-        wm.mask.position.z = 0.11; faceAnchor.add(wm.mask);
-        masks[i] = { ...wm, face: [] };
-        // mục 12.3–12.4: GLB không tách được đầu, faceAnchor (mask + mắt) là node quay thay cho m.head
-        const th = turnHeads.find((h) => h.i === i);
-        th.node = faceAnchor; th.homeQ = faceAnchor.quaternion.clone();
+  // Tượng Victoria dùng nhân vật tải về public/assets/chars/cNN.glb (3,8 nghìn mặt, tượng khối liền, không xương).
+  // Giữ code cho tượng 0 (Axe_Figure, tay IK cầm rìu) và 2 (Equestrian, ngựa + người cưỡi) vì có khớp/animation riêng.
+  // Chỉ số tượng -> nhân vật: 1 c04 (quý ông râu), 3 c08 (người đọc sách), 4 c07 (quý bà), 5 c05 (phụ nữ áo đỏ),
+  // 6 c10 (người lao động), 7 c00 (ông già mũ cao, gậy).
+  const STATUE_CHAR = { 1: 'c04', 3: 'c08', 4: 'c07', 5: 'c05', 6: 'c10', 7: 'c00' };
+  Object.entries(STATUE_CHAR).forEach(([key, cid]) => {
+    const i = +key, m = statues[i];
+    tryLoadGlb(base + 'chars/' + cid + '.glb').then((src) => {
+      if (!src) return; // thiếu file -> giữ tượng dựng bằng code
+      const g = src.clone(true);
+      g.traverse((o) => { // áo tối nên tự phát sáng nhẹ để còn thấy trong camera đêm
+        if (o.isMesh && o.material?.map) {
+          o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffffff);
+          o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.45;
+        }
       });
+      const box = new THREE.Box3().setFromObject(g), ctr = box.getCenter(new THREE.Vector3());
+      const s = 1.75 / Math.max(0.01, box.max.y - box.min.y);
+      g.scale.setScalar(s); g.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s); // model xuất từ Blender còn lệch tâm
+      const pivot = new THREE.Group(); pivot.add(g);
+      pivot.rotation.y = (i * 0.9) % 6.28;
+      glbYaw[i] = pivot.rotation.y; // hướng mặt GLB = group.rotation.y + glbYaw (dùng khi quay đầu)
+      m.group.children.slice().forEach((c) => c.removeFromParent());
+      m.group.add(pivot);
+      m.headY0 = 1.62; // độ cao đầu GLB (mục 11.5)
+      // faceAnchor tạo SAU bước xóa children (mask fallback đã bị xóa theo đầu tượng code)
+      const faceAnchor = new THREE.Group();
+      faceAnchor.position.set(0, 1.75 - 0.13, 0); faceAnchor.rotation.y = glbYaw[i];
+      m.group.add(faceAnchor);
+      const wm = makeWaxMask(40 + i, maskKind(i), 0.95);
+      wm.mask.position.z = 0.11; faceAnchor.add(wm.mask);
+      masks[i] = { ...wm, face: [] };
+      // mục 12.3–12.4: GLB không tách được đầu, faceAnchor (mask + mắt) là node quay thay cho m.head
+      const th = turnHeads.find((h) => h.i === i);
+      th.node = faceAnchor; th.homeQ = faceAnchor.quaternion.clone();
     });
-  }
+  });
   // bụi lơ lửng trong chùm đèn
   const dustN = 260, dustPos = new Float32Array(dustN * 3);
   for (let i = 0; i < dustN; i++) { dustPos[i * 3] = (R() - 0.5) * 8; dustPos[i * 3 + 1] = R() * 6; dustPos[i * 3 + 2] = -7 + R() * 11; }
