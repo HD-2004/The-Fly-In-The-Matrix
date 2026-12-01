@@ -2315,9 +2315,17 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const raycaster = new THREE.Raycaster();
   let hoverId = null;
 
-  function look(yaw, pitch, turn) {
+  // shake ∈ [0, 1]: Minh run sợ khi có ma trong phòng bảo vệ (rung nhanh, biên độ nhỏ, hơi nghiêng đầu)
+  function look(yaw, pitch, turn, shake = 0) {
     camera.rotation.y = yaw + turn;
     camera.rotation.x = pitch;
+    camera.rotation.z = 0;
+    if (shake > 0.001) {
+      const t = performance.now() / 1000;
+      camera.rotation.y += (Math.sin(t * 47) + Math.sin(t * 31.7)) * 0.007 * shake;
+      camera.rotation.x += (Math.sin(t * 53) + Math.cos(t * 37.3)) * 0.006 * shake;
+      camera.rotation.z = Math.sin(t * 43) * 0.01 * shake;
+    }
   }
   function pick(nx, ny) {
     raycaster.setFromCamera(new THREE.Vector2(nx, ny), camera);
@@ -2535,7 +2543,7 @@ function roamHoldTexture(seed, renderer) {
 }
 
 function makeRoamFigure(scene, camera, spot, seed, renderer) {
-  const fig = createWaxFigure({ age: 'adult', sex: seed % 2 ? 'f' : 'm', form: 'full', seed, faceKind: 'ghost', rigged: false });
+  const fig = createWaxFigure({ age: 'adult', sex: seed % 2 ? 'f' : 'm', form: 'full', seed, faceKind: 'ghost', rigged: true });
   const g = fig.group;
   // tâm mặt trong hệ tọa độ của group (group đang ở gốc, chưa xoay)
   g.updateMatrixWorld(true);
@@ -3949,18 +3957,34 @@ export function createCam5(renderer) {
     });
     swingBone(findBone(g, 'Bip01 Spine1'), X, -0.08 * FWD); // hơi gù
     const sitQ = snap();
+    // dáng hoảng hốt (lúc hóa sáp): từ dáng đứng, thân ngả ra sau, gối khuỵu, tay phải che mặt, tay trái giơ chắn, đầu nghiêng
+    bones.forEach((b, i) => b.quaternion.copy(standQ[i]));
+    g.updateMatrixWorld(true);
+    swingBone(findBone(g, 'Bip01 Spine1'), X, -0.3 * FWD);
+    swingBone(findBone(g, 'Bip01 Neck'), X, 0.15 * FWD);
+    swingBone(findBone(g, 'Bip01 Head'), new THREE.Vector3(0, 1, 0), 0.5);
+    swingBone(findBone(g, 'Bip01 Head'), new THREE.Vector3(0, 0, 1), 0.2);
+    swingBone(findBone(g, 'Bip01 R UpperArm'), X, -1.0 * FWD);
+    swingBone(findBone(g, 'Bip01 R Forearm'), X, -1.9 * FWD);
+    swingBone(findBone(g, 'Bip01 L UpperArm'), X, -0.6 * FWD);
+    swingBone(findBone(g, 'Bip01 L Forearm'), X, -1.0 * FWD);
+    ['L', 'R'].forEach((s, k) => {
+      swingBone(findBone(g, `Bip01 ${s} Thigh`), X, (k ? -0.55 : -0.3) * FWD);
+      swingBone(findBone(g, `Bip01 ${s} Calf`), X, (k ? 0.9 : 0.5) * FWD);
+    });
+    const panicQ = snap();
     g.scale.setScalar(sc);
     g.rotation.y = FWD > 0 ? Math.PI : 0; // quay mặt về phía màn hình (-z), lưng về camera
     guardRig.add(g);
     // đặt dáng + đặt xương chậu ngay trên gốc guardRig (ngồi: 0,62 m; đứng: chiều cao gốc)
     guardPoseApi = {
       set(kind) {
-        const q = kind === 'stand' ? standQ : sitQ;
+        const q = kind === 'panic' ? panicQ : kind === 'stand' ? standQ : sitQ;
         bones.forEach((b, i) => b.quaternion.copy(q[i]));
         guardRig.updateWorldMatrix(true, true);
         if (pel) {
           const pl = guardRig.worldToLocal(pel.getWorldPosition(new THREE.Vector3()));
-          g.position.x += 0 - pl.x; g.position.z += 0.04 - pl.z; g.position.y += (kind === 'stand' ? pelRestY : 0.62) - pl.y;
+          g.position.x += 0 - pl.x; g.position.z += 0.04 - pl.z; g.position.y += (kind === 'panic' ? pelRestY - 0.1 : kind === 'stand' ? pelRestY : 0.62) - pl.y;
           guardRig.updateWorldMatrix(true, true);
         }
         guardPose = kind;
@@ -4027,6 +4051,9 @@ export function createCam5(renderer) {
   const WAX_FACE = Math.atan2(-0.5, -0.86); // mặt hướng về phía camera CAM 4 (đang ở +x, +z)
   const endCam4 = new THREE.PerspectiveCamera(56, 16 / 9, 0.1, 40);
   endCam4.position.set(2.6, 4.7, 3.8); endCam4.lookAt(-0.2, 0.7, -1.7);
+  // debug: #dbgmc=x,y,z,tx,ty,tz đặt camera cận cảnh Minh (dùng với end=be2&t=13&hold=1&dbgcam=1)
+  const dbgMc = /dbgmc=([-\d.,]+)/.exec(location.hash);
+  if (dbgMc) { const n = dbgMc[1].split(',').map(Number); endCam4.position.set(n[0], n[1], n[2]); endCam4.lookAt(n[3], n[4], n[5]); }
   const povCam = new THREE.PerspectiveCamera(74, 16 / 9, 0.05, 30);
   const povQ0 = new THREE.Quaternion(), povP0 = new THREE.Vector3();
   function catchUpdate(t) {
@@ -4069,7 +4096,7 @@ export function createCam5(renderer) {
       // sau khi bị bắt đi: Minh bị lôi sang phòng tượng sáp (CAM 4) và đứng yên ở đó như một bức tượng
       const host = waxRoom?.scene ?? scene;
       if (guardRig.parent !== host) host.add(guardRig);
-      if (guardPoseApi && guardPose !== 'stand') guardPoseApi.set('stand');
+      if (guardPoseApi && guardPose !== 'panic') guardPoseApi.set('panic');
       if (waxRoom) { guardRig.position.copy(WAX_SPOT); guardRig.rotation.set(0, WAX_FACE, 0); out.scene = waxRoom.scene; out.camNo = 4; }
       else { guardRig.position.copy(cornerRig); guardRig.rotation.set(0, cornerFace, 0); }
       const fy = waxRoom ? WAX_FACE : cornerFace;

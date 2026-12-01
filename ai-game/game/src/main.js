@@ -584,6 +584,7 @@ function updateSlots() {
   }
 }
 
+let fearShake = 0; // độ run của camera phòng bảo vệ (0..1), làm mượt theo thời gian
 let last = performance.now(), feedAcc = 0, elapsed = 0, roamNoiseUntil = 0;
 const feedLast = {}; // lần vẽ cuối của mỗi camera (bản 2D)
 let fpsLast = null, fpsSum = 0, thumbNext = 0; // fps ước lượng và ô nhỏ kế tiếp (bản 3D)
@@ -734,7 +735,16 @@ function frame(now) {
     look3d.yaw += (yawT - look3d.yaw) * a7;
     look3d.pitch += (pitchT - look3d.pitch) * a7;
     look3d.turn += (turnT - look3d.turn) * a5;
-    room3d.look(look3d.yaw, look3d.pitch, look3d.turn);
+    // Minh run sợ khi có ma trong phòng bảo vệ: tượng cao sau lưng (đêm 3) hoặc Roaming_Scare ở CAM 5.
+    const playingNow = game.status === 'playing';
+    const roam5 = playingNow && game.roam?.active?.cam === 5 ? game.roam.active : null;
+    const tallV = game.night === 3 && playingNow ? game.visibility(5) : 0;
+    const fear = Math.max(
+      tallV > 0.3 ? 0.35 + 0.4 * tallV : 0,
+      roam5 ? (roam5.lunging != null ? 1 : roam5.approach != null ? 0.5 + 0.2 * roam5.approach : 0.3) : 0,
+    );
+    fearShake += (fear - fearShake) * (1 - Math.exp(-(fear > fearShake ? 10 : 3) * dt));
+    room3d.look(look3d.yaw, look3d.pitch, look3d.turn, paused ? 0 : fearShake);
     const tall = game.night === 3 && game.status === 'playing' && game.visibility(5) > 0.3;
     room3d.update(elapsed, { alerts: game.alerts, tall });
     if (game.painting && game.status === 'playing') room3d.showPainting(true, game.painting.t);
