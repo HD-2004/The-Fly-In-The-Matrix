@@ -2106,6 +2106,9 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   // ---- Phía sau lưng: cửa, kệ, ma-nơ-canh cao ----
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.08), new THREE.MeshStandardMaterial({ color: 0x0a0808, roughness: 0.9 }));
   door.position.set(0, 1.05, 2.76); scene.add(door);
+  // Pub_Doors.glb (cửa đôi gỗ Victoria, 1,21 × 1,91 m) thay khối hộp cửa.
+  loadProp(VS + 'Pub_Doors').then((src) => { if (src) door.visible = false; });
+  placeProp(scene, VS + 'Pub_Doors', { x: 0, y: 0, z: 2.7, ry: Math.PI, s: 1.1, glow: 0.3 });
   const exit = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.14), new THREE.MeshBasicMaterial({ color: 0x2a8a45 }));
   exit.position.set(0, 2.3, 2.71); exit.rotation.y = Math.PI; scene.add(exit);
   const shelfStart = scene.children.length;
@@ -2581,8 +2584,13 @@ export function createCam1(renderer) {
   // ---- hàng rào sắt (song sắt) ở nửa trái ----
   const FX = -3.2, FZ0 = 1.0, FZ1 = -9.6;
   const barGeo = new THREE.CylinderGeometry(0.016, 0.016, 1.7, 5);
+  const fenceStart = scene.children.length;
   for (let z = FZ0; z >= FZ1; z -= 0.2) { const b = new THREE.Mesh(barGeo, iron); b.position.set(FX, 0.85, z); scene.add(b); }
   for (const y of [0.15, 1.45]) box(iron, 0.04, 0.05, FZ0 - FZ1, FX, y, (FZ0 + FZ1) / 2);
+  // Railing_Embankment.glb (2 × 1,1 m) xếp 4 đoạn thay ~55 song sắt code, cao 1,43 m như hàng rào cũ (1,6 m).
+  const fenceCode = scene.children.slice(fenceStart);
+  loadProp(VS + 'Railing_Embankment').then((src) => { if (src) fenceCode.forEach((o) => { o.visible = false; }); });
+  for (let k = 0; k < 4; k++) placeProp(scene, VS + 'Railing_Embankment', { x: FX, z: FZ0 - 1.325 - k * 2.65, ry: Math.PI / 2, s: 1.3, glow: 0.35 });
   for (let z = FZ0; z >= FZ1 - 0.01; z -= 3.5) { box(stoneDark, 0.36, 1.9, 0.36, FX, 0.95, z); box(stone, 0.44, 0.12, 0.44, FX, 1.94, z); }
 
   // ---- cây lớn bên trái (thân + tán nhiều khối cầu) trong bồn đá ----
@@ -3658,6 +3666,27 @@ export function createCam5(renderer) {
     const m = new THREE.MeshBasicMaterial({ color: 0xaecab8 });
     const s = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.36), m); s.position.set(x, y + 0.02, 0.155); stack.add(s); scr.push(m);
   }
+  // Retro_Tv.glb thay khung hộp CRT (cùng cách xếp 3x2 với createRoom). Kính màn hình dùng vật liệu nhấp nháy scr[i].
+  const stackCode = stack.children.slice();
+  loadProp('Retro_Tv').then((src) => {
+    if (!src) return;
+    stackCode.forEach((o) => { o.visible = false; });
+    const TS = 1.15, COLX = [-0.55, 0, 0.55];
+    let unitH = 0;
+    stackGrid.forEach((_, i) => {
+      const g = src.clone(true);
+      g.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = o.material?.name === 'Monitor_Glass' ? scr[i] : o.material.clone();
+      });
+      const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
+      g.position.set(-c.x, -b.min.y, -c.z);
+      unitH = (b.max.y - b.min.y) * TS;
+      const holder = new THREE.Group(); holder.rotation.y = -Math.PI / 2; holder.scale.setScalar(TS);
+      holder.position.set(COLX[i % 3], 0.82 + (i >= 3 ? unitH : 0), 0);
+      holder.add(g); stack.add(holder);
+    });
+  });
   scene.add(new THREE.AmbientLight(0x54504e, 1.5));
   const glow = new THREE.PointLight(0xb8d8d0, 8, 5, 1.6); glow.position.set(0.9, 1.9, -1.4); scene.add(glow);
   // Sách trên bàn: cùng vị trí với createRoom (-0.55; 0.82; -1.1). Không đặt Retro_Tv riêng ở đây —
