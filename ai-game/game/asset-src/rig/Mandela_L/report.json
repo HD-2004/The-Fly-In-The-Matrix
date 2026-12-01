@@ -1,0 +1,206 @@
+{
+ "id": "Mandela_L",
+ "source": "public/assets/props/Mandela_L.glb",
+ "sha1": "74ccd2a91b23",
+ "class": "A",
+ "verts_before_merge": 3581,
+ "verts": 3048,
+ "tris": 6000,
+ "components": [
+  2398,
+  98,
+  98,
+  30,
+  29,
+  28,
+  27,
+  26,
+  25,
+  24
+ ],
+ "n_components": 23,
+ "nonmanifold_edges": 12,
+ "landmarks": {
+  "root": [
+   0.0346,
+   -0.0341,
+   0.0
+  ],
+  "pelvis": [
+   0.0346,
+   -0.0341,
+   0.936
+  ],
+  "chest": [
+   0.0346,
+   -0.0341,
+   1.2448
+  ],
+  "neck": [
+   0.0346,
+   -0.0341,
+   1.515
+  ],
+  "head_base": [
+   0.0386,
+   -0.0815,
+   1.569
+  ],
+  "head_top": [
+   0.0386,
+   -0.0815,
+   1.8
+  ],
+  "clav_L": [
+   0.0706,
+   -0.0341,
+   1.452
+  ],
+  "shoulder_L": [
+   0.1606,
+   -0.0341,
+   1.434
+  ],
+  "elbow_L": [
+   0.1374,
+   -0.0118,
+   1.0992
+  ],
+  "wrist_L": [
+   0.154,
+   0.0516,
+   0.8364
+  ],
+  "hand_L": [
+   0.1668,
+   0.0581,
+   0.642
+  ],
+  "hip_L": [
+   0.1336,
+   -0.0341,
+   0.936
+  ],
+  "knee_L": [
+   0.1426,
+   -0.0341,
+   0.513
+  ],
+  "ankle_L": [
+   0.1426,
+   -0.0341,
+   0.081
+  ],
+  "toe_L": [
+   0.1426,
+   -0.1871,
+   0.0216
+  ],
+  "clav_R": [
+   -0.0014,
+   -0.0341,
+   1.452
+  ],
+  "shoulder_R": [
+   -0.0914,
+   -0.0341,
+   1.434
+  ],
+  "elbow_R": [
+   -0.0591,
+   -0.0375,
+   1.0992
+  ],
+  "wrist_R": [
+   -0.1469,
+   -0.0061,
+   0.8364
+  ],
+  "hand_R": [
+   -0.1577,
+   -0.0361,
+   0.642
+  ],
+  "hip_R": [
+   -0.0644,
+   -0.0341,
+   0.936
+  ],
+  "knee_R": [
+   -0.0734,
+   -0.0341,
+   0.513
+  ],
+  "ankle_R": [
+   -0.0734,
+   -0.0341,
+   0.081
+  ],
+  "toe_R": [
+   -0.0734,
+   -0.1871,
+   0.0216
+  ]
+ },
+ "height": 1.8,
+ "weights_requested": "auto",
+ "auto": {
+  "unweighted_verts": 3048,
+  "leak": 0.0,
+  "legs_cross": 0.0,
+  "verdict": "reject -> geodesic weights"
+ },
+ "geodesic_fallback_verts": 1350,
+ "weights_used": "geodesic",
+ "weight_checks": {
+  "unweighted": 0,
+  "max_influences": 4,
+  "sum_min": 1.0,
+  "sum_max": 1.0,
+  "lr_leak": 0.0008,
+  "legs_cross": 0.0022
+ },
+ "walk": {
+  "cycle_s": 1.0,
+  "stride_m": 1.395,
+  "speed_mps": 1.395,
+  "leg_swing": 0.42,
+  "knee": 0.75
+ },
+ "deformation": {
+  "head_turn": {
+   "max_edge_stretch": 1.19,
+   "max_edge_squash": 0.75,
+   "max_disp_m": 0.061
+  },
+  "shoulder_up": {
+   "max_edge_stretch": 12.54,
+   "max_edge_squash": 0.82,
+   "max_disp_m": 0.922
+  },
+  "elbow_flex": {
+   "max_edge_stretch": 13.29,
+   "max_edge_squash": 0.69,
+   "max_disp_m": 0.992
+  },
+  "hip_flex": {
+   "max_edge_stretch": 4.84,
+   "max_edge_squash": 0.72,
+   "max_disp_m": 0.816
+  },
+  "knee_bend": {
+   "max_edge_stretch": 3.53,
+   "max_edge_squash": 0.66,
+   "max_disp_m": 0.335
+  },
+  "ankle_rot": {
+   "max_edge_stretch": 1.47,
+   "max_edge_squash": 0.96,
+   "max_disp_m": 0.059
+  }
+ },
+ "export": {
+  "path": "public/assets/rigged/Mandela_L.glb",
+  "bytes": 300608
+ }
+}
