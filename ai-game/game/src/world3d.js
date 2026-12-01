@@ -1577,6 +1577,8 @@ export function createCam4(renderer) {
     tryLoadGlb(base + 'rigged/' + cid + '.glb').then((r) => r || tryLoadGlb(base + 'chars/' + cid + '.glb')).then((src) => {
       if (!src) return; // thiếu file -> giữ tượng dựng bằng code
       const g = cloneSkinned(src); // mỗi tượng một bộ xương riêng
+      const poseClip = (src.animations || []).find((c) => c.name === 'Pose'); // dáng tượng tự nhiên (nghiêng hông, nghiêng đầu...), áp một lần
+      if (poseClip) { const px = new THREE.AnimationMixer(g); px.clipAction(poseClip).play(); px.update(0); }
       g.traverse((o) => { // áo tối nên tự phát sáng nhẹ để còn thấy trong camera đêm
         if (o.isMesh && o.material?.map) {
           o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffffff);
@@ -1614,10 +1616,11 @@ export function createCam4(renderer) {
   });
   // Đồng bộ xương Head với faceAnchor (cùng góc quay trong hệ tượng). Gọi sau mọi lần đặt quaternion của đầu.
   const headBones = [];
-  const _hd = new THREE.Quaternion(), _hg = new THREE.Quaternion(), _hp = new THREE.Quaternion();
+  const _hd = new THREE.Quaternion(), _hg = new THREE.Quaternion(), _hp = new THREE.Quaternion(), _pqi = new THREE.Quaternion();
   function syncHeadBones() {
     for (const hb of headBones) {
-      _hd.copy(hb.homeA).invert().premultiply(hb.anchor.quaternion); // delta = anchor * homeA^-1 (hệ group)
+      _hd.copy(hb.homeA).invert().premultiply(hb.anchor.quaternion); // delta = anchor * homeA^-1 (hệ cha của anchor)
+      if (hb.pq) _hd.premultiply(hb.pq).multiply(_pqi.copy(hb.pq).invert()); // đổi sang hệ group nếu cha của anchor bị xoay (đầu ngựa)
       hb.group.updateWorldMatrix(true, false);
       hb.bone.parent.updateWorldMatrix(true, false);
       _hg.copy(hb.group.getWorldQuaternion(_hg)).invert();
@@ -1765,6 +1768,56 @@ export function createCam4(renderer) {
     }
     axeRig = { set(e) { a0.setEffectiveWeight(1 - e); a1.setEffectiveWeight(e); mixer.update(0); if (hb) syncHeadBones(); } };
     axeRig.set(0);
+  });
+
+  // Equestrian (tượng 2): ngựa Warhorse_Lite (Literock, props/Warhorse.glb) đã gắn xương, dựng dáng "rear" (chồm) ở khung cao nhất.
+  // Thay phần ngựa dựng bằng code; người cưỡi (code) dời tới saddle_socket; xương head quay theo horseHead. Thiếu file -> giữ bản code.
+  tryLoadGlb(base + 'props/Warhorse.glb').then((src) => {
+    const m = statues[2], clip = src?.animations?.find((c) => c.name === 'rear');
+    if (!src || !clip || !m.equine) return;
+    const g = cloneSkinned(src), HS = 0.85;
+    const bones = {}; g.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) o.frustumCulled = false; });
+    if (!bones.head || !bones.saddle_socket || !bones.foot_L || !bones.pelvis) return;
+    const pv = new THREE.Group(); pv.scale.setScalar(HS); pv.add(g); m.equine.add(pv);
+    const mixer = new THREE.AnimationMixer(g), act = mixer.clipAction(clip); act.play();
+    const wp = (b) => m.equine.worldToLocal(b.getWorldPosition(new THREE.Vector3()));
+    let bestT = 0, bestY = -1;
+    for (let t = 0; t <= clip.duration; t += 0.05) { // khung chồm cao nhất = đầu cao nhất
+      mixer.setTime(t); m.group.updateWorldMatrix(true, true); const y = wp(bones.head).y;
+      if (y > bestY) { bestY = y; bestT = t; }
+    }
+    mixer.setTime(bestT); m.group.updateWorldMatrix(true, true);
+    const d0 = wp(bones.head).sub(wp(bones.pelvis)); pv.rotation.y = -Math.atan2(d0.x, d0.z); // đầu ngựa về +z như bản code
+    m.group.updateWorldMatrix(true, true);
+    const f = [wp(bones.foot_L), wp(bones.foot_R)], fy = Math.min(f[0].y, f[1].y), fx = (f[0].x + f[1].x) / 2, fz = (f[0].z + f[1].z) / 2;
+    pv.position.set(-fx, -fy + 0.02, -0.6 - fz); // hai chân sau chạm mặt bệ, hông lùi về phía sau bệ
+    m.group.updateWorldMatrix(true, true);
+    Object.values(m.parts.horse).forEach((p) => { if (p) p.visible = false; }); // ẩn thân/chân/đầu/dây cương dựng bằng code
+    const sp = wp(bones.saddle_socket); m.riderTurn.position.copy(sp); m.riderTurn.position.y += 0.02; m.riderTurn.rotation.x = 0.3;
+    // mắt phát sáng (cam4turn): dời sang xương head, ở ~40% từ chẩm tới mõm
+    const Hw = bones.head.getWorldPosition(new THREE.Vector3()), Mw = (bones.mouth_socket || bones.jaw).getWorldPosition(new THREE.Vector3());
+    const dw = Mw.clone().sub(Hw), Lh = dw.length(); dw.normalize();
+    const sw = new THREE.Vector3().crossVectors(dw, new THREE.Vector3(0, 1, 0)).normalize(), uw = new THREE.Vector3().crossVectors(sw, dw);
+    const hq = bones.head.getWorldQuaternion(new THREE.Quaternion()).invert(), Z1 = new THREE.Vector3(0, 0, 1);
+    m.horseGlow.meshes.forEach((d, j) => {
+      const s = (j >> 1) ? 1 : -1; // meshes xếp theo cặp (đĩa, quầng) cho mỗi mắt: j 0,1 -> mắt trái; 2,3 -> mắt phải
+      const pw = Hw.clone().addScaledVector(dw, 0.4 * Lh).addScaledVector(sw, s * 0.16 * Lh).addScaledVector(uw, 0.06 * Lh);
+      const nw = sw.clone().multiplyScalar(s).addScaledVector(dw, 0.3).normalize();
+      d.removeFromParent(); bones.head.add(d);
+      d.position.copy(bones.head.worldToLocal(pw)); d.scale.setScalar(1 / HS);
+      d.quaternion.setFromUnitVectors(Z1, nw.applyQuaternion(hq));
+    });
+    g.updateMatrixWorld(true);
+    const gq = m.group.getWorldQuaternion(new THREE.Quaternion()).invert();
+    headBones.push({ i: 2, anchor: m.horseHead, bone: bones.head, group: m.group, homeA: m.horseHead.quaternion.clone(),
+      pq: m.group.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(m.horseHead.parent.getWorldQuaternion(new THREE.Quaternion())),
+      boneHomeG: gq.multiply(bones.head.getWorldQuaternion(new THREE.Quaternion())), boneRestQ: bones.head.quaternion.clone() });
+    g.traverse((o) => { // ngựa bay màu tối nên làm sáng + ngả màu đá để hợp bệ và người cưỡi trắng, nhưng giữ chi tiết texture
+      if (o.isMesh && o.material?.map) {
+        o.material = o.material.clone(); o.material.color.set(0xd6d3cb); o.material.metalness = 0; o.material.roughness = 0.9;
+        o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.95;
+      }
+    });
   });
 
   // Vị trí gốc của mọi tượng (Req 12.3, 15.6). GLB chỉ thay children nên group.position/rotation.y vẫn đúng.

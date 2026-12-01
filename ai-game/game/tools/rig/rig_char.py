@@ -409,12 +409,41 @@ def set_turn(ph):  # quay nguoi: than xoay truoc, hong theo sau, chan buoc nhe
 record('Turn', 24, set_turn)
 if cfg.get('axe'):  # tuong cam riu: 2 dang tinh, runtime tron theo e (0 = chong riu tren goc cay, 1 = gio bo)
     A = cfg['axe']
-    def set_axe(ph, p):
+    # Diem nam (grip) = co tay + 0,08 m theo huong cang tay o dang bind; huong can rieu = thang dung o dang AxeRest.
+    # Giong het runtime (world3d.js, tuong 0). Tay trai duoc giai IK de nam can rieu thap hon tay phai `low` m.
+    clear_pose(); bpy.context.view_layer.update()
+    def bm(n): return arm.matrix_world @ pb[n].matrix
+    hp = bm('Hand_R').translation; fd = (hp - bm('Forearm_R').translation).normalized()
+    grip_local = bm('Hand_R').inverted() @ (hp + fd * 0.08)
+    def set_axe(p):
         clear_pose()
-        for bn, ang in p.items(): rot(bn, X, ang)
-        rot('Pelvis', Z, 0.0)
-    record('AxeRest', 1, lambda ph: set_axe(ph, A['rest']))
-    record('AxeRaise', 1, lambda ph: set_axe(ph, A['raise']))
+        for bn, ang in p.items():
+            if bn.endswith('_L'): continue
+            rot(bn, X, ang)
+    set_axe(A['rest']); bpy.context.view_layer.update()
+    dir_local = bm('Hand_R').to_3x3().inverted() @ Vector((0, 0, 1))
+    arm['axe_grip'] = list(grip_local); arm['axe_dir'] = list(dir_local)
+    tgt = bpy.data.objects.new('ik_t', None); bpy.context.scene.collection.objects.link(tgt)
+    def two_hand(p):
+        set_axe(p); bpy.context.view_layer.update()
+        gw = bm('Hand_R') @ grip_local; dw = (bm('Hand_R').to_3x3() @ dir_local).normalized()
+        tgt.location = gw - dw * A.get('low', 0.32) + Vector(A.get('left_off', (0, 0, 0)))
+        ik = pb['Forearm_L'].constraints.new('IK'); ik.target = tgt; ik.chain_count = 2
+        bpy.context.view_layer.update()
+        mats = {n: pb[n].matrix.copy() for n in ('UpperArm_L', 'Forearm_L')}
+        pb['Forearm_L'].constraints.remove(ik)
+        for n in ('UpperArm_L', 'Forearm_L'):
+            pb[n].matrix = mats[n]; bpy.context.view_layer.update()
+            pb[n].rotation_euler = pb[n].matrix_basis.to_euler('XYZ')
+        if 'hand_L' in A: rot('Hand_L', X, A['hand_L'])
+    record('AxeRest', 1, lambda ph: two_hand(A['rest']))
+    record('AxeRaise', 1, lambda ph: two_hand(A['raise']))
+    bpy.data.objects.remove(tgt, do_unlink=True)
+if cfg.get('pose'):  # dang dung rieng cho tuong sap (contrapposto, nghieng dau...): clip 'Pose' 1 khung, runtime ap 1 lan
+    def set_pose(ph):
+        clear_pose()
+        for bn, ax, ang in cfg['pose']: rot(bn, {'X': X, 'Y': Y, 'Z': Z}[ax], ang)
+    record('Pose', 1, set_pose)
 clear_pose(); bpy.ops.object.mode_set(mode='OBJECT')
 stride = 2 * (L['hip_L'][2] - L['ankle_L'][2]) * math.sin(LEG)  # do dai buoc (m) moi nua chu ky ~ 2*L*sin
 report['walk'] = {'cycle_s': 1.0, 'stride_m': round(stride * 2, 3), 'speed_mps': round(stride * 2 / 1.0, 3), 'leg_swing': LEG, 'knee': KNEE}
