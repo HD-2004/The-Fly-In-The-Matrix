@@ -65,5 +65,29 @@
                                          "forearm":  0.105,
                                          "hand":  0.09
                                      }
-                         }
+                         },
+    "c02_axe":  {
+                    "source":  "public/assets/chars/c02.glb",
+                    "class":  "C",
+                    "weights":  "segment",
+                    "dress":  true,
+                    "prox":  0.012,
+                    "seg_soft":  3,
+                    "axe":  {
+                                "rest":  {
+                                             "UpperArm_R":  -0.7,
+                                             "Forearm_R":  -0.6,
+                                             "UpperArm_L":  0.05,
+                                             "Forearm_L":  -0.1
+                                         },
+                                "raise":  {
+                                              "UpperArm_R":  -1.5,
+                                              "Forearm_R":  -0.8,
+                                              "UpperArm_L":  -1.35,
+                                              "Forearm_L":  -0.9,
+                                              "Spine":  -0.1,
+                                              "Chest":  -0.1
+                                          }
+                            }
+                }
 }

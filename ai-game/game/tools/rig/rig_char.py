@@ -321,12 +321,18 @@ if mode == 'auto':
     if not mesh.modifiers: mm = mesh.modifiers.new('Armature', 'ARMATURE'); mm.object = arm
 if used is None:
     rigid = mode == 'rigid'
-    Wd = geodesic_weights() if (mode == 'geodesic' or (rigid and cfg.get('geodesic', True))) else distance_weights()
-    Wd = smooth(Wd, cfg.get('smooth', 2), 0.5)
-    if cfg.get('prox'):
-        pe = prox_edges(cfg['prox'] * H); report['prox_edges'] = int(len(pe))
-        Wd = smooth(Wd, cfg.get('prox_it', 6), 0.5, np.concatenate([edges, pe]))
-    Wd = finalize(Wd, rigid); apply_weights(Wd); used = 'rigid' if rigid else mode
+    if mode == 'segment':  # cat khuc: moi dinh thuoc dung 1 doan co the (dau/than/tay/chan...), chi lam mem 1 vong o mep cat
+        Wg = smooth(geodesic_weights(), 2, 0.5); H1 = np.zeros_like(Wg); H1[np.arange(N), Wg.argmax(1)] = 1
+        pe = prox_edges(cfg.get('prox', 0.012) * H); report['prox_edges'] = int(len(pe))
+        Wd = smooth(H1, cfg.get('seg_soft', 1), 0.5, np.concatenate([edges, pe]))
+        Wd = finalize(Wd); apply_weights(Wd); used = 'segment'; rigid = None
+    if rigid is not None:
+        Wd = geodesic_weights() if (mode == 'geodesic' or (rigid and cfg.get('geodesic', True))) else distance_weights()
+        Wd = smooth(Wd, cfg.get('smooth', 2), 0.5)
+        if cfg.get('prox'):
+            pe = prox_edges(cfg['prox'] * H); report['prox_edges'] = int(len(pe))
+            Wd = smooth(Wd, cfg.get('prox_it', 6), 0.5, np.concatenate([edges, pe]))
+        Wd = finalize(Wd, rigid); apply_weights(Wd); used = 'rigid' if rigid else mode
 Wf = read_weights()
 report['weights_used'] = used
 report['weight_checks'] = {'unweighted': int((Wf.sum(1) < 1e-4).sum()), 'max_influences': int(((Wf > 1e-4).sum(1)).max()),
@@ -401,6 +407,14 @@ def set_turn(ph):  # quay nguoi: than xoay truoc, hong theo sau, chan buoc nhe
     rot('Thigh_L', X, -0.18 * math.sin(a)); rot('Thigh_R', X, 0.18 * math.sin(a))
     rot('Shin_L', X, 0.2 * max(0, math.sin(a))); rot('Shin_R', X, 0.2 * max(0, -math.sin(a)))
 record('Turn', 24, set_turn)
+if cfg.get('axe'):  # tuong cam riu: 2 dang tinh, runtime tron theo e (0 = chong riu tren goc cay, 1 = gio bo)
+    A = cfg['axe']
+    def set_axe(ph, p):
+        clear_pose()
+        for bn, ang in p.items(): rot(bn, X, ang)
+        rot('Pelvis', Z, 0.0)
+    record('AxeRest', 1, lambda ph: set_axe(ph, A['rest']))
+    record('AxeRaise', 1, lambda ph: set_axe(ph, A['raise']))
 clear_pose(); bpy.ops.object.mode_set(mode='OBJECT')
 stride = 2 * (L['hip_L'][2] - L['ankle_L'][2]) * math.sin(LEG)  # do dai buoc (m) moi nua chu ky ~ 2*L*sin
 report['walk'] = {'cycle_s': 1.0, 'stride_m': round(stride * 2, 3), 'speed_mps': round(stride * 2 / 1.0, 3), 'leg_swing': LEG, 'knee': KNEE}

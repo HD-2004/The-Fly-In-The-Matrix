@@ -1701,6 +1701,7 @@ export function createCam4(renderer) {
   placeProp(scene, VS + 'Gas_Street_Lamp', { x: -5.3, z: -3.9, s: 1.0, glow: 0.35 });
 
   function poseAxe(e) {
+    const dbgE = /dbgaxe=([\d.]+)/.exec(location.hash); if (dbgE) e = +dbgE[1]; // debug: #dbgaxe=0..1 khoá dáng rìu
     const A = axeMan.arms;
     axeMan.group.rotation.y = lerp(0.5, 0.2, e);
     axeMan.head.rotation.set(lerp(0, 0.15, e), lerp(0.3, 0, e), 0);
@@ -1709,8 +1710,62 @@ export function createCam4(renderer) {
     solveArm(A.R, axePoint(lerp(1.05, 0.20, e), _t));
     A.L.sh.rotation.set(0.05, 0, 0.12); A.L.el.rotation.set(-0.1, 0, 0); // tay trái buông dọc thân
     if (e >= 0.3) solveArm(A.L, axePoint(0.45, _t), ease((e - 0.3) / 0.7));
+    if (axeRig) axeRig.set(e); // bản rig: hai dáng AxeRest/AxeRaise trộn theo e (tất định, mixer.update(0))
   }
+  let axeRig = null;
   poseAxe(0);
+
+  // Axe_Figure bản gắn xương "cắt khúc": c02 (áo choàng trùm đầu, chưa dùng) chia đoạn cứng theo xương, cầm Axe.glb ở Hand_R.
+  // Gốc cây Tree_Stump_Base (con đầu tiên của group) giữ nguyên; thân/tay/đầu/rìu dựng bằng code bị ẩn. Thiếu file -> giữ bản code.
+  Promise.all([tryLoadGlb(base + 'rigged/c02_axe.glb'), tryLoadGlb(base + 'props/Axe.glb')]).then(([src, axeSrc]) => {
+    if (!src || !axeSrc) return;
+    const m = axeMan, g = cloneSkinned(src);
+    const box = new THREE.Box3().setFromObject(g), ctr = box.getCenter(new THREE.Vector3());
+    const s = 1.75 / Math.max(0.01, box.max.y - box.min.y);
+    g.scale.setScalar(s); g.position.set(-ctr.x * s, axeH - box.min.y * s, -ctr.z * s); // chân đứng trên mặt gốc cây
+    g.traverse((o) => {
+      if (o.isSkinnedMesh) o.frustumCulled = false;
+      if (o.isMesh && o.material?.map) {
+        o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffffff);
+        o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.45;
+      }
+    });
+    const bones = {}; g.traverse((o) => { if (o.isBone) bones[o.name] = o; });
+    const hand = bones.Hand_R, fore = bones.Forearm_R;
+    if (!hand || !fore) return;
+    const pivot = new THREE.Group(); pivot.add(g);
+    m.group.children.slice(1).forEach((c) => { c.visible = false; }); // giữ gốc cây (con đầu tiên)
+    m.group.add(pivot); m.group.updateWorldMatrix(true, true);
+    // điểm nắm: cổ tay + 0,08 m theo hướng cẳng tay (lấy ở dáng bind), lưu theo hệ xương Hand_R
+    const hp = hand.getWorldPosition(new THREE.Vector3()), fp = fore.getWorldPosition(new THREE.Vector3());
+    const gripLocal = hand.worldToLocal(hp.clone().add(hp.clone().sub(fp).normalize().multiplyScalar(0.08)));
+    const clips = src.animations || [], mixer = new THREE.AnimationMixer(g);
+    const a0 = mixer.clipAction(clips.find((c) => c.name === 'AxeRest')), a1 = mixer.clipAction(clips.find((c) => c.name === 'AxeRaise'));
+    a0.play(); a1.play(); a0.setEffectiveWeight(1); a1.setEffectiveWeight(0); mixer.update(0);
+    m.group.updateWorldMatrix(true, true);
+    // rìu: cán dọc +z của model, lưỡi ở đầu −z (x rộng). Dựng cho cán thẳng đứng, lưỡi lên trên, theo dáng AxeRest
+    const ax = cloneSkinned(axeSrc), AXE_LEN = 1.25, AXE_Z = [-52.76, 18.72], GRIP_Z = -22;
+    ax.traverse((o) => { if (o.isMesh && o.material?.map) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.35; } });
+    const sc = AXE_LEN / (AXE_Z[1] - AXE_Z[0]);
+    const qWorld = pivot.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)));
+    const gripW = hand.localToWorld(gripLocal.clone());
+    const Mw = new THREE.Matrix4().compose(gripW, qWorld, new THREE.Vector3(sc, sc, sc))
+      .multiply(new THREE.Matrix4().makeTranslation(2.5, -1, -GRIP_Z)); // đưa điểm cầm của model về gốc
+    hand.updateWorldMatrix(true, false);
+    Mw.premultiply(hand.matrixWorld.clone().invert()).decompose(ax.position, ax.quaternion, ax.scale);
+    // scale của bone cha (g.scale = s) đã nằm trong hand.matrixWorld nên decompose cho scale cục bộ đúng
+    hand.add(ax);
+    // đầu: xương Head quay theo m.head (code) như các tượng khác
+    const hb = bones.Head;
+    if (hb) {
+      m.group.updateWorldMatrix(true, true);
+      const gq = m.group.getWorldQuaternion(new THREE.Quaternion()).invert();
+      headBones.push({ i: 0, anchor: m.head, bone: hb, group: m.group, homeA: m.head.quaternion.clone(),
+        boneHomeG: gq.multiply(hb.getWorldQuaternion(new THREE.Quaternion())), boneRestQ: hb.quaternion.clone() });
+    }
+    axeRig = { set(e) { a0.setEffectiveWeight(1 - e); a1.setEffectiveWeight(e); mixer.update(0); if (hb) syncHeadBones(); } };
+    axeRig.set(0);
+  });
 
   // Vị trí gốc của mọi tượng (Req 12.3, 15.6). GLB chỉ thay children nên group.position/rotation.y vẫn đúng.
   const home = statues.map((m) => ({
@@ -1845,6 +1900,8 @@ export function createCam4(renderer) {
   function render(v, t, active, state) {
     const turnP = applyState(v, state);
     camera.position.copy(camHome);
+    const dbg4 = /dbgcam4=([-\d.,]+)/.exec(location.hash); // debug: #dbgcam4=x,y,z,tx,ty,tz đặt camera soi cận cảnh
+    if (dbg4) { const n = dbg4[1].split(',').map(Number); camera.position.set(n[0], n[1], n[2]); camera.lookAt(n[3], n[4], n[5]); }
     if (turnP > 0.7) {
       // rung camera nhẹ cuối pha quay đầu (sắp bị phá)
       const s = 0.04 * ((turnP - 0.7) / 0.3);
