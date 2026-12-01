@@ -151,14 +151,15 @@
   "verdict": "reject -> geodesic weights"
  },
  "geodesic_fallback_verts": 1811,
+ "prox_edges": 27854,
  "weights_used": "geodesic",
  "weight_checks": {
   "unweighted": 0,
   "max_influences": 4,
   "sum_min": 1.0,
   "sum_max": 1.0,
-  "lr_leak": 0.002,
-  "legs_cross": 0.0087
+  "lr_leak": 0.0056,
+  "legs_cross": 0.0163
  },
  "walk": {
   "cycle_s": 1.0,
@@ -169,34 +170,34 @@
  },
  "deformation": {
   "head_turn": {
-   "max_edge_stretch": 2.34,
-   "max_edge_squash": 0.6,
-   "max_disp_m": 0.149
+   "max_edge_stretch": 1.44,
+   "max_edge_squash": 0.67,
+   "max_disp_m": 0.113
   },
   "shoulder_up": {
-   "max_edge_stretch": 20.43,
-   "max_edge_squash": 0.53,
-   "max_disp_m": 0.821
+   "max_edge_stretch": 7.39,
+   "max_edge_squash": 0.43,
+   "max_disp_m": 0.527
   },
   "elbow_flex": {
-   "max_edge_stretch": 39.62,
-   "max_edge_squash": 0.33,
-   "max_disp_m": 1.365
+   "max_edge_stretch": 11.31,
+   "max_edge_squash": 0.26,
+   "max_disp_m": 1.229
   },
   "hip_flex": {
-   "max_edge_stretch": 14.81,
-   "max_edge_squash": 0.33,
-   "max_disp_m": 0.858
+   "max_edge_stretch": 6.75,
+   "max_edge_squash": 0.47,
+   "max_disp_m": 0.819
   },
   "knee_bend": {
-   "max_edge_stretch": 11.93,
-   "max_edge_squash": 0.34,
-   "max_disp_m": 0.431
+   "max_edge_stretch": 4.13,
+   "max_edge_squash": 0.27,
+   "max_disp_m": 0.412
   },
   "ankle_rot": {
-   "max_edge_stretch": 3.03,
-   "max_edge_squash": 0.78,
-   "max_disp_m": 0.211
+   "max_edge_stretch": 1.32,
+   "max_edge_squash": 0.85,
+   "max_disp_m": 0.048
   }
  },
  "export": {

@@ -1152,7 +1152,7 @@ const WAX_TALL = { child: 0.6, adult: 1, old: 0.95 };
 
 // Wax_Figure cho CAM 2 / Roaming_Scare / cảnh quay đầu (Req 16.1–16.2).
 // age ∈ child|adult|old, sex ∈ m|f, form ∈ full|half|head|parts. group gốc tại sàn (y = 0), tự đặt x/z.
-export function createWaxFigure({ age = 'adult', sex = 'f', form = 'full', seed = 1, faceKind = null } = {}) {
+export function createWaxFigure({ age = 'adult', sex = 'f', form = 'full', seed = 1, faceKind = null, rigged = true } = {}) {
   const T = WAX_TALL[age] ?? 1;
   const m = createMannequin({ tall: T, tone: 0xc8c6c0, kind: sex === 'm' ? 'gent' : 'lady' });
   const kind = faceKind ?? WAX_FACE_KINDS[Math.abs(seed | 0) % WAX_FACE_KINDS.length];
@@ -1211,11 +1211,41 @@ export function createWaxFigure({ age = 'adult', sex = 'f', form = 'full', seed 
     outer.visible = a > 0.01;
     mats.forEach((mt) => { mt.opacity = a; });
   }
+  let disposed = false, curOpacity = 1;
+  const _setOpacity = setOpacity;
   function dispose() {
+    disposed = true;
     geos.forEach((g) => g.dispose());
     mats.forEach((mt) => mt.dispose()); // texture mặt dùng chung trong cache, không dispose
   }
-  return { group: outer, head: m.head, setOpacity, dispose };
+  // Tượng sáp CAM 2 toàn thân: thay bản dựng bằng code bằng nhân vật Victoria đã gắn xương (rigged/cNN.glb), dáng Idle.
+  // Chưa nạp xong (hoặc thiếu file) thì giữ bản code. Dạng head/half/parts cần tách rời nên giữ bản code.
+  if (form === 'full' && rigged) {
+    const pool = sex === 'm' ? ['c04', 'c08', 'c10', 'c00'] : ['c05', 'c07', 'c02', 'c03', 'c09'];
+    const cid = pool[Math.abs(seed | 0) % pool.length], bs = import.meta.env.BASE_URL + 'assets/';
+    tryLoadGlb(bs + 'rigged/' + cid + '.glb').then((src) => {
+      if (!src || disposed) return;
+      const g = cloneSkinned(src);
+      const clip = (src.animations || []).find((c) => c.name === 'Idle');
+      if (clip) { const mx = new THREE.AnimationMixer(g); mx.clipAction(clip).play(); mx.setTime((Math.abs(seed | 0) % 7) * 0.2); }
+      const box = new THREE.Box3().setFromObject(g), ctr = box.getCenter(new THREE.Vector3());
+      const s = (1.75 * T) / Math.max(0.01, box.max.y - box.min.y);
+      g.scale.setScalar(s); g.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s);
+      g.traverse((o) => {
+        if (o.isSkinnedMesh) o.frustumCulled = false;
+        if (o.isMesh && o.material && !Array.isArray(o.material)) {
+          o.material = o.material.clone(); o.material.transparent = true;
+          o.material.color.lerp(new THREE.Color(0xc8c6c0), 0.55); // màu sáp nhạt
+          mats.add(o.material); geos.add(o.geometry);
+        }
+      });
+      const pivot = new THREE.Group(); pivot.rotation.y = Math.PI; pivot.add(g); // mặt nhân vật về +z như tượng code
+      root.visible = false; outer.add(pivot);
+      _setOpacity(curOpacity);
+    });
+  }
+  function setOpacityAll(v) { curOpacity = v; _setOpacity(v); }
+  return { group: outer, head: m.head, setOpacity: setOpacityAll, dispose };
 }
 
 // Rìu: cán dọc +y từ y = −pivot tới y = len − pivot, lưỡi xòe +x ở gần đỉnh cán.
@@ -2395,7 +2425,7 @@ function roamHoldTexture(seed, renderer) {
 }
 
 function makeRoamFigure(scene, camera, spot, seed, renderer) {
-  const fig = createWaxFigure({ age: 'adult', sex: seed % 2 ? 'f' : 'm', form: 'full', seed, faceKind: 'ghost' });
+  const fig = createWaxFigure({ age: 'adult', sex: seed % 2 ? 'f' : 'm', form: 'full', seed, faceKind: 'ghost', rigged: false });
   const g = fig.group;
   // tâm mặt trong hệ tọa độ của group (group đang ở gốc, chưa xoay)
   g.updateMatrixWorld(true);

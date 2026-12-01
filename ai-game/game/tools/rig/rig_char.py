@@ -237,7 +237,14 @@ def distance_weights():
         if base in ('Head', 'Neck'): w = w * (P[:, 2] > neck_z - 0.05 * H)
         W[:, j] = w
     return W
-def smooth(W, it, a):
+def prox_edges(r):
+    # canh 'gia' noi cac dinh o gan nhau trong khong gian nhung roi nhau ve topo (ao/tay ao long, mat cat) de trong so lan deu
+    out = []
+    for i0 in range(0, N, 512):
+        D = np.linalg.norm(P[i0:i0 + 512, None, :] - P[None, :, :], axis=2)
+        ii, jj = np.where(D < r); ii = ii + i0; m = ii < jj; out.append(np.stack([ii[m], jj[m]], 1))
+    return np.concatenate(out) if out else np.zeros((0, 2), int)
+def smooth(W, it, a, edges=edges):
     for _ in range(it):
         S = np.zeros_like(W); C = np.zeros(N)
         np.add.at(S, edges[:, 0], W[edges[:, 1]]); np.add.at(S, edges[:, 1], W[edges[:, 0]])
@@ -316,6 +323,9 @@ if used is None:
     rigid = mode == 'rigid'
     Wd = geodesic_weights() if (mode == 'geodesic' or (rigid and cfg.get('geodesic', True))) else distance_weights()
     Wd = smooth(Wd, cfg.get('smooth', 2), 0.5)
+    if cfg.get('prox'):
+        pe = prox_edges(cfg['prox'] * H); report['prox_edges'] = int(len(pe))
+        Wd = smooth(Wd, cfg.get('prox_it', 6), 0.5, np.concatenate([edges, pe]))
     Wd = finalize(Wd, rigid); apply_weights(Wd); used = 'rigid' if rigid else mode
 Wf = read_weights()
 report['weights_used'] = used

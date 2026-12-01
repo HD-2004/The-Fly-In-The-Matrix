@@ -1,4 +1,4 @@
-﻿{
+{
     "_default":  {
                      "source":  "public/assets/chars/{id}.glb",
                      "export":  "public/assets/rigged/{id}.glb",
@@ -32,15 +32,21 @@
             },
     "c02":  {
                 "dress":  true,
-                "class":  "D"
+                "class":  "D",
+                "prox":  0.03,
+                "prox_it":  12
             },
     "c03":  {
                 "dress":  true,
-                "class":  "D"
+                "class":  "D",
+                "prox":  0.03,
+                "prox_it":  12
             },
     "c07":  {
                 "dress":  true,
-                "class":  "D"
+                "class":  "D",
+                "prox":  0.03,
+                "prox_it":  12
             },
     "c09":  {
                 "dress":  true,
