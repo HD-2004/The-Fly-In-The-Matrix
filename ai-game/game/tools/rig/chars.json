@@ -1,0 +1,63 @@
+﻿{
+    "_default":  {
+                     "source":  "public/assets/chars/{id}.glb",
+                     "export":  "public/assets/rigged/{id}.glb",
+                     "class":  "A",
+                     "weights":  "auto",
+                     "smooth":  2,
+                     "dress":  false,
+                     "fit":  {
+                                 "shoulder_below_neck":  0.045,
+                                 "shoulder_half":  0.115,
+                                 "hip_z":  0.52,
+                                 "hip_half":  0.055,
+                                 "knee_z":  0.285,
+                                 "ankle_z":  0.045,
+                                 "upper_arm":  0.186,
+                                 "forearm":  0.146,
+                                 "hand":  0.108,
+                                 "arm_out":  0.012,
+                                 "elbow_back":  0.0,
+                                 "foot_len":  0.085
+                             },
+                     "walk":  {
+                                  "leg":  0.42,
+                                  "knee":  0.75,
+                                  "arm":  0.35,
+                                  "bob":  0.012
+                              }
+                 },
+    "c00":  {
+                "class":  "A"
+            },
+    "c02":  {
+                "dress":  true,
+                "class":  "D"
+            },
+    "c03":  {
+                "dress":  true,
+                "class":  "D"
+            },
+    "c07":  {
+                "dress":  true,
+                "class":  "D"
+            },
+    "c09":  {
+                "dress":  true,
+                "class":  "D"
+            },
+    "c05":  {
+                "dress":  true,
+                "class":  "D"
+            },
+    "creepy_mannequin":  {
+                             "source":  "public/assets/props/creepy_mannequin.glb",
+                             "class":  "C",
+                             "weights":  "rigid",
+                             "fit":  {
+                                         "upper_arm":  0.135,
+                                         "forearm":  0.105,
+                                         "hand":  0.09
+                                     }
+                         }
+}

@@ -912,6 +912,8 @@ function debugBoot() {
     return a;
   };
   for (const c of (p.get('anom') || '').split(',').filter(Boolean)) debugAnom(Number(c));
+  // turn4=1: vào thẳng pha tượng CAM 4 quay đầu (cam4turn) để xem/kiểm tra xương Head.
+  if (p.get('turn4') === '1') { const a = game.anomalies.get(4) ?? debugAnom(4); a.stage = 'cam4turn'; game.turnT = 0; }
   // v2=age,sex,form,pos: ghi đè biến thể CAM 2 (trường để trống hoặc sai thì giữ giá trị ngẫu nhiên).
   if (p.get('v2')) {
     const v = (game.anomalies.get(2) ?? debugAnom(2)).variant;

@@ -18,7 +18,9 @@ async function tryLoadGlb(url) {
   try {
     const head = await fetch(url, { method: 'HEAD' });
     if (!head.ok || (head.headers.get('content-type') || '').includes('text/html')) return null;
-    return (await (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)).loadAsync(url)).scene;
+    const gltf = await (sharedLoader ??= new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)).loadAsync(url);
+    gltf.scene.animations = gltf.animations; // clip đi kèm scene (clone/SkeletonUtils.clone giữ lại)
+    return gltf.scene;
   } catch (err) { console.warn('GLB lỗi', url, err); return null; }
 }
 
@@ -1538,11 +1540,13 @@ export function createCam4(renderer) {
   // Chỉ số tượng -> nhân vật: 1 c04 (quý ông râu), 3 c08 (người đọc sách), 4 c07 (quý bà), 5 c05 (phụ nữ áo đỏ),
   // 6 c10 (người lao động), 7 c00 (ông già mũ cao, gậy).
   const STATUE_CHAR = { 1: 'c04', 3: 'c08', 4: 'c07', 5: 'c05', 6: 'c10', 7: 'c00' };
+  // Bản đã gắn xương (public/assets/rigged/cNN.glb, tools/rig/rig_char.py): xương Head quay theo faceAnchor trong
+  // cam4turn để cả đầu + mũ quay thật (trước đây chỉ mặt nạ quay). Không có bản rig -> dùng bản tĩnh chars/cNN.glb.
   Object.entries(STATUE_CHAR).forEach(([key, cid]) => {
     const i = +key, m = statues[i];
-    tryLoadGlb(base + 'chars/' + cid + '.glb').then((src) => {
+    tryLoadGlb(base + 'rigged/' + cid + '.glb').then((r) => r || tryLoadGlb(base + 'chars/' + cid + '.glb')).then((src) => {
       if (!src) return; // thiếu file -> giữ tượng dựng bằng code
-      const g = src.clone(true);
+      const g = cloneSkinned(src); // mỗi tượng một bộ xương riêng
       g.traverse((o) => { // áo tối nên tự phát sáng nhẹ để còn thấy trong camera đêm
         if (o.isMesh && o.material?.map) {
           o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffffff);
@@ -1568,8 +1572,29 @@ export function createCam4(renderer) {
       // mục 12.3–12.4: GLB không tách được đầu, faceAnchor (mask + mắt) là node quay thay cho m.head
       const th = turnHeads.find((h) => h.i === i);
       th.node = faceAnchor; th.homeQ = faceAnchor.quaternion.clone();
+      let bone = null; g.traverse((o) => { if (o.isBone && o.name === 'Head') bone = o; });
+      if (bone) {
+        g.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; }); // bbox gốc không theo xương
+        m.group.updateWorldMatrix(true, true);
+        const gq = m.group.getWorldQuaternion(new THREE.Quaternion()).invert();
+        headBones.push({ i, anchor: faceAnchor, bone, group: m.group, homeA: faceAnchor.quaternion.clone(),
+          boneHomeG: gq.multiply(bone.getWorldQuaternion(new THREE.Quaternion())), boneRestQ: bone.quaternion.clone() });
+      }
     });
   });
+  // Đồng bộ xương Head với faceAnchor (cùng góc quay trong hệ tượng). Gọi sau mọi lần đặt quaternion của đầu.
+  const headBones = [];
+  const _hd = new THREE.Quaternion(), _hg = new THREE.Quaternion(), _hp = new THREE.Quaternion();
+  function syncHeadBones() {
+    for (const hb of headBones) {
+      _hd.copy(hb.homeA).invert().premultiply(hb.anchor.quaternion); // delta = anchor * homeA^-1 (hệ group)
+      hb.group.updateWorldMatrix(true, false);
+      hb.bone.parent.updateWorldMatrix(true, false);
+      _hg.copy(hb.group.getWorldQuaternion(_hg)).invert();
+      _hp.copy(hb.bone.parent.getWorldQuaternion(_hp)).premultiply(_hg).invert(); // (parent trong hệ group)^-1
+      hb.bone.quaternion.copy(_hp).multiply(_hd).multiply(hb.boneHomeG);
+    }
+  }
   // bụi lơ lửng trong chùm đèn
   const dustN = 260, dustPos = new Float32Array(dustN * 3);
   for (let i = 0; i < dustN; i++) { dustPos[i * 3] = (R() - 0.5) * 8; dustPos[i * 3 + 1] = R() * 6; dustPos[i * 3 + 2] = -7 + R() * 11; }
@@ -1776,9 +1801,11 @@ export function createCam4(renderer) {
         if (axeParts?.beard) axeParts.beard.visible = false; // mặt tạc (parts.face) ẩn qua masks[0].face
         if (horseParts?.reins) horseParts.reins.visible = false;
       }
+      syncHeadBones();
       return p;
     }
     smoothStatues();
+    syncHeadBones();
     return 0;
   }
 
@@ -3809,16 +3836,40 @@ export function createCam5(renderer) {
   const mq = new THREE.Group(); mq.visible = false; scene.add(mq);
   const mqFallback = createMannequin({ tall: 1.1, tone: 0xeeebe2, kind: 'gent' });
   mq.add(mqFallback.group);
-  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/creepy_mannequin.glb').then((src) => {
+  // Ma-nơ-canh đã gắn xương (rigged/creepy_mannequin.glb: Idle, Walk, Reach, Lunge, Turn). Bản tĩnh là fallback.
+  // mqAnim.pose(clip, time) đặt dáng tất định theo thời gian cảnh (không update theo từng lượt render CCTV).
+  let mqAnim = null;
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/rigged/creepy_mannequin.glb')
+    .then((r) => r || tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/creepy_mannequin.glb')).then((src) => {
     if (!src) return;
-    const g = src.clone(true);
+    const g = cloneSkinned(src);
     const b = new THREE.Box3().setFromObject(g);
     const s = 1.75 / Math.max(0.01, b.max.y - b.min.y);
     g.scale.setScalar(s);
     g.position.set(-(b.min.x + b.max.x) / 2 * s, -b.min.y * s, -(b.min.z + b.max.z) / 2 * s);
-    g.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) { o.material = o.material.clone(); if (o.material.emissive) o.material.emissive.setRGB(0.12, 0.12, 0.11); } });
+    g.traverse((o) => {
+      if (o.isSkinnedMesh) o.frustumCulled = false;
+      if (o.isMesh && o.material && !Array.isArray(o.material)) { o.material = o.material.clone(); if (o.material.emissive) o.material.emissive.setRGB(0.12, 0.12, 0.11); }
+    });
     const pivot = new THREE.Group(); pivot.rotation.y = MQ_YAW; pivot.add(g);
     mq.clear(); mq.add(pivot);
+    const clips = src.animations || [];
+    if (clips.length) {
+      const mixer = new THREE.AnimationMixer(g);
+      const acts = Object.fromEntries(clips.map((c) => [c.name, mixer.clipAction(c)]));
+      let rig = null; g.traverse((o) => { if (o.userData?.walk_speed && !rig) rig = o; });
+      // tốc độ đi của clip Walk (m/giây, theo kích thước gốc) -> theo tỉ lệ s của cảnh
+      const walkSpeed = (rig?.userData.walk_speed ?? 0.8) * s, walkLen = rig?.userData.walk_cycle ?? 1; // 1 chu kỳ = 1 s (khung cuối trùng khung đầu)
+      let cur = null;
+      mqAnim = {
+        walkSpeed, walkLen,
+        pose(name, time) {
+          const a = acts[name]; if (!a) return;
+          if (cur !== a) { mixer.stopAllAction(); a.play(); cur = a; }
+          a.time = Math.max(0, Math.min(a.getClip().duration - 1e-3, time)); mixer.update(0);
+        },
+      };
+    }
   });
   const MQ_YAW = 0; // chỉnh nếu mặt ma-nơ-canh không hướng về phía nó đi
   // Đường đi dịch theo cùng offset với ghế Minh (Δx=-1.75, Δz=+0.35) để điểm chộp (MQ_B) vẫn đúng cạnh ghế thật.
@@ -3863,7 +3914,16 @@ export function createCam5(renderer) {
         guardRig.position.set(0.1 + (pos.x - 0.55 - 0.2 - 0.1) * w, 0.1 + 0.05 * w, (pos.z - 0.1 + 0.1) * w);
         guardRig.rotation.set(0, 0, -0.25 - 1.1 * Math.min(1, u * 2.5));
       }
-      mq.position.copy(pos); mq.position.y = Math.abs(Math.sin(t * 5)) * 0.015;
+      mq.position.copy(pos); mq.position.y = mqAnim ? 0 : Math.abs(Math.sin(t * 5)) * 0.015;
+      if (mqAnim) {
+        // Dáng theo QUÃNG ĐƯỜNG đã đi (không theo thời gian): vị trí giật 16 nấc thì dáng chân cũng giật đúng nấc đó,
+        // nên chân luôn khớp mặt sàn (không trượt) mà vẫn giữ kiểu chuyển động giật như tượng.
+        const AB = MQ_A.distanceTo(MQ_B), BC = MQ_B.distanceTo(MQ_C);
+        const walkAt = (d) => mqAnim.pose('Walk', (d / mqAnim.walkSpeed) % mqAnim.walkLen);
+        if (t < 3.2) walkAt(pos.distanceTo(MQ_A));
+        else if (t < 4) mqAnim.pose('Reach', ease((t - 3.2) / 0.8) * 0.5); // vươn tay chộp, giữ ở đỉnh
+        else walkAt(AB + pos.distanceTo(MQ_B) * (BC > 0 ? 1 : 0));
+      }
     } else {
       mq.visible = false;
       // sau khi bị bắt đi: Minh bị lôi sang phòng tượng sáp (CAM 4) và đứng yên ở đó như một bức tượng

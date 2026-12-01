@@ -1,0 +1,364 @@
+{
+ "c00.glb": {
+  "sha1": "36416bec28",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 5316,
+  "verts": 5349,
+  "tris": 3800,
+  "islands": 817,
+  "big_islands": [
+   202,
+   136,
+   125
+  ],
+  "bbox": [
+   0.696,
+   0.587,
+   1.85
+  ],
+  "zmin": -0.074
+ },
+ "c01.glb": {
+  "sha1": "4fe051f18a",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3296,
+  "verts": 3732,
+  "tris": 3800,
+  "islands": 188,
+  "big_islands": [
+   218,
+   189,
+   184,
+   174,
+   162,
+   88
+  ],
+  "bbox": [
+   0.881,
+   0.703,
+   1.824
+  ],
+  "zmin": -0.092
+ },
+ "c02.glb": {
+  "sha1": "a4fd3442ac",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3562,
+  "verts": 3823,
+  "tris": 3800,
+  "islands": 142,
+  "big_islands": [
+   91,
+   90,
+   89,
+   88,
+   84,
+   83,
+   82,
+   79
+  ],
+  "bbox": [
+   0.628,
+   0.597,
+   1.671
+  ],
+  "zmin": -0.027
+ },
+ "c03.glb": {
+  "sha1": "5d7ddc1dbb",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3884,
+  "verts": 4049,
+  "tris": 3800,
+  "islands": 207,
+  "big_islands": [],
+  "bbox": [
+   0.727,
+   0.659,
+   1.745
+  ],
+  "zmin": -0.034
+ },
+ "c04.glb": {
+  "sha1": "a8026ac4e8",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3454,
+  "verts": 3744,
+  "tris": 3798,
+  "islands": 118,
+  "big_islands": [
+   125,
+   94,
+   91,
+   87,
+   82,
+   78
+  ],
+  "bbox": [
+   0.788,
+   0.795,
+   1.944
+  ],
+  "zmin": -0.026
+ },
+ "c05.glb": {
+  "sha1": "4615cde1d1",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3464,
+  "verts": 3766,
+  "tris": 3800,
+  "islands": 134,
+  "big_islands": [
+   112,
+   104,
+   103,
+   102,
+   99,
+   91,
+   82,
+   80,
+   79,
+   78,
+   77,
+   76
+  ],
+  "bbox": [
+   0.793,
+   0.934,
+   1.794
+  ],
+  "zmin": -0.065
+ },
+ "c06.glb": {
+  "sha1": "dda2db550b",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3477,
+  "verts": 3801,
+  "tris": 3799,
+  "islands": 163,
+  "big_islands": [
+   94,
+   90,
+   85,
+   79
+  ],
+  "bbox": [
+   0.991,
+   0.701,
+   1.767
+  ],
+  "zmin": 0.017
+ },
+ "c07.glb": {
+  "sha1": "99469819e0",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3490,
+  "verts": 3769,
+  "tris": 3800,
+  "islands": 124,
+  "big_islands": [
+   115,
+   114,
+   92,
+   83,
+   78,
+   76
+  ],
+  "bbox": [
+   0.692,
+   0.614,
+   1.748
+  ],
+  "zmin": -0.031
+ },
+ "c08.glb": {
+  "sha1": "7a67ac443f",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3464,
+  "verts": 3769,
+  "tris": 3800,
+  "islands": 137,
+  "big_islands": [
+   96,
+   94,
+   90,
+   87,
+   78,
+   76,
+   76
+  ],
+  "bbox": [
+   0.78,
+   0.95,
+   1.822
+  ],
+  "zmin": -0.097
+ },
+ "c09.glb": {
+  "sha1": "c2f4f931e1",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3463,
+  "verts": 3741,
+  "tris": 3799,
+  "islands": 110,
+  "big_islands": [
+   99,
+   96,
+   87,
+   86,
+   85,
+   81,
+   80,
+   80,
+   79,
+   79,
+   79,
+   77
+  ],
+  "bbox": [
+   0.749,
+   0.642,
+   1.723
+  ],
+  "zmin": -0.033
+ },
+ "c10.glb": {
+  "sha1": "6891214a0c",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3754,
+  "verts": 3929,
+  "tris": 3800,
+  "islands": 152,
+  "big_islands": [
+   115,
+   112,
+   103,
+   98,
+   95,
+   88,
+   85,
+   84,
+   82
+  ],
+  "bbox": [
+   0.776,
+   0.643,
+   1.803
+  ],
+  "zmin": -0.064
+ },
+ "c11.glb": {
+  "sha1": "c903ff0765",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 3581,
+  "verts": 3843,
+  "tris": 3799,
+  "islands": 153,
+  "big_islands": [
+   83
+  ],
+  "bbox": [
+   0.653,
+   0.999,
+   1.584
+  ],
+  "zmin": 0.112
+ },
+ "creepy_mannequin.glb": {
+  "sha1": "b50a1625bf",
+  "meshes": 2,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 4997,
+  "verts": 7024,
+  "tris": 8253,
+  "islands": 410,
+  "big_islands": [
+   327,
+   257,
+   243,
+   243,
+   237,
+   234,
+   217,
+   186,
+   185,
+   160,
+   157,
+   148
+  ],
+  "bbox": [
+   0.469,
+   0.414,
+   1.652
+  ],
+  "zmin": -0.826
+ },
+ "security_male.glb": {
+  "sha1": "1598e6beed",
+  "meshes": 2,
+  "armatures": 1,
+  "anims": 0,
+  "nonmanifold_edges": 3323,
+  "verts": 6584,
+  "tris": 9495,
+  "islands": 196,
+  "big_islands": [
+   1251,
+   460,
+   450,
+   217,
+   203,
+   202,
+   188,
+   178
+  ],
+  "bbox": [
+   1.902,
+   2.0,
+   2.831
+  ],
+  "zmin": -1.0
+ },
+ "knight.glb": {
+  "sha1": "1fe2d3940f",
+  "meshes": 1,
+  "armatures": 0,
+  "anims": 0,
+  "nonmanifold_edges": 26514,
+  "verts": 26443,
+  "tris": 12624,
+  "islands": 6875,
+  "big_islands": [],
+  "bbox": [
+   0.622,
+   0.236,
+   0.971
+  ],
+  "zmin": 0.001
+ }
+}

@@ -1,0 +1,196 @@
+{
+ "id": "c05",
+ "source": "public/assets/chars/c05.glb",
+ "sha1": "4615cde1d189",
+ "class": "D",
+ "verts_before_merge": 3766,
+ "verts": 2554,
+ "tris": 3800,
+ "components": [
+  2554
+ ],
+ "n_components": 1,
+ "nonmanifold_edges": 2696,
+ "landmarks": {
+  "root": [
+   -1.0513,
+   -5.706,
+   -0.0652
+  ],
+  "pelvis": [
+   -1.0513,
+   -5.706,
+   0.8676
+  ],
+  "chest": [
+   -1.0513,
+   -5.706,
+   1.2124
+  ],
+  "neck": [
+   -1.0513,
+   -5.706,
+   1.5045
+  ],
+  "head_base": [
+   -1.0092,
+   -5.5113,
+   1.5583
+  ],
+  "head_top": [
+   -1.0092,
+   -5.5113,
+   1.7287
+  ],
+  "clav_L": [
+   -1.0154,
+   -5.706,
+   1.4417
+  ],
+  "shoulder_L": [
+   -0.9242,
+   -5.706,
+   1.4237
+  ],
+  "elbow_L": [
+   -0.9027,
+   -5.706,
+   1.0901
+  ],
+  "wrist_L": [
+   -0.8215,
+   -5.5211,
+   0.8281
+  ],
+  "hand_L": [
+   -0.8286,
+   -5.3747,
+   0.6344
+  ],
+  "hip_L": [
+   -0.9526,
+   -5.706,
+   0.8676
+  ],
+  "knee_L": [
+   -0.9436,
+   -5.706,
+   0.446
+  ],
+  "ankle_L": [
+   -0.9436,
+   -5.706,
+   0.0155
+  ],
+  "toe_L": [
+   -0.9436,
+   -5.8584,
+   -0.0437
+  ],
+  "clav_R": [
+   -1.0871,
+   -5.706,
+   1.4417
+  ],
+  "shoulder_R": [
+   -1.1783,
+   -5.706,
+   1.4237
+  ],
+  "elbow_R": [
+   -1.2678,
+   -5.6309,
+   1.0901
+  ],
+  "wrist_R": [
+   -1.3182,
+   -5.6215,
+   0.8281
+  ],
+  "hand_R": [
+   -1.3028,
+   -5.5565,
+   0.6344
+  ],
+  "hip_R": [
+   -1.1499,
+   -5.706,
+   0.8676
+  ],
+  "knee_R": [
+   -1.1589,
+   -5.706,
+   0.446
+  ],
+  "ankle_R": [
+   -1.1589,
+   -5.706,
+   0.0155
+  ],
+  "toe_R": [
+   -1.1589,
+   -5.8584,
+   -0.0437
+  ]
+ },
+ "height": 1.794,
+ "weights_requested": "auto",
+ "auto": {
+  "unweighted_verts": 0,
+  "leak": 0.0591,
+  "legs_cross": 0.0706,
+  "verdict": "accepted"
+ },
+ "weights_used": "auto",
+ "weight_checks": {
+  "unweighted": 0,
+  "max_influences": 4,
+  "sum_min": 1.0,
+  "sum_max": 1.0,
+  "lr_leak": 0.047,
+  "legs_cross": 0.0696
+ },
+ "walk": {
+  "cycle_s": 1.0,
+  "stride_m": 0.677,
+  "speed_mps": 0.677,
+  "leg_swing": 0.2,
+  "knee": 0.3
+ },
+ "deformation": {
+  "head_turn": {
+   "max_edge_stretch": 1.28,
+   "max_edge_squash": 0.7,
+   "max_disp_m": 0.095
+  },
+  "shoulder_up": {
+   "max_edge_stretch": 5.31,
+   "max_edge_squash": 0.58,
+   "max_disp_m": 0.892
+  },
+  "elbow_flex": {
+   "max_edge_stretch": 9.97,
+   "max_edge_squash": 0.19,
+   "max_disp_m": 0.976
+  },
+  "hip_flex": {
+   "max_edge_stretch": 3.53,
+   "max_edge_squash": 0.47,
+   "max_disp_m": 0.812
+  },
+  "knee_bend": {
+   "max_edge_stretch": 3.52,
+   "max_edge_squash": 0.3,
+   "max_disp_m": 0.379
+  },
+  "ankle_rot": {
+   "max_edge_stretch": 1.21,
+   "max_edge_squash": 0.93,
+   "max_disp_m": 0.047
+  }
+ },
+ "export": {
+  "path": "public/assets/rigged/c05.glb",
+  "bytes": 345800
+ }
+}
