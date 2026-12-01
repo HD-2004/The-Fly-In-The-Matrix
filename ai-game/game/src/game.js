@@ -29,18 +29,13 @@ export const CAM2_POSITIONS = [
   [-0.9, -8], [0.5, -9.5], [-0.4, -11.5], [0.6, -13],
 ];
 export const CAM3_PORTRAITS = 12;
-<<<<<<< HEAD
-// CAM 4: điểm sàn trống [x, z], cách vị trí ban đầu ≥ 1,3 m (spot 4 cách vị trí 4 khoảng 1,39 m), nằm trong khung hình.
-export const CAM4_SPOTS = [[-0.8, -2.1], [1.5, -2.3], [-1.0, 0.6], [2.2, -1.0], [-3.4, -1.4]];
-// CAM 4: tượng 2 (Equestrian_Statue) cố định; các tượng còn lại có thể bị đổi chỗ / dời / cầm rìu.
-export const CAM4_FIXED = 2;
-export const CAM4_MOVABLE = [1, 3, 4, 5, 6, 7];
-=======
 // CAM 4: điểm sàn trống [x, z], cách các tượng hiện có ≥ 1,3 m, nằm trong khung hình.
 // Điểm đầu KHÔNG được trùng WAX_SPOT (world3d.js, nơi Minh đứng hóa sáp ở cảnh kết thúc be2) — nếu trùng,
 // một Anomaly kiểu 'move' có thể đưa tượng tới đúng chỗ Minh sẽ đứng. (-3.0, 0.9) cách WAX_SPOT 3,72 m.
 export const CAM4_SPOTS = [[-3.0, 0.9], [1.5, -2.3], [-1.0, 0.6], [2.2, -1.0], [-2.8, -1.9]];
->>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
+// CAM 4: tượng 2 (Equestrian_Statue) cố định; các tượng còn lại có thể bị đổi chỗ / dời / cầm rìu.
+export const CAM4_FIXED = 2;
+export const CAM4_MOVABLE = [1, 3, 4, 5, 6, 7];
 export const CAM1_BUSHES = 8;
 export const CAM2_AGES = ['child', 'adult', 'old'];
 export const CAM2_SEXES = ['m', 'f'];

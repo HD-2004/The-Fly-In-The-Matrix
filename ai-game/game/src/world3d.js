@@ -4,14 +4,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-<<<<<<< HEAD
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-=======
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
->>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
 import { mkCanvas, rng, grain, stains } from './art.js';
 import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_MOVABLE, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD } from './game.js';
 import { zoomFov } from './view.js';
+
+// Thư mục con của đồ phố Victoria trong public/assets/props (dùng chung cho CAM 1 và CAM 4).
+const VS = 'street/';
 
 // Nếu có file public/assets/victorian_lady.glb / victorian_gent.glb thì thay hình nhân dựng bằng code.
 let sharedLoader = null; // một GLTFLoader + decoder dùng chung cho mọi lần nạp
@@ -1493,7 +1492,6 @@ export function createCam4(renderer) {
   // không đọc từ đây — không khai báo cột yaw chết trong defs nữa (trước đây có giá trị 0.5 không bao giờ dùng tới).
   const R = rng(77);
   const defs = [
-<<<<<<< HEAD
     [-3.1, -3.4, 0.5, null], // Axe_Figure trên Tree_Stump_Base (mục 11.6)
     [-1.7, -3.7], [0.1, -3.3], [2.0, -3.7],
     [-2.2, -0.7], [0.9, -0.9], [3.3, -2.0], [3.0, 0.1],
@@ -1508,14 +1506,6 @@ export function createCam4(renderer) {
   const statues = defs.map(([x, z, yaw], i) => {
     R(); // giữ số lần gọi R() như bản cũ (tall) để bố cục bụi không đổi
     const m = builders[i]();
-=======
-    [-3.6, -3.1], // tượng góc tối cầm rìu
-    [-1.7, -3.7], [0.1, -3.3], [2.0, -3.7],
-    [-2.2, -0.7], [0.9, -0.9], [3.3, -2.0], [3.0, 0.1],
-  ];
-  const statues = defs.map(([x, z], i) => {
-    const m = createMannequin({ tall: 0.97 + R() * 0.08, kind: i % 2 === 0 ? 'gent' : 'lady' });
->>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
     m.group.position.set(x, 0, z);
     scene.add(m.group);
     if (i === 4 || i === 7) {
@@ -1543,13 +1533,11 @@ export function createCam4(renderer) {
     return { ...wm, face };
   });
   const base = import.meta.env.BASE_URL + 'assets/';
-  // Mỗi tượng (trừ tượng cầm rìu, còn khớp tay) dùng một nhân vật riêng trong public/assets/chars/cNN.glb
-  const CHAR_ORDER = [3, 7, 1, 10, 5, 8, 0, 4, 9, 2, 6, 11];
-  statues.forEach((m, i) => {
-    const url = base + 'chars/c' + (i === 0 ? '04' : String(CHAR_ORDER[(i - 1) % CHAR_ORDER.length]).padStart(2, '0')) + '.glb';
-    tryLoadGlb(url).then((src) => {
+  const fallback = tryLoadGlb(base + 'victorian_model.glb'); // 1 model dùng chung nếu thiếu file riêng
+  for (const kind of ['lady', 'gent']) {
+    tryLoadGlb(base + 'victorian_' + kind + '.glb').then(async (own) => {
+      const src = own || await fallback;
       if (!src) return;
-<<<<<<< HEAD
       statues.forEach((m, i) => {
         if (![4, 7].includes(i) || (i === 4 ? 'lady' : 'gent') !== kind) return; // GLB chỉ cho 2 tượng Victoria
         const g = src.clone(true);
@@ -1572,31 +1560,15 @@ export function createCam4(renderer) {
         // mục 12.3–12.4: GLB không tách được đầu, faceAnchor (mask + mắt) là node quay thay cho m.head
         const th = turnHeads.find((h) => h.i === i);
         th.node = faceAnchor; th.homeQ = faceAnchor.quaternion.clone();
-=======
-      const g = src.clone(true);
-      g.traverse((o) => { // áo tối nên tự phát sáng nhẹ để còn thấy trong camera đêm
-        if (o.isMesh && o.material?.map) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.45; }
->>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
       });
-      const box = new THREE.Box3().setFromObject(g);
-      const s = 1.72 / Math.max(0.01, box.max.y - box.min.y);
-      const ctr = box.getCenter(new THREE.Vector3());
-      g.scale.setScalar(s); g.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s); // nhân vật xuất từ Blender còn lệch tâm
-      const pivot = new THREE.Group(); pivot.add(g); pivot.rotation.y = (i * 0.9) % 6.28;
-      glbYaw[i] = pivot.rotation.y; // hướng mặt GLB = group.rotation.y + glbYaw (dùng khi quay đầu)
-      if (i === 0) { // tượng cầm rìu: ẩn thân ma-nơ-canh code, giữ cây rìu (vẫn theo cánh tay ẩn để làm Anomaly nâng rìu)
-        m.group.traverse((o) => { if (o.isMesh) { let p = o, inAxe = false; while (p) { if (p === axe) { inAxe = true; break; } p = p.parent; } if (!inAxe) o.visible = false; } });
-      } else m.group.children.slice().forEach((c) => c.removeFromParent());
-      m.group.add(pivot);
     });
-  });
+  }
   // bụi lơ lửng trong chùm đèn
   const dustN = 260, dustPos = new Float32Array(dustN * 3);
   for (let i = 0; i < dustN; i++) { dustPos[i * 3] = (R() - 0.5) * 8; dustPos[i * 3 + 1] = R() * 6; dustPos[i * 3 + 2] = -7 + R() * 11; }
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xdfe8df, size: 0.012, transparent: true, opacity: 0.5, depthWrite: false })));
 
-<<<<<<< HEAD
   // Rìu là con của group (mục 11.3): T0 chống trên gốc cây, T1 giơ bổ (từ tư thế tay cũ của poseAxe(1)).
   const axeMan = statues[0], axeH = axeMan.baseH;
   const axe = makeAxe({ len: 1.25, pivot: 0 }); axeMan.group.add(axe);
@@ -1635,25 +1607,25 @@ export function createCam4(renderer) {
   }
   const axePoint = (s, out) => out.set(0, s, 0).applyQuaternion(axe.quaternion).add(axe.position); // điểm cách đầu dưới s m
   const _t = new THREE.Vector3();
-=======
+
   // Đồ bảo tàng tải về: cột ở hai góc sau, dây chắn quanh tượng rìu, bệ + tượng, tủ kính có kim cương
-  placeProp(scene, 'Column', { x: -5.3, z: -4.5, s: 1.35 }); placeProp(scene, 'Column', { x: 5.3, z: -4.5, s: 1.35 });
+  placeProp(scene, 'Column', { x: -6.3, z: -7.0, s: 1.35 }); placeProp(scene, 'Column', { x: 6.3, z: -7.0, s: 1.35 });
   placeProp(scene, 'RopeBarrierFull', { x: -3.6, z: -3.1, s: 1.15 });
   placeProp(scene, 'Pedestal', { x: -5.0, z: 0.6, s: 1.3 }); placeProp(scene, 'Sculpture', { x: -5.0, y: 1.03, z: 0.6, s: 1.1, ry: 0.6 });
   placeProp(scene, 'Table', { x: 5.0, z: -2.6, s: 1.2, ry: -1.4 });
   placeProp(scene, 'GlassBox', { x: 5.0, y: 0.7, z: -2.6, ry: -1.4 }); placeProp(scene, 'Diamond', { x: 5.0, y: 0.7, z: -2.6, s: 0.6 });
-  placeProp(scene, 'StoneSlab', { x: 1.0, z: -4.4, s: 1.2 }); placeProp(scene, 'Piramid', { x: 1.0, y: 0.14, z: -4.4, s: 0.7 });
+  placeProp(scene, 'StoneSlab', { x: 2.6, z: -5.6, s: 1.2 }); placeProp(scene, 'Piramid', { x: 2.6, y: 0.14, z: -5.6, s: 0.7 });
   // Đồ phố Victoria (Victorian Street): đèn gas tường, cửa sổ, cửa quán, bàn ghế, thùng rượu, hòm gỗ, xe đẩy, ghế dài, đèn đường
-  const VS = 'street/';
-  placeProp(scene, VS + 'Pub_Doors', { x: -1.8, z: -4.93, s: 1.3, glow: 0.35 });
-  placeProp(scene, VS + 'Window_Sash', { x: -4.0, y: 1.0, z: -4.93, s: 1.1, glow: 0.35 });
-  placeProp(scene, VS + 'Window_Sash', { x: 3.6, y: 1.0, z: -4.93, s: 1.1, glow: 0.35 });
-  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: -3.0, y: 1.7, z: -4.9, s: 1.2, glow: 0.8 });
-  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: 2.4, y: 1.7, z: -4.9, s: 1.2, glow: 0.8 });
-  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: -5.9, y: 1.7, z: -1.0, ry: Math.PI / 2, s: 1.2, glow: 0.8 });
-  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: 5.9, y: 1.7, z: 0.4, ry: -Math.PI / 2, s: 1.2, glow: 0.8 });
-  const gasA = new THREE.PointLight(0xffb060, 5, 7, 1.6); gasA.position.set(-3.0, 1.9, -4.5); scene.add(gasA);
-  const gasB = new THREE.PointLight(0xffb060, 5, 7, 1.6); gasB.position.set(5.4, 1.9, 0.4); scene.add(gasB);
+  // Đồ gắn tường đặt theo mặt trong tường sau z = -7,5 và tường bên x = ±7.
+  placeProp(scene, VS + 'Pub_Doors', { x: -1.8, z: -7.43, s: 1.3, glow: 0.35 });
+  placeProp(scene, VS + 'Window_Sash', { x: -4.0, y: 1.0, z: -7.43, s: 1.1, glow: 0.35 });
+  placeProp(scene, VS + 'Window_Sash', { x: 3.6, y: 1.0, z: -7.43, s: 1.1, glow: 0.35 });
+  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: -3.0, y: 1.7, z: -7.29, s: 1.2, glow: 0.8 });
+  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: 2.4, y: 1.7, z: -7.29, s: 1.2, glow: 0.8 });
+  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: -6.79, y: 1.7, z: -1.0, ry: Math.PI / 2, s: 1.2, glow: 0.8 });
+  placeProp(scene, VS + 'Gas_Wall_Bracket', { x: 6.79, y: 1.7, z: 0.4, ry: -Math.PI / 2, s: 1.2, glow: 0.8 });
+  const gasA = new THREE.PointLight(0xffb060, 5, 7, 1.6); gasA.position.set(-3.0, 1.9, -7.0); scene.add(gasA);
+  const gasB = new THREE.PointLight(0xffb060, 5, 7, 1.6); gasB.position.set(6.4, 1.9, 0.4); scene.add(gasB);
   placeProp(scene, VS + 'Pub_Table', { x: -4.4, z: -0.9, s: 1.4, glow: 0.35 });
   placeProp(scene, VS + 'Windsor_Chair', { x: -3.7, z: -0.7, ry: 1.9, s: 1.3, glow: 0.35 });
   placeProp(scene, VS + 'Windsor_Chair', { x: -4.6, z: -1.7, ry: 0.4, s: 1.3, glow: 0.35 });
@@ -1666,24 +1638,6 @@ export function createCam4(renderer) {
   placeProp(scene, VS + 'Gas_Street_Lamp', { x: 4.9, z: 2.0, s: 1.0, glow: 0.35 });
   placeProp(scene, VS + 'Gas_Street_Lamp', { x: -5.3, z: -3.9, s: 1.0, glow: 0.35 });
 
-  const axeMan = statues[0];
-  const axe = makeAxe(); axeMan.arms.R.hand.add(axe);
-  // Axe.glb (medieval_axe, 4,5 nghìn mặt) thay rìu dựng bằng code; giữ nhóm `axe` để animation nâng rìu không đổi.
-  // Trục dài của model nằm theo z (glTF) -> xoay về +y; tay cầm tại gốc nhóm như bản code (cán từ -0,2 đến 0,75).
-  loadProp('Axe').then((src) => {
-    if (!src) return;
-    axe.children.slice().forEach((c) => { c.visible = false; });
-    const g = src.clone(true);
-    g.traverse((o) => { if (o.isMesh) o.material = sharedMat(o.material, 0.35, false); });
-    const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
-    const len = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), k = 1.0 / len;
-    g.position.set(-c.x, -c.y, -c.z);
-    const inner = new THREE.Group(); inner.add(g); inner.scale.setScalar(k);
-    inner.rotation.x = -Math.PI / 2; inner.position.y = 0.28;
-    axe.add(inner);
-  });
-
->>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
   function poseAxe(e) {
     const A = axeMan.arms;
     axeMan.group.rotation.y = lerp(0.5, 0.2, e);
@@ -1704,7 +1658,6 @@ export function createCam4(renderer) {
     riderYaw: m.riderTurn ? m.riderTurn.rotation.y : 0,
   }));
   const camHome = camera.position.clone();
-<<<<<<< HEAD
 
   // Đầu xoay được trong cam4turn (mục 12.3): { i, node, homeQ, yawMax }. homeQ lấy sau poseAxe(0);
   // GLB 4/7 thay node bằng faceAnchor trong callback GLB (callback chạy bất đồng bộ, sau khi mảng này đã dựng).
@@ -1735,7 +1688,7 @@ export function createCam4(renderer) {
   }
   const _qT = new THREE.Quaternion();
   const axeParts = statues[0].parts, horseParts = statues[2].parts?.horse, horseGlow = statues[2].horseGlow;
-=======
+
   const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   // Làm mượt chuyển động của tượng (di chuyển/hoán đổi/quay đầu): vị trí và góc xoay đi theo đích bằng giảm chấn theo thời gian thật,
   // thay vì nhảy tức thời. Không đổi logic game (đích vẫn do applyState tính), chỉ đổi cách hiển thị.
@@ -1750,8 +1703,6 @@ export function createCam4(renderer) {
       smYaw[i] += wrapAngle(g.rotation.y - smYaw[i]) * a; g.rotation.y = smYaw[i];
     });
   }
-
->>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
 
   function resetStatues() {
     statues.forEach((m, i) => {
@@ -1796,8 +1747,9 @@ export function createCam4(renderer) {
     if (state?.stage === 'cam4turn') {
       const p = Math.max(0, Math.min(1, (state.stageT ?? 0) / CAM4_TURN));
       const k = ease(Math.min(1, p / 0.35)); // quay đầu trong ~35% đầu của pha
-<<<<<<< HEAD
       // Chỉ phần đầu quay (Req 15.1): thân, tay, vật cầm, bệ, group giữ trạng thái sau resetStatues + biến thể.
+      // smoothStatues trước để hướng đầu tính theo vị trí/yaw thế giới cuối cùng của khung này.
+      smoothStatues();
       for (const h of turnHeads) {
         faceCamQuat(h.node, h.yawMax, _qT);
         h.node.quaternion.slerpQuaternions(h.homeQ, _qT, k);
@@ -1817,17 +1769,6 @@ export function createCam4(renderer) {
         if (axeParts?.beard) axeParts.beard.visible = false; // mặt tạc (parts.face) ẩn qua masks[0].face
         if (horseParts?.reins) horseParts.reins.visible = false;
       }
-=======
-      statues.forEach((m, i) => {
-        const g = m.group, dx = camera.position.x - g.position.x, dz = camera.position.z - g.position.z;
-        const target = Math.atan2(dx, dz) - glbYaw[i];
-        g.rotation.y += wrapAngle(target - g.rotation.y) * k;
-        // đầu ma-nơ-canh code: nhìn thẳng (bỏ lệch ngang) và ngẩng lên camera cao
-        const pitch = Math.atan2(camera.position.y - (g.position.y + 1.6), Math.hypot(dx, dz));
-        m.head.rotation.set(lerp(m.head.rotation.x, -Math.min(0.6, pitch), k), lerp(m.head.rotation.y, 0, k), 0);
-      });
-      smoothStatues();
->>>>>>> c1dc05c93a6ced790a48e6d3adeea859a15662ed
       return p;
     }
     smoothStatues();
