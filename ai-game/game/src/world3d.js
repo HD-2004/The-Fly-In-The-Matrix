@@ -1877,7 +1877,8 @@ export function createCam4(renderer) {
   let smLast = performance.now();
   // Tượng có clip Walk (bản rig) ĐI BỘ tới chỗ mới (xem nhánh dưới). Tượng không có clip (rìu, ngựa, fallback code)
   // giữ cách trượt mượt cũ. WALK_MAX: trần tốc độ (m/s); TURN_RATE: tốc độ xoay người (rad/s).
-  const WALK_MAX = 2.6, TURN_RATE = 4.5, TRIP_T = 2.6, _wd = new THREE.Vector3();
+  const HEAVY = 0.7, TURN_RATE = 1.8, _wd = new THREE.Vector3();
+  let statueSteps = 0; // số bước chân tượng đã đặt xuống (main.js phát tiếng chân sáp khi đang xem CAM 4)
   const glitchAt = -1e9; // (không còn dùng cú nhiễu đổi chỗ; giữ để render() trả độ tối 0)
 
   // ---- Né vật cản khi tượng đi bộ ----
@@ -1959,10 +1960,9 @@ export function createCam4(renderer) {
       let stepD = 0, walking = false;
       // Tốc độ cho mỗi chuyến: đủ để tới đích trong ~TRIP_T giây (hiện tượng chỉ hiện ~4,5 s mỗi chu kỳ 6 s),
       // không chậm hơn nhịp tự nhiên của clip, không quá WALK_MAX. Đi nhanh thì bước chân dồn dập hơn (pha theo quãng đường).
-      if (Math.abs(g.position.x - (A.tx ?? 1e9)) + Math.abs(g.position.z - (A.tz ?? 1e9)) > 0.05) {
-        A.tx = g.position.x; A.tz = g.position.z;
-        A.trip = Math.max(A.speed, Math.min(WALK_MAX, (dist * 1.2) / TRIP_T));
-      }
+      // Đi nặng nề: chậm hơn nhịp tự nhiên của clip (HEAVY). Hiện tượng dời/đổi chỗ giờ giữ nguyên tới khi bị báo cáo
+      // (Game.visOf), nên tượng có đủ thời gian đi hết đường rồi đứng lại.
+      A.trip = A.speed * HEAVY;
       if (dist > 0.02) {
         if (dist > 0.3) steer(i, _wd, dist); // đi vòng tránh bệ, tủ kính, tượng khác (đổi _wd thành hướng đi đã né)
         const faceYaw = Math.atan2(_wd.x, _wd.z) - (glbYaw[i] ?? 0);
@@ -1989,7 +1989,10 @@ export function createCam4(renderer) {
       g.position.copy(smPos[i]); g.rotation.y = smYaw[i];
       // trộn Pose <-> Walk trong ~0,3 s; khi dừng, pha bước chạy nốt tới tư thế hai chân gần nhau rồi mới tắt hẳn
       A.w += ((walking ? 1 : 0) - A.w) * (1 - Math.exp(-dt / 0.1));
+      const ph0 = A.phase;
       A.phase = (A.phase + stepD / Math.max(0.05, A.speed)) % A.cycle;
+      // chân chạm sàn 2 lần mỗi chu kỳ Walk (pha 0 và 0,5)
+      if (walking && A.w > 0.5 && Math.floor(A.phase / (A.cycle / 2)) !== Math.floor(ph0 / (A.cycle / 2))) statueSteps++;
       if (A.w < 0.005 && !walking) {
         if (A.on) { A.walkA.setEffectiveWeight(0); A.poseA?.setEffectiveWeight(1); A.mixer.update(0); A.on = false; }
         return;
@@ -2099,7 +2102,7 @@ export function createCam4(renderer) {
     cctv.draw(true, dark);
     return dark; // độ tối khung, main.js truyền cho Main_Feed
   }
-  return { ...cctv, ...view, scene, render };
+  return { ...cctv, ...view, scene, render, steps: () => statueSteps };
 }
 
 

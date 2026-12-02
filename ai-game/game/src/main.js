@@ -190,7 +190,7 @@ const mouse = { nx: 0, ny: 0, px: 0, py: 0 };
 let hovered = null;
 let hoveredId = null; // id vật thể đang chỉ vào (bản 3D)
 const look3d = { yaw: 0, pitch: 0, turn: 0 };
-let roamStepsHeard = 0, cam4TurnHeard = false, cam4GlitchHeard = false, lastMusicNow = performance.now(); // âm thanh trình diễn (music.js)
+let roamStepsHeard = 0, cam4TurnHeard = false, cam4StepsHeard = 0, lastMusicNow = performance.now(); // âm thanh trình diễn (music.js)
 let modalOpen = false;
 let lightningTimer = 12, thunderAt = -1;
 let rearSoundTimer = 10; // Phase 3.3: lịch nhẹ cho âm thanh "phía sau" khi ngồi quay lưng (mode 'room')
@@ -740,7 +740,11 @@ function frame(now) {
       sc.resetView(); // ô nhỏ luôn ở Default_View (Req 4.16)
       const dark = sc.render(v, elapsed, active, state) || 0;
       if (!(monitor && cam === activeCam)) continue;
-      if (cam === 4) { if (dark > 0.4 && !cam4GlitchHeard) sfx.statueGlitch(); cam4GlitchHeard = dark > 0.4; } // tượng đổi chỗ trong nhiễu
+      if (cam === 4) {
+        const st4 = sc.steps?.() ?? 0; // tiếng chân sáp nặng mỗi lần tượng đặt chân xuống (khớp pha Walk)
+        if (st4 > cam4StepsHeard) sfx.waxStep();
+        cam4StepsHeard = st4;
+      }
       // Main_Feed
       const mctx = mainCctv.overlayCanvas.getContext('2d');
       mctx.setTransform(1, 0, 0, 1, 0, 0);

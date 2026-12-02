@@ -459,7 +459,7 @@ export class Game {
       return { ok: false, reason: 'none' };
     }
     const a = this.anomalies.get(cam);
-    if (a && !a.caught && anomalyVisibility(a.age) >= VISIBLE_MIN) {
+    if (a && !a.caught && this.visOf(cam, a) >= VISIBLE_MIN) {
       this.anomalies.delete(cam);
       this.reported++;
       this.emit('reported', { cam });
@@ -500,7 +500,15 @@ export class Game {
 
   visibility(cam) {
     const a = this.anomalies.get(cam);
-    return a ? anomalyVisibility(a.age) : 0;
+    return a ? this.visOf(cam, a) : 0;
+  }
+
+  // CAM 4 tượng dời/đổi chỗ: hiện dần 1 giây rồi giữ nguyên tới khi bị báo cáo hoặc hết hạn (không nhấp nháy theo
+  // chu kỳ 6 s), để tượng có thời gian đi bộ nặng nề tới chỗ mới và đứng lại đó. Các hiện tượng khác giữ chu kỳ cũ.
+  visOf(cam, a) {
+    const t = a.variant?.type;
+    if (cam === 4 && (t === 'move' || t === 'swap')) return Math.min(1, a.age);
+    return anomalyVisibility(a.age);
   }
 
   // Trạng thái một feed cho renderer. Anomaly đang ở stage giữ Visibility 1 (Req 6.6).
@@ -508,7 +516,7 @@ export class Game {
     const a = this.anomalies?.get(cam);
     const r = this.roam?.active;
     return {
-      v: a ? (a.stage ? 1 : anomalyVisibility(a.age)) : 0,
+      v: a ? (a.stage ? 1 : this.visOf(cam, a)) : 0,
       variant: a?.variant ?? null,
       stage: a?.stage ?? null,
       stageT: cam === 4 ? this.turnT : (this.painting?.t ?? 0),
