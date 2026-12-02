@@ -9,7 +9,7 @@ const ROUTE = {
   click: 'ui', switchCam: 'ui', pickup: 'ui', report: 'ui', error: 'ui', brainOn: 'ui', brainAlert: 'ui', win: 'ui',
   stinger: 'jumpscare', jumpscare: 'jumpscare', scream: 'jumpscare',
   smash: 'entity', creak: 'entity', scrape: 'entity', chairFall: 'entity', waxCrack: 'entity', canvasStretch: 'entity',
-  waxStep: 'cctv', jointClick: 'entity', thunder: 'environment',
+  waxStep: 'cctv', statueGlitch: 'cctv', jointClick: 'entity', thunder: 'environment',
 };
 
 export class Sfx {
@@ -90,6 +90,8 @@ export class Sfx {
   waxStep() { this.noise(0.16, 180, 0.32, 'lowpass'); this.noise(0.07, 1300, 0.08, 'bandpass'); }
   // Khớp ma-nơ-canh lách cách (gỗ/nhựa), lệch nhịp.
   jointClick() { this.tone(2100 + Math.random() * 500, 0.025, 'square', 0.05); this.noise(0.05, 900, 0.06, 'bandpass'); }
+  // Nhiễu tín hiệu che cú đổi chỗ của tượng CAM 4 + một tiếng chân sáp nặng ở chỗ mới.
+  statueGlitch() { this.noise(0.24, 2300, 0.22, 'bandpass'); this.noise(0.18, 160, 0.3, 'lowpass'); }
   // Sáp nứt khô khi tượng CAM 4 quay đầu.
   waxCrack() {
     for (let i = 0; i < 4; i++) setTimeout(() => this.noise(0.04 + Math.random() * 0.05, 2400 + Math.random() * 1800, 0.12, 'bandpass'), i * (60 + Math.random() * 90));

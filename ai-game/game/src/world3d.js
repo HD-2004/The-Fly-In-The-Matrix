@@ -1577,8 +1577,18 @@ export function createCam4(renderer) {
     tryLoadGlb(base + 'rigged/' + cid + '.glb').then((r) => r || tryLoadGlb(base + 'chars/' + cid + '.glb')).then((src) => {
       if (!src) return; // thiếu file -> giữ tượng dựng bằng code
       const g = cloneSkinned(src); // mỗi tượng một bộ xương riêng
-      const poseClip = (src.animations || []).find((c) => c.name === 'Pose'); // dáng tượng tự nhiên (nghiêng hông, nghiêng đầu...), áp một lần
-      if (poseClip) { const px = new THREE.AnimationMixer(g); px.clipAction(poseClip).play(); px.update(0); }
+      const clips = src.animations || [];
+      const poseClip = clips.find((c) => c.name === 'Pose'); // dáng tượng tự nhiên (nghiêng hông, nghiêng đầu...)
+      const walkClip = clips.find((c) => c.name === 'Walk');
+      const px = new THREE.AnimationMixer(g);
+      const poseA = poseClip ? px.clipAction(poseClip) : null, walkA = walkClip ? px.clipAction(walkClip) : null;
+      if (poseA) { poseA.play(); px.update(0); }
+      if (walkA) {
+        // Đi bộ khi bị dời chỗ (anomaly move/swap): thời gian clip tính theo QUÃNG ĐƯỜNG nên chân không trượt.
+        let rig = null; g.traverse((o) => { if (o.userData?.walk_speed && !rig) rig = o; });
+        walkA.play(); walkA.setEffectiveWeight(0);
+        m.anim = { mixer: px, poseA, walkA, cycle: rig?.userData.walk_cycle ?? walkClip.duration, speed0: rig?.userData.walk_speed ?? 0.8, w: 0, phase: 0 };
+      }
       g.traverse((o) => { // áo tối nên tự phát sáng nhẹ để còn thấy trong camera đêm
         if (o.isMesh && o.material?.map) {
           o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xffffff);
@@ -1588,6 +1598,7 @@ export function createCam4(renderer) {
       const box = new THREE.Box3().setFromObject(g), ctr = box.getCenter(new THREE.Vector3());
       const s = 1.75 / Math.max(0.01, box.max.y - box.min.y);
       g.scale.setScalar(s); g.position.set(-ctr.x * s, -box.min.y * s, -ctr.z * s); // model xuất từ Blender còn lệch tâm
+      if (m.anim) m.anim.speed = m.anim.speed0 * s; // m/giây của clip Walk ở kích thước trong cảnh
       const pivot = new THREE.Group(); pivot.add(g);
       pivot.rotation.y = (i * 0.9) % 6.28;
       glbYaw[i] = pivot.rotation.y; // hướng mặt GLB = group.rotation.y + glbYaw (dùng khi quay đầu)
@@ -1864,13 +1875,46 @@ export function createCam4(renderer) {
   // thay vì nhảy tức thời. Không đổi logic game (đích vẫn do applyState tính), chỉ đổi cách hiển thị.
   const smPos = statues.map((m) => m.group.position.clone()), smYaw = statues.map((m) => m.group.rotation.y);
   let smLast = performance.now();
+  // Tượng có clip Walk (bản rig): đổi chỗ trong một cú nhiễu hình, không trượt (xem nhánh dưới).
+  // Không đi bộ thật được: hiện tượng nhấp nháy theo chu kỳ 6 giây (anomalyVisibility), tượng sẽ phải đi tới đi lui
+  // vài mét mỗi chu kỳ. Tượng không có clip (rìu, ngựa, fallback code) giữ cách trượt mượt cũ.
+  const _wd = new THREE.Vector3();
+  let glitchAt = -1e9; // lúc tượng đổi chỗ gần nhất (performance.now), để khung CCTV chớp nhiễu
+  if (typeof location !== 'undefined' && location.search.includes('perf=1')) window.__cam4Statues = statues; // chỉ để script đo
   function smoothStatues() {
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - smLast) / 1000)); smLast = now;
     const a = 1 - Math.exp(-6 * dt);
     statues.forEach((m, i) => {
-      const g = m.group;
-      smPos[i].lerp(g.position, a); g.position.copy(smPos[i]);
-      smYaw[i] += wrapAngle(g.rotation.y - smYaw[i]) * a; g.rotation.y = smYaw[i];
+      const g = m.group, A = m.anim;
+      if (!A) {
+        smPos[i].lerp(g.position, a); g.position.copy(smPos[i]);
+        smYaw[i] += wrapAngle(g.rotation.y - smYaw[i]) * a; g.rotation.y = smYaw[i];
+        return;
+      }
+      // Kiểu FNAF/Weeping Angel: tượng KHÔNG trượt trước mắt người xem. Khi đích đổi (đúng mốc hiện tượng), khung CCTV
+      // chớp nhiễu ~0,25 s và tượng hiện ra ở chỗ mới, đứng đông cứng giữa một bước chân (Walk khung ~30%), người quay theo
+      // hướng vừa đi, như vừa bị bắt quả tang. Về chỗ cũ thì trở lại dáng Pose. Mốc thời gian vẫn theo applyState.
+      if (!A.init) { A.init = true; smPos[i].copy(home[i].pos); } // GLB nạp xong khi tượng đã ở chỗ mới: tính như vừa đổi chỗ
+      _wd.subVectors(g.position, smPos[i]).setY(0);
+      const dist = _wd.length();
+      if (dist > 0.12) {
+        const atHome = g.position.distanceToSquared(home[i].pos) < 0.01;
+        A.caught = !atHome;
+        A.caughtYaw = Math.atan2(_wd.x, _wd.z) - (glbYaw[i] ?? 0);
+        A.phase = A.cycle * (0.22 + 0.16 * ((i * 0.37) % 1)); // mỗi tượng đông cứng ở một nhịp bước khác nhau
+        smPos[i].copy(g.position);
+        glitchAt = now;
+        A.dirty = true;
+      }
+      const wantYaw = A.caught ? A.caughtYaw : g.rotation.y;
+      smYaw[i] = wantYaw; // đổi hướng cũng xảy ra trong lúc nhiễu, không xoay trước mắt
+      g.position.copy(smPos[i]); g.rotation.y = smYaw[i];
+      const w = A.caught ? 0.85 : 0;
+      if (A.dirty || A.w !== w) {
+        A.w = w; A.dirty = false;
+        A.walkA.setEffectiveWeight(w); A.poseA?.setEffectiveWeight(1 - w);
+        A.walkA.time = A.phase; A.mixer.update(0);
+      }
     });
   }
 
@@ -1967,8 +2011,11 @@ export function createCam4(renderer) {
     }
     dustGeo.attributes.position.needsUpdate = true;
     spot.intensity = 140 * (0.94 + Math.sin(t * 13) * 0.04);
-    cctv.draw(true, 0);
-    return 0; // độ tối khung (CAM 4 không có Roaming_Scare)
+    // nhiễu che cú đổi chỗ của tượng: tối nhanh, giữ, sáng lại trong 0,26 s (Reduced_Flash: chỉ tối một nửa)
+    const gu = (performance.now() - glitchAt) / 1000;
+    const dark = gu >= 0 && gu < 0.26 ? Math.min(1, gu / 0.03, (0.26 - gu) / 0.08) * (roamReducedFlash ? 0.5 : 0.92) : 0;
+    cctv.draw(true, dark);
+    return dark; // độ tối khung, main.js truyền cho Main_Feed
   }
   return { ...cctv, ...view, scene, render };
 }
