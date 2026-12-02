@@ -2485,7 +2485,9 @@ function swapToGlb(m, height) {
     const g = src.clone(true);
     const box = new THREE.Box3().setFromObject(g);
     const s = height / Math.max(0.01, box.max.y - box.min.y);
-    g.scale.setScalar(s); g.position.y = -box.min.y * s;
+    // Mesh trong GLB lệch tâm xa gốc (x≈-3,75, z≈3): phải đưa cả x/z về gốc, không thì tượng nằm ngoài tường.
+    g.scale.setScalar(s);
+    g.position.set(-(box.min.x + box.max.x) / 2 * s, -box.min.y * s, -(box.min.z + box.max.z) / 2 * s);
     m.group.children.slice().forEach((c) => c.removeFromParent());
     m.group.add(g);
   });
@@ -4241,6 +4243,20 @@ export function createCam5(renderer) {
   tall.group.position.set(-1.9, 0, 1.9); tall.group.rotation.y = 0.5; scene.add(tall.group);
   swapToGlb(tall, 2.4);
   tall.group.visible = false;
+  // Góc này tối, đèn phòng ở xa: thiếu đèn riêng thì tượng chìm vào nền, người chơi không thấy để báo cáo.
+  // Đèn rọi lạnh từ trần chỉ sáng khi tượng hiện (theo v), và vật liệu tượng được làm tự phát sáng nhẹ.
+  const tallLight = new THREE.SpotLight(0xd8e4dc, 0, 6, 0.55, 0.6, 1.2);
+  tallLight.position.set(-1.2, 2.75, 1.2); tallLight.target.position.set(-1.9, 1.1, 1.9);
+  scene.add(tallLight, tallLight.target);
+  let tallLit = null;
+  function litTall() {
+    tall.group.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material) || o.userData.lit) return;
+      o.userData.lit = true;
+      o.material = o.material.clone();
+      if (o.material.emissive) { o.material.emissive.setRGB(0.16, 0.16, 0.15); o.material.emissiveIntensity = 1; }
+    });
+  }
 
   const roamFigure = makeRoamFigure(scene, camera, [1.4, 0.7], 55, renderer); // cạnh Minh, giữa phòng
 
@@ -4253,6 +4269,8 @@ export function createCam5(renderer) {
       scr.forEach((m, i) => { const f = 0.75 + Math.sin(t * (8 + i) + i) * 0.1 + (Math.sin(t * 31 + i * 3) > 0.9 ? 0.2 : 0); m.color.setRGB(0.55 * f, 0.8 * f, 0.7 * f); });
       red.intensity = 3 * (0.55 + 0.45 * Math.sin(t * 2.6));
       tall.group.visible = v > 0.05;
+      tallLight.intensity = tall.group.visible ? 9 * Math.min(1, v * 1.5) : 0;
+      if (tall.group.visible && tallLit !== tall.group.children[0]) { litTall(); tallLit = tall.group.children[0]; } // làm lại khi GLB thay bản code
       tall.group.scale.setScalar(0.96 + ease(v) * 0.04);
       if (tall.group.visible) tall.group.position.y = Math.sin(t * 7) * 0.003;
     }
