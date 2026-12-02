@@ -116,6 +116,29 @@ export class Sfx {
     this.tone(70, 1.0, 'sawtooth', 0.45, 35); // nền trầm dồn dập
     setTimeout(() => { this.tone(1500, 0.5, 'sawtooth', 0.2, 900); this.noise(0.5, 3400, 0.4, 'bandpass'); }, 450);
   }
+  // Tiếng xác lê trên sàn gạch trong một cú kéo dài `dur` giây: nhiễu dải trung thấp phồng lên rồi tắt
+  // (vải cọ sàn), độ sáng tiếng trượt dần lên, rung nhám như da/giày miết gạch; thêm tiếng thịch trầm lúc gồng kéo.
+  scrape(dur = 0.7) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    const s = c.createBufferSource(); s.buffer = this._noiseBuf; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
+    f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(620, t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.32, t + Math.min(0.18, dur * 0.3));
+    g.gain.setValueAtTime(0.28, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const grit = c.createOscillator(); grit.frequency.value = 17; // rung nhám
+    const gg = c.createGain(); gg.gain.value = 0.1; grit.connect(gg).connect(g.gain);
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t); s.stop(t + dur + 0.05); grit.start(t); grit.stop(t + dur + 0.05);
+    this.noise(0.25, 140, 0.35, 'lowpass');
+  }
+  // Ghế đổ: va gỗ trầm rồi nảy lại hai lần.
+  chairFall() {
+    this.noise(0.35, 260, 0.55, 'lowpass'); this.tone(150, 0.12, 'triangle', 0.18, 90);
+    setTimeout(() => { this.noise(0.18, 420, 0.3, 'lowpass'); this.tone(210, 0.06, 'triangle', 0.1); }, 170);
+    setTimeout(() => this.noise(0.1, 600, 0.15, 'bandpass'), 300);
+  }
   // Tiếng kính/camera vỡ (CAM 4 bị phá).
   smash() {
     this.noise(0.08, 4200, 0.6, 'highpass');

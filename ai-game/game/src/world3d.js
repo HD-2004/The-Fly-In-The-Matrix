@@ -3919,7 +3919,7 @@ export function createCam3(renderer) {
 // Các hằng số dưới đây sao y kích thước/vị trí tường, sàn, bàn và cột CRT của createRoom để hai cảnh khớp nhau.
 const ROOM_W = 6.4, ROOM_FLOOR_Z = 0.3; // createRoom: wall(W=6.4,...), floor z=0.3, tường trước z=-2.2, tường sau z=2.8
 // be2: đoạn ma-nơ-canh kéo xác Minh dài thêm bấy nhiêu giây (4-7,4 thay cho 4-5,4); main.js cộng vào mốc flash và thời lượng.
-export const BE2_DRAG_EXTRA = 2;
+export const BE2_DRAG_EXTRA = 3.6;
 const DESK_POS = [0.2, 0, -1.45], DESK_RY = -0.08; // createRoom: desk.position/.rotation.y
 const STACK_POS = [1.15, 0, -1.8], STACK_RY = -0.38; // createRoom: stack (cột CRT 3x2)
 export function createCam5(renderer) {
@@ -3991,12 +3991,20 @@ export function createCam5(renderer) {
   // Minh ngồi ở ghế bảo vệ, cùng vị trí ghế thật trong createRoom (-1.55, 0.52, 0.25), quay lưng về phía camera trần.
   const minh = new THREE.Group(); minh.position.set(-1.55, 0, 0.25); scene.add(minh);
   const chairM = new THREE.MeshStandardMaterial({ color: 0x15100f, roughness: 0.6 });
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.5), chairM); seat.position.set(0, 0.5, 0); minh.add(seat);
-  const cback = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.07), chairM); cback.position.set(0, 0.88, 0.25); minh.add(cback);
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), chairM); post.position.set(0, 0.25, 0); minh.add(post);
+  // chair: nhóm riêng của ghế, để cảnh be2 làm ghế đổ ngửa ra sau khi Minh bị lôi khỏi ghế
+  const chair = new THREE.Group(); minh.add(chair);
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.5), chairM); seat.position.set(0, 0.5, 0); chair.add(seat);
+  const cback = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.07), chairM); cback.position.set(0, 0.88, 0.25); chair.add(cback);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), chairM); post.position.set(0, 0.25, 0); chair.add(post);
   // Chair.glb (phóng 1,5 lần) thay ghế code; lưng ghế phía +z như bản code
   loadProp('Chair').then((src) => { if (src) { seat.visible = false; cback.visible = false; post.visible = false; } });
-  placeProp(scene, 'Chair', { parent: minh, x: 0, z: 0.05, ry: 0, s: 1.5, glow: 0.3 });
+  placeProp(scene, 'Chair', { parent: chair, x: 0, z: 0.05, ry: 0, s: 1.5, glow: 0.3 });
+  // tip ∈ [0, 1]: 0 đứng, 1 nằm ngửa trên lưng ghế. Xoay quanh mép sau chân ghế (z = +0,28) trên sàn.
+  const CHAIR_PIVOT = new THREE.Vector3(0, 0, 0.28), _cp = new THREE.Vector3();
+  function tipChair(tip) {
+    chair.rotation.set(1.42 * tip, 0, 0.12 * tip);
+    chair.position.copy(CHAIR_PIVOT).sub(_cp.copy(CHAIR_PIVOT).applyEuler(chair.rotation));
+  }
   // Minh dựng bằng code (ghế thấy luôn); khi model nhân viên bảo vệ nạp xong, ẩn khối code và thay bằng model thật.
   const jacket = new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 0.9 });
   const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 12), jacket); torso.position.set(0, 0.88, 0.05); torso.scale.z = 0.7; minh.add(torso);
@@ -4181,13 +4189,13 @@ export function createCam5(renderer) {
   // Đường đi dịch theo cùng offset với ghế Minh (Δx=-1.75, Δz=+0.35) để điểm chộp (MQ_B) vẫn đúng cạnh ghế thật.
   const MQ_A = new THREE.Vector3(1.05, 0, 2.05), MQ_B = new THREE.Vector3(-0.8, 0, 0.45), MQ_C = new THREE.Vector3(1.55, 0, 1.25);
   const mqFace = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
-  // Kéo xác đi 1,6 m trong 3,4 giây (5 cú kéo, ~0,5 m/giây): chậm và nặng, như lôi một vật nặng.
-  const DRAG_LEN = 1.6;
+  // Kéo xác đi 1,7 m trong 5 giây (6 cú kéo, ~0,34 m/giây): chậm và nặng, như lôi một vật nặng.
+  const DRAG_LEN = 1.7;
   const _dragDir = new THREE.Vector3(), _dragV = new THREE.Vector3(), _dragW = new THREE.Vector3(), _dragF = new THREE.Vector3();
   const _dragU = new THREE.Vector3(), _dragX = new THREE.Vector3(), _dragQ = new THREE.Quaternion(), _dragR = new THREE.Quaternion();
   function catchReset() {
     if (guardRig.parent !== minh) minh.add(guardRig);
-    mq.visible = false; cornerSpot.intensity = 0; guardRig.position.set(0, 0, 0); guardRig.rotation.set(0, 0, 0); waxify(0); if (guardPoseApi && guardPose !== 'sit') guardPoseApi.set('sit');
+    mq.visible = false; cornerSpot.intensity = 0; tipChair(0); guardRig.position.set(0, 0, 0); guardRig.rotation.set(0, 0, 0); waxify(0); if (guardPoseApi && guardPose !== 'sit') guardPoseApi.set('sit');
   }
   // t: giây từ lúc bắt đầu kết thúc. 0-3,2 đi tới, 3,2-4 chộp, 4-5,4 kéo đi, từ 5,4 Minh ngồi lại, hóa sáp dần.
   // Phòng tượng sáp (CAM 4) nối từ main.js; Minh sau khi bị bắt sẽ đứng yên ở WAX_SPOT trong phòng đó.
@@ -4211,12 +4219,18 @@ export function createCam5(renderer) {
     mq.rotation.order = 'YXZ'; mq.rotation.x = 0;
     const pos = new THREE.Vector3();
     if (t >= 4 && t < dragEnd && guardPoseApi) {
-      // 4-7,4: ma-nơ-canh đi lùi, hai tay nắm cổ chân Minh, lôi cái xác cứng đờ lê trên sàn.
+      // 4-9: ma-nơ-canh đi lùi, hai tay nắm cổ chân Minh, lôi cái xác cứng đờ lê trên sàn.
       // 5 cú kéo nặng nề: mỗi cú ngả người ra sau, lôi chậm, rồi dừng lấy sức. Xác nặng nên mỗi cú chỉ đi ~0,3 m.
       mq.visible = true; cornerSpot.intensity = 0;
       if (guardRig.parent !== minh) minh.add(guardRig);
       if (guardPose !== 'limp') guardPoseApi.set('limp');
-      const N = 5, s = Math.min(1, (t - 4) / (dragEnd - 4)) * N, f = s - Math.floor(s);
+      // ghế bị kéo theo rồi đổ ngửa (rơi nhanh dần như trọng lực, nảy nhẹ một lần)
+      const ct = (t - 4.05) / 0.45;
+      tipChair(ct <= 0 ? 0 : ct < 1 ? ct * ct : 1 - 0.06 * Math.sin(Math.min(1, (ct - 1) / 0.5) * Math.PI));
+      if (ct >= 1) out.chairFell = true;
+      const N = 6, s = Math.min(1, (t - 4) / (dragEnd - 4)) * N, f = s - Math.floor(s);
+      if (s < N && f < 0.6) out.tug = Math.floor(s); // main.js phát tiếng lê xác mỗi cú kéo
+      out.tugDur = (dragEnd - 4) / N * 0.6;
       const pull = Math.min(1, f / 0.6); // 60% thời gian mỗi cú là kéo, 40% là dừng
       const prog = Math.min(1, (Math.floor(s) + ease(pull)) / N);
       _dragDir.subVectors(MQ_C, MQ_B).setY(0).normalize();
@@ -4242,6 +4256,7 @@ export function createCam5(renderer) {
       guardRig.position.y += Math.sin(t * 23) * 0.006 * (1 - f); // xác nảy nhẹ khi bị giật
     } else if (t < 5.4) {
       mq.visible = true; cornerSpot.intensity = 0;
+      tipChair(0);
       if (guardRig.parent !== minh) minh.add(guardRig);
       if (guardPoseApi && guardPose !== 'sit') guardPoseApi.set('sit');
       if (t < 3.2) {
@@ -4272,6 +4287,7 @@ export function createCam5(renderer) {
       }
     } else {
       if (t >= dragEnd) t -= BE2_DRAG_EXTRA; // phần sau giữ mốc giờ cũ (5,4 trở đi), chỉ dời lùi theo đoạn kéo dài thêm
+      tipChair(1); // ghế nằm đổ
       mq.visible = false;
       // sau khi bị bắt đi: Minh bị lôi sang phòng tượng sáp (CAM 4) và đứng yên ở đó như một bức tượng
       const host = waxRoom?.scene ?? scene;

@@ -772,6 +772,9 @@ function frame(now) {
       const sc = cams3d[5];
       sc.resetView();
       const info = sc.catchUpdate(endAnim.t);
+      // tiếng lê xác: mỗi cú kéo mới phát một lần; tiếng ghế đổ: một lần khi ghế chạm sàn
+      if (info.tug != null && info.tug !== endAnim.tug) { endAnim.tug = info.tug; sfx.scrape?.(info.tugDur); }
+      if (info.chairFell && !endAnim.chairSnd) { endAnim.chairSnd = true; sfx.chairFall?.(); }
       const MW = mainCctv.width, MH = mainCctv.height;
       const mctx = mainCctv.overlayCanvas.getContext('2d');
       mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, MW, MH);
