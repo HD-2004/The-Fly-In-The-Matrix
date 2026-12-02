@@ -3,7 +3,7 @@
 // chung (dynamic budget: phần lớn thời gian phải đủ yên tĩnh để 1 tiếng động nhỏ cũng đáng chú ý,
 // và biên độ giữa "yên tĩnh nhất" và "jumpscare" phải lớn để tạo contrast).
 const AMB_LEVEL = 0.1;
-export const BUSES = ['music', 'environment', 'tension', 'cctv', 'entity', 'ui', 'jumpscare', 'cinematic'];
+export const BUSES = ['music', 'environment', 'tension', 'cctv', 'spatial', 'entity', 'ui', 'jumpscare', 'cinematic'];
 // Hàm âm thanh -> bus. Mọi bus đi qua Master (out), nên thanh Âm lượng luôn có hiệu lực.
 const ROUTE = {
   click: 'ui', switchCam: 'ui', pickup: 'ui', report: 'ui', error: 'ui', brainOn: 'ui', brainAlert: 'ui', win: 'ui',
@@ -72,7 +72,7 @@ export class Sfx {
     const c = this.ctx, p = c.createPanner();
     p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 0.8; p.rolloffFactor = 1.1;
     if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
-    p.connect(this.bus.entity);
+    p.connect(this.bus.spatial);
     return p;
   }
 

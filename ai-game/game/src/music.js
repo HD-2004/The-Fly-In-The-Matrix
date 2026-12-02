@@ -19,19 +19,24 @@ const dB = (d) => Math.pow(10, d / 20);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Mức LUFS mục tiêu của từng bus khi gain = 1. Nhạc nằm dưới tiếng game để không che tiếng báo cáo,
 // báo sai, não ruồi, đổi camera (các tiếng đó do Sfx phát ở mức gốc).
-const TARGET = { music: -31, tension: -34, cctv: -35, environment: -38, cinematic: -24 };
+const TARGET = { music: -40, tension: -44, cctv: -37, environment: -41, cinematic: -30 };
 const XF = 2.5; // giây đan chéo của vòng lặp dài
 const SHORT = 35; // ≤ giây: giải mã thành buffer
 
-export const NIGHT_BED = { 1: 'n1_waiting', 2: 'n2_pressure', 3: 'n3_something' };
-export const CAM_LAYER = { 1: 'drone_cold', 2: 'cam2_nameless', 3: 'cam3_silence', 4: 'cam4_cave', 5: 'drone_near' };
-export const ENDING_TRACK = { be1: 'end_be1', be2: 'end_be2', be3: 'end_be3', good: 'end_good' };
+// Không còn nhạc nền trong lúc chơi (yêu cầu chủ dự án, 2026-12-02): 'bed' là drone phi nhạc tính theo đêm,
+// đêm 1 gần như không nghe thấy. 'tension' là lớp texture bất ổn (chỉ đêm 3).
+export const NIGHT_BED = { 1: 'drone_low', 2: 'drone_terminal', 3: 'drone_endline' };
+export const NIGHT_TEXTURE = { 1: null, 2: null, 3: 'tex_gallery' };
+export const CAM_LAYER = { 1: 'wind_night', 2: 'tex_corridor', 3: 'drone_low', 4: 'rumble_far', 5: 'hum_fluor' };
+export const CAM_LAYER_B = { 1: 'crickets' }; // lớp thứ hai qua CCTV (CAM 1: dế = sự bình thường)
+// Kết thúc không có nhạc: chỉ môi trường + foley. good: dế lúc rạng sáng, căng thẳng tan dần.
+export const ENDING_BED = { be1: null, be2: null, be3: null, good: 'crickets' };
 // Mức (0..1) của từng lớp theo trạng thái trình diễn.
 export const STATE_LEVELS = {
-  CALM: { bed: 0.5, tension: 0, env: 1 },
-  UNEASE: { bed: 0.8, tension: 0.15, env: 1 },
-  DREAD: { bed: 1, tension: 0.4, env: 0.9 },
-  CRITICAL: { bed: 1, tension: 0.75, env: 0.8 },
+  CALM: { bed: 0.35, tension: 0, env: 1 },
+  UNEASE: { bed: 0.6, tension: 0.3, env: 1 },
+  DREAD: { bed: 0.85, tension: 0.6, env: 0.9 },
+  CRITICAL: { bed: 1, tension: 0.85, env: 0.8 },
   PRE_SCARE: { bed: 0.12, tension: 0.08, env: 0.3 },
   IMPACT: { bed: 0.04, tension: 0, env: 0.2 },
   AFTERMATH: { bed: 0.3, tension: 0, env: 0.6 },
@@ -85,7 +90,10 @@ export class AudioDirector {
     mk('bed', s.bus.music, 'music');
     mk('tension', s.bus.tension, 'tension');
     mk('cam', this.cctvIn, 'cctv');
+    mk('camB', this.cctvIn, 'cctv');
     mk('room', this.envIn, 'environment');
+    mk('hum', s.bus.environment, 'environment');
+    this.micro = new MicroDirector(this);
     mk('cine', s.bus.cinematic, 'cinematic');
     this.ready = true;
     if (/audiodbg/.test(location.search + location.hash)) this._debugPanel(); // ?audiodbg=1 (không vào chế độ thử nhanh)
@@ -125,16 +133,18 @@ export class AudioDirector {
     this.silence = { next: 40 + this.rng() * 50, until: -1, depth: 1 };
     this.ch.cine.stop(2);
     this.state = baseState(n, 0, false); this.stateSince = 0;
-    this.ch.bed.play(NIGHT_BED[n], { level: STATE_LEVELS[this.state].bed, fade: 4, loop: true });
-    this.ch.tension.play('tension_01', { level: 0, fade: 1, loop: true });
-    this.ch.room.play('drone_near', { level: 0.6, fade: 3, loop: true });
+    this.ch.bed.play(NIGHT_BED[n], { level: STATE_LEVELS[this.state].bed, fade: 6, loop: true });
+    if (NIGHT_TEXTURE[n]) this.ch.tension.play(NIGHT_TEXTURE[n], { level: 0, fade: 1, loop: true }); else this.ch.tension.stop(1);
+    this.ch.room.play('tone_office', { level: 0.8, fade: 3, loop: true }); // phòng bảo vệ: chạy suốt, đổi camera không khởi động lại
+    this.ch.hum.play('hum_fluor', { level: 0.7, fade: 3, loop: true });
+    this.micro.reset(n);
     this.setCamera(null);
     if (NIGHT_BED[n + 1]) setTimeout(() => this.prefetch(NIGHT_BED[n + 1]), 20000); // tải trước đêm sau, không chặn
   }
   screen() { if (!this.ready) return; this.mode = 'screen'; this._stopGame(2); this.ch.cine.stop(2.5); }
   // Thử phát lại các phần tử bị trình duyệt chặn autoplay (gọi sau cú chạm của người chơi).
   unlock() { if (!this.ready || this.userPaused || this.hiddenPaused) return; Object.values(this.ch).forEach((c) => { if (c.pendingPlay) { c.pendingPlay = false; c.pauseEls(false); } }); }
-  _stopGame(fade) { ['bed', 'tension', 'cam', 'room'].forEach((k) => this.ch[k]?.stop(fade)); this.cam = null; }
+  _stopGame(fade) { ['bed', 'tension', 'cam', 'camB', 'room', 'hum'].forEach((k) => this.ch[k]?.stop(fade)); this.cam = null; this.micro?.cancel(); }
 
   // cam: số camera khi xem màn hình, null khi ở phòng. Nhạc nền (bed) KHÔNG khởi động lại.
   setCamera(cam, destroyed4 = false) {
@@ -142,9 +152,11 @@ export class AudioDirector {
     const key = cam == null ? null : cam === 4 && destroyed4 ? 'dead4' : cam;
     if (key === this.cam) return;
     this.cam = key;
-    if (key == null) { this.ch.cam.stop(1.2); return; }
-    if (key === 'dead4') { this.ch.cam.play('drone_near', { level: 0.9, fade: 0.4, loop: true, rate: 0.55 }); return; } // mất tín hiệu: hum trầm méo
+    // Lớp CCTV là lớp ĐIỆN TỬ thêm vào, không thay tiếng phòng thật (room/hum chạy tiếp bên dưới).
+    if (key == null) { this.ch.cam.stop(1.2); this.ch.camB.stop(1.2); return; }
+    if (key === 'dead4') { this.ch.cam.play('static_loop', { level: 0.45, fade: 0.3, loop: true }); this.ch.camB.stop(0.2); return; } // mất tín hiệu: chỉ còn rè, phòng tượng im bặt
     this.ch.cam.play(CAM_LAYER[key], { level: 1, fade: 1.2, loop: true });
+    if (CAM_LAYER_B[key]) this.ch.camB.play(CAM_LAYER_B[key], { level: 0.7, fade: 1.2, loop: true }); else this.ch.camB.stop(1);
   }
 
   // Sự kiện người chơi đã thấy: 'impact' (cú hù/phá camera/báo sai), 'pre' (ma đang tiến tới trên màn hình).
@@ -155,23 +167,28 @@ export class AudioDirector {
 
   ending(kind) {
     if (!this.ready) return;
-    this.mode = 'ending'; this.endingKind = kind; this._stopGame(0.25);
-    const id = ENDING_TRACK[kind];
-    this.ch.cine.play(id, { level: kind === 'be2' ? 0.75 : 0.95, fade: kind === 'be2' ? 1.5 : 0.15, loop: false });
+    this.mode = 'ending'; this.endingKind = kind;
+    // không nhạc: drone/texture/CCTV tắt; phòng bảo vệ còn lại rất nhỏ (be2 cần nó cho cảnh bắt người)
+    ['bed', 'tension', 'cam', 'camB'].forEach((k) => this.ch[k].stop(0.3)); this.micro.cancel(); this.cam = null;
+    if (kind === 'be2') { this.ch.room.level(0.7, 0.3); this.ch.hum.level(0.6, 0.3); }
+    else { this.ch.room.stop(kind === 'good' ? 4 : 0.4); this.ch.hum.stop(kind === 'good' ? 3 : 0.4); }
+    const id = ENDING_BED[kind];
+    if (id) this.ch.cine.play(id, { level: 0.55, fade: 6, loop: true }); else this.ch.cine.stop(0.3);
   }
-  // be2: đồng bộ với dòng thời gian cảnh (t giây). dragEnd = lúc cắt sang màn đen.
+  // be2: chỉ môi trường + foley theo dòng thời gian cảnh (t giây). dragEnd = lúc cắt sang màn đen.
   endingTick(kind, t, dragEnd) {
     if (!this.ready || kind !== 'be2') return;
-    const cine = this.ch.cine;
-    let lv;
-    if (t < 3.2) lv = 0.75; // ma-nơ-canh tiến tới
-    else if (t < 4) lv = 0.95; // chộp
-    else if (t < dragEnd - 0.05) lv = 0.6; // kéo xác: để tiếng lê xác nổi lên
-    else if (t < dragEnd + 2.0) lv = 0.0; // cắt vào bóng tối
-    else if (t < dragEnd + 5.7) lv = 0.08; // Minh tỉnh dậy: gần như im lặng
-    else if (t < dragEnd + 9) lv = 0.5; // hóa sáp dần
-    else lv = 0.85; // lộ ra: thêm một bức tượng
-    cine.level(lv, t < dragEnd + 0.1 && t > dragEnd - 0.05 ? 0.03 : 0.8);
+    const { room, hum, cine } = this.ch;
+    if (t < dragEnd - 0.05) { room.level(0.7, 0.5); hum.level(t < 3.2 ? 0.6 : 0.25, 0.8); } // hum rút dần khi bị chộp
+    else if (t < dragEnd + 5.7) { room.level(0, 0.03); hum.level(0, 0.03); } // cắt vào bóng tối: im hẳn
+    else {
+      // tỉnh dậy trong phòng tượng sáp: tiếng vang phòng lớn ở xa, rồi tĩnh lặng cuối cùng
+      if (cine.id !== 'rumble_far') cine.play('rumble_far', { level: 0.5, fade: 3, loop: true });
+      cine.level(t < dragEnd + 12 ? 0.5 : 0.25, 2);
+    }
+    // hóa sáp: vài tiếng khớp sáp khô, thưa (khớp mốc hóa sáp 11,1–15,6 s của cảnh)
+    const wx = Math.floor((t - dragEnd - 2.1) / 1.6);
+    if (wx >= 0 && wx < 3 && wx !== this._waxK) { this._waxK = wx; this.micro.play(wx % 2 ? 'wax_joint_b' : 'wax_joint_a', { route: 'entity', gain: 0.35 - wx * 0.08, rate: 0.95 }); }
   }
 
   pause() { this.userPaused = true; this._pauseEls(true); }
@@ -203,17 +220,22 @@ export class AudioDirector {
     const tau = st === 'IMPACT' ? 0.08 : st === 'PRE_SCARE' ? 0.6 : 2.5;
     this.ch.bed.level(L.bed * silK, tau);
     this.ch.tension.level(L.tension * (sil.until >= 0 ? 0.3 : 1), tau);
-    this.ch.room.level(0.6 * L.env * silK, tau);
+    this.ch.room.level(0.8 * L.env * silK, tau);
+    // im lặng động: tiếng hum đèn quen tai biến mất trước tiên (sâu hơn các lớp khác)
+    this.ch.hum.level(0.7 * L.env * (sil.until >= 0 ? Math.max(0, 1 - sil.depth * 1.3) : 1), tau);
     this.ch.cam.level(L.env * (sil.until >= 0 ? 0.5 : 1), tau);
+    this.ch.camB.level(0.7 * L.env * silK, tau);
     this.sfx.setEnvLevel?.(L.env * silK, tau);
+    this.micro.tick(dt, info, st);
     if (this.dbg && (this._dbgT = (this._dbgT || 0) + dt) > 0.25) { this._dbgT = 0; this._debugUpdate(); }
   }
 
   setVolumes({ music, sfx }) {
     const s = this.sfx; if (!s.bus) return;
     const now = s.ctx.currentTime;
-    if (music != null) { this.musicVol = music; ['music', 'tension', 'cinematic', 'cctv'].forEach((b) => s.bus[b].gain.setTargetAtTime(music, now, 0.05)); }
-    if (sfx != null) { this.sfxVol = sfx; ['ui', 'entity', 'environment'].forEach((b) => s.bus[b].gain.setTargetAtTime(sfx, now, 0.05)); s.bus.jumpscare.gain.setTargetAtTime(sfx * (s.jumpscareScale ?? 1), now, 0.05); }
+    // music = thanh "Âm nền" (mọi lớp không khí: drone, texture, CCTV, phòng, tiếng động không gian); sfx = hiệu ứng.
+    if (music != null) { this.musicVol = music; ['music', 'tension', 'cinematic', 'cctv', 'environment', 'spatial'].forEach((b) => s.bus[b]?.gain.setTargetAtTime(music, now, 0.05)); }
+    if (sfx != null) { this.sfxVol = sfx; ['ui', 'entity'].forEach((b) => s.bus[b].gain.setTargetAtTime(sfx, now, 0.05)); s.bus.jumpscare.gain.setTargetAtTime(sfx * (s.jumpscareScale ?? 1), now, 0.05); }
   }
 
   // ---- Bảng debug (chỉ khi #audiodbg, không có trong giao diện người chơi) ----
@@ -228,6 +250,7 @@ export class AudioDirector {
     const g = (n) => (n ? n.gain.value.toFixed(2) : '-');
     const lines = [`mode ${this.mode}  night ${this.nightNo}  state ${this.state}${this.override ? ' (forced)' : ''}  t ${this.t.toFixed(0)}s`,
       `silence ${this.silence.until >= 0 ? 'ON ' + this.silence.depth.toFixed(2) : 'next ' + Math.max(0, this.silence.next - this.t).toFixed(0) + 's'}  cam ${this.cam}`,
+      `micro live ${this.micro?.live ?? 0}  next common ${Math.max(0, (this.micro?.next.common ?? 0) - (this.micro?.t ?? 0)).toFixed(0)}s rare ${Math.max(0, (this.micro?.next.rare ?? 0) - (this.micro?.t ?? 0)).toFixed(0)}s  | ${(this.micro?.log ?? []).join(' · ')}`,
       ...Object.values(this.ch).map((c) => `${c.name.padEnd(8)} ${String(c.id || '-').padEnd(14)} lvl ${c.target.toFixed(2)}`),
       'bus ' + Object.keys(b).map((k) => `${k}:${g(b[k])}`).join(' '),
       `master ${g(s.out)}  fmt ${this.fmt}  loads ${this.stats.loads}  voices ${[...this.elems.values()].reduce((a, l) => a + l.filter(Boolean).length, 0)}  ctx ${s.ctx?.state}`];
@@ -334,3 +357,118 @@ function fadeCurve(up, trim, from = trim) {
   for (let i = 0; i < n; i++) { const x = i / (n - 1); a[i] = Math.max(0.0001, up ? trim * Math.sin(x * Math.PI / 2) : from * Math.cos(x * Math.PI / 2)); }
   return a;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// MicroDirector: tiếng động nhỏ, thưa, khó đoán (lớp 3-4 của soundscape). Chỉ TRÌNH DIỄN: RNG riêng, không đọc
+// Anomaly, không đổi luật. Phần lớn sự kiện là "không khí vô hại": không có gì phía sau khi quay lại nhìn.
+// scene 'office' = tiếng thật trong phòng bảo vệ (PannerNode, vị trí cố định trong thế giới quanh người chơi:
+// listener ở gốc, hướng theo góc nhìn). scene 1..5 = tiếng truyền qua CCTV, chỉ nghe khi đang xem đúng camera đó.
+// Mỗi sự kiện: ids (biến thể), nights, scene, pos (danh sách vị trí), gain [min,max], rate [min,max], cd (s), w (trọng
+// số theo đêm), tier common|rare|close, max concurrent chung 2. Khoảng hẹn giờ: common 15-40 s, rare 35-90 s,
+// close (sát người, giống người) chỉ chọn từ nhánh rare với trọng số thấp. 30% lần hẹn giờ không phát gì.
+// Hoãn khi: IMPACT/AFTERMATH (sau cú hù để im lặng), PRE_SCARE, game không chạy (pause, ending, menu).
+const BEHIND = [[0, 0.2, 1.3], [-0.9, 0.1, 1.6], [1.0, 0.3, 1.4], [0.2, 1.0, 2.2]]; // sau ghế, góc sau trái/phải, tranh sau lưng
+const FAR = [[-4, 0.5, -2.5], [4.5, 0.8, 1], [-3, 1.5, 4], [2, -0.5, -4]]; // ngoài phòng, sau tường
+const SIDE = [[-1.3, 0.1, 0.3], [1.4, 0.2, 0.2]]; // trái/phải bàn
+const CEIL = [[0.3, 2.3, -0.6]]; // máng đèn huỳnh quang
+export const MICRO_EVENTS = [
+  // phòng bảo vệ (thật, không gian)
+  { id: 'creak_behind', ids: ['creak_a', 'creak_b', 'creak_c'], scene: 'office', pos: BEHIND, gain: [0.35, 0.6], rate: [0.9, 1.05], cd: 30, tier: 'common', w: [2, 2, 2] },
+  { id: 'creak_side', ids: ['creak_c', 'creak_a'], scene: 'office', pos: SIDE, gain: [0.25, 0.45], rate: [0.85, 1], cd: 45, tier: 'common', w: [1, 1.2, 1.2] },
+  { id: 'knock_far', ids: ['knock_far'], scene: 'office', pos: FAR, gain: [0.35, 0.6], rate: [0.9, 1.05], cd: 80, tier: 'common', w: [1, 1, 1] },
+  { id: 'metal_far', ids: ['metal_scrape'], scene: 'office', pos: FAR, gain: [0.35, 0.55], rate: [0.85, 1], cd: 70, tier: 'common', w: [0.7, 1, 1] },
+  { id: 'flicker', ids: ['flicker_buzz', 'relay_click'], scene: 'office', pos: CEIL, gain: [0.2, 0.35], rate: [0.95, 1.05], cd: 90, tier: 'common', w: [1, 1, 1.3] },
+  { id: 'step_behind', ids: ['step_wood_1', 'step_wood_2', 'step_wood_3'], scene: 'office', pos: BEHIND, gain: [0.25, 0.45], rate: [0.85, 0.95], cd: 75, tier: 'rare', w: [0.4, 1.2, 2], steps: [1, 2] },
+  { id: 'cloth_near', ids: ['cloth'], scene: 'office', pos: BEHIND, gain: [0.15, 0.28], rate: [0.8, 0.95], cd: 70, tier: 'rare', nights: [2, 3], w: [0, 1, 1.5] },
+  { id: 'breath_close', ids: ['breath_a', 'breath_rev'], scene: 'office', pos: [[0.15, 0.4, 0.7], [-0.3, 0.3, 0.8]], gain: [0.12, 0.22], rate: [0.92, 1], cd: 150, tier: 'close', nights: [2, 3], w: [0, 0.4, 1] },
+  { id: 'pass_by', ids: ['pass_by'], scene: 'office', pos: [[0, 0.5, 2.0]], gain: [0.15, 0.25], rate: [0.9, 1], cd: 200, tier: 'close', nights: [3], w: [0, 0, 0.8] },
+  // qua CCTV (chỉ khi đang xem đúng camera)
+  { id: 'c1_gate', ids: ['gate_rattle'], scene: 1, gain: [0.3, 0.5], rate: [0.9, 1.05], cd: 45, tier: 'common', w: [1, 1, 1] },
+  { id: 'c1_branch', ids: ['creak_c'], scene: 1, gain: [0.2, 0.35], rate: [0.6, 0.75], cd: 40, tier: 'common', w: [1, 1, 1] },
+  { id: 'c2_steps', ids: ['steps_far'], scene: 2, gain: [0.5, 0.8], rate: [0.9, 1], cd: 55, tier: 'rare', w: [0.6, 1.5, 2] },
+  { id: 'c2_creak', ids: ['creak_b', 'creak_a'], scene: 2, gain: [0.3, 0.5], rate: [0.8, 0.95], cd: 35, tier: 'common', w: [1, 1, 1] },
+  { id: 'c2_knock', ids: ['knock_far'], scene: 2, gain: [0.35, 0.55], rate: [0.85, 1], cd: 70, tier: 'rare', w: [0.5, 1, 1] },
+  { id: 'c3_whisper', ids: ['whisper_rev'], scene: 3, gain: [0.12, 0.22], rate: [0.85, 1], cd: 80, tier: 'rare', nights: [2, 3], w: [0, 1, 1.5] },
+  { id: 'c3_canvas', ids: ['cloth'], scene: 3, gain: [0.2, 0.35], rate: [0.7, 0.85], cd: 40, tier: 'common', w: [1, 1, 1] },
+  { id: 'c3_frame', ids: ['creak_a', 'creak_c'], scene: 3, gain: [0.25, 0.4], rate: [1.05, 1.2], cd: 45, tier: 'common', w: [1, 1, 1] },
+  { id: 'c4_wax', ids: ['wax_joint_a', 'wax_joint_b'], scene: 4, gain: [0.3, 0.5], rate: [0.9, 1.05], cd: 40, tier: 'common', w: [1, 1.3, 1.5] },
+  { id: 'c4_glass', ids: ['glass_tap'], scene: 4, gain: [0.15, 0.3], rate: [0.85, 1], cd: 70, tier: 'rare', w: [0.5, 1, 1] },
+  { id: 'c4_step', ids: ['heavy_step'], scene: 4, gain: [0.25, 0.4], rate: [0.85, 0.95], cd: 90, tier: 'rare', nights: [2, 3], w: [0, 0.8, 1.2] },
+  { id: 'c5_cloth', ids: ['cloth'], scene: 5, gain: [0.15, 0.25], rate: [0.85, 0.95], cd: 60, tier: 'common', nights: [3], w: [0, 0, 1] },
+  { id: 'c5_breath', ids: ['breath_rev'], scene: 5, gain: [0.1, 0.18], rate: [0.9, 1], cd: 140, tier: 'close', nights: [3], w: [0, 0, 1] },
+];
+const INTERVAL = { common: [15, 40], rare: [35, 90] };
+const NIGHT_PACE = { 1: 1.3, 2: 1, 3: 0.8 }; // đêm 1 thưa nhất
+
+export class MicroDirector {
+  constructor(dir) { this.dir = dir; this.rng = lcg(4242); this.recent = []; this.cdUntil = {}; this.live = 0; this.log = []; this.reset(1); }
+  reset(n) {
+    this.night = n; this.t = 0; this.cdUntil = {}; this.recent = []; this.cancel();
+    const p = NIGHT_PACE[n] ?? 1;
+    this.next = { common: 12 + this.rng() * 15 * p, rare: 30 + this.rng() * 30 * p };
+  }
+  cancel() { for (const s of this.sources || []) { try { s.stop(); } catch { /* đã dừng */ } } this.sources = []; this.live = 0; }
+  _pick(tier, scene) {
+    const n = this.night, list = [];
+    let sum = 0;
+    for (const e of MICRO_EVENTS) {
+      const tierOk = tier === 'rare' ? e.tier === 'rare' || e.tier === 'close' : e.tier === 'common';
+      if (!tierOk || (e.scene !== 'office' && e.scene !== scene)) continue;
+      if (e.nights && !e.nights.includes(n)) continue;
+      if ((this.cdUntil[e.id] ?? -1) > this.t) continue;
+      if (this.recent.slice(-2).includes(e.id)) continue; // chống lặp: không phát lại 2 sự kiện gần nhất
+      const w = (e.w[n - 1] ?? 1) * (e.tier === 'close' ? 0.5 : 1);
+      if (w <= 0) continue;
+      list.push([e, w]); sum += w;
+    }
+    let r = this.rng() * sum;
+    for (const [e, w] of list) { if ((r -= w) <= 0) return e; }
+    return null;
+  }
+  // info: { playing, mode ('room'|'rear'|'monitor'), cam (camera đang xem) }; st: trạng thái trình diễn.
+  tick(dt, info, st) {
+    this.t += dt;
+    if (!info?.playing || st === 'IMPACT' || st === 'AFTERMATH' || st === 'PRE_SCARE' || info.suppress) return;
+    const scene = info.mode === 'monitor' ? info.cam : null;
+    const p = NIGHT_PACE[this.night] ?? 1;
+    for (const tier of ['common', 'rare']) {
+      if (this.t < this.next[tier]) continue;
+      const [a, b] = INTERVAL[tier];
+      this.next[tier] = this.t + (a + this.rng() * (b - a)) * p;
+      if (this.rng() < 0.3 || this.live >= 2) continue; // có những quãng không có gì
+      const e = this._pick(tier, scene);
+      if (!e) continue;
+      this.fire(e, scene);
+    }
+  }
+  fire(e, scene) {
+    const R = (r) => r[0] + this.rng() * (r[1] - r[0]);
+    const k = this.recent.filter((x) => x === e.id).length; // xoay vòng biến thể
+    const id = e.ids[(k + Math.floor(this.rng() * e.ids.length)) % e.ids.length];
+    const pos = e.pos ? e.pos[Math.floor(this.rng() * e.pos.length)] : null;
+    const opts = { route: e.scene === 'office' ? 'spatial' : 'cctv', pos, gain: R(e.gain), rate: R(e.rate) };
+    this.play(id, opts);
+    if (e.steps) { const extra = Math.floor(R(e.steps)); for (let i = 1; i <= extra; i++) setTimeout(() => this.play(id, { ...opts, gain: opts.gain * 0.85 }), i * (520 + this.rng() * 240)); }
+    this.cdUntil[e.id] = this.t + e.cd;
+    this.recent.push(e.id); if (this.recent.length > 8) this.recent.shift();
+    this.log.push(`${this.t.toFixed(0)}s ${e.id}${scene != null && e.scene !== 'office' ? ' @CAM' + scene : ''}`); if (this.log.length > 5) this.log.shift();
+  }
+  // Phát một mẫu ngắn (buffer giải mã một lần, dùng lại). route: spatial (PannerNode) | cctv (qua bộ lọc loa) | entity.
+  play(id, { route = 'entity', pos = null, gain = 0.5, rate = 1 } = {}) {
+    const d = this.dir, s = d.sfx;
+    if (!d.ready || !TRACKS[id]) return;
+    d.buffer(id).then((buf) => {
+      if (!buf || d.userPaused || d.hiddenPaused) return; // không dồn tiếng khi tab ẩn/tạm dừng
+      const c = s.ctx, src = c.createBufferSource(), g = c.createGain();
+      src.buffer = buf; src.playbackRate.value = rate;
+      g.gain.value = gain * oneShotTrim(id);
+      let out = route === 'cctv' ? d.cctvIn : route === 'spatial' ? s._panner(...(pos || BEHIND[0])) : s.bus.entity;
+      src.connect(g).connect(out);
+      this.live++; this.sources.push(src);
+      src.onended = () => { this.live = Math.max(0, this.live - 1); this.sources = this.sources.filter((x) => x !== src); try { g.disconnect(); if (route === 'spatial') out.disconnect(); } catch { /* bỏ qua */ } };
+      src.start();
+    });
+  }
+}
+// Mẫu ngắn: đo LUFS không tin cậy (< 0,4 s), nên chuẩn theo đỉnh: đỉnh -1 dBFS -> 0 dB, hạ thêm theo đỉnh thật.
+function oneShotTrim(id) { const t = TRACKS[id]; return t ? dB(clamp(-6 - (t.peak ?? -6), -18, 6)) : 1; }

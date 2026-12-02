@@ -10,6 +10,24 @@ Checked on the official itch.io pages on 2026-12-02. Each pack was downloaded fo
 | Darkeyes Ambient | Rob Cawley | LICENCE.txt: unlimited commercial use, edits allowed. No resale or redistribution of the files, no Content ID registration | Appreciated: "Music by Rob Cawley - https://robcawley.bandcamp.com" | Yes: Enter Sleep Mode (first 180 s), Dreamtime Healing (first 45 s) |
 | Free Horror Starter Pack | N91music | CC BY 4.0 | REQUIRED if used | No (rejected, see selection report) |
 
+## Update 2026-12-02: non-musical soundscape
+
+The gameplay and ending music above was removed from the runtime. Its raw packs stay on disk. The runtime now ships:
+
+| Pack | Author | Licence (as published) | Credit | Shipped |
+|---|---|---|---|---|
+| Darkeyes Ambient | Rob Cawley | See above | Appreciated | Menu only: Enter Sleep Mode (first 180 s) |
+| Sounds From The Underground | Simon Peter Curran | CC0 1.0 | Not required (given) | Terminal, End of the Line (drones) |
+| Lo-Fi Horror SFX | The2000demon | CC0 | Not required (given) | Loops and foley (see HORROR_AUDIO_LIBRARY.md) |
+| Weird Horror Sound Pack | Dilvox | "Royalty-free, game-ready, no attribution required" (page text; no licence file) | Not required (given) | weird 70, weird 110 |
+| Free Horror SFX | Liminal Games | itch.io asset licence CC0 1.0. Page text: do not redistribute/resell the pack. AI-assisted sounds | Not required (given) | Creaking Door 2 and 4, Wooden Footsteps 2 |
+| Pixabay "Dark Ambience" | freesound_community | Pixabay Content License: free commercial use, no attribution, no standalone redistribution | Not required (given) | tone_office |
+| A Horror Sound Pack | Dylan Seibert | Free commercial use, credit REQUIRED | — | Not shipped: download BLOCKED (MEGA) |
+
+The other 3 Pixabay files were downloaded but rejected; see the selection notes.
+
+Note: the Dilvox pack has no formal licence document, only the page statement. If you want zero ambiguity, replace weird 70 and 110 with CC0 Underground drones.
+
 All shipped authors are credited in-game (main menu, **GHI CÔNG**).
 
 ## Rules for this repository

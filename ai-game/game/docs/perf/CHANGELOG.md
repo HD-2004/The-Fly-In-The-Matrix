@@ -59,3 +59,15 @@ còn một phần là tài liệu/QA mở rộng, xem REMAINING_ISSUES.md.
 | `public/assets/audio/` (mới) | 14 track, 9,0 MB OGG + 14 MB M4A dự phòng | Xoá thư mục: game về âm tổng hợp |
 | `tools/audio/` (mới) | Tải itch.io, đo, mã hoá, test nối vòng lặp, manifest | — |
 | `docs/audio/`, `asset-src/audio/{manifests,licenses}/` | Báo cáo chọn nhạc, mapping, triển khai, QA, giấy phép | — |
+
+## 2026-12-02 — Soundscape kinh dị phi nhạc tính (thay nhạc nền)
+
+| File | Việc | Rollback |
+|---|---|---|
+| `src/music.js` | Bỏ nhạc trong lúc chơi/kết thúc; drone theo đêm, room tone + hum phòng bảo vệ, 2 lớp CCTV, `MicroDirector` (22 sự kiện, không gian, chống lặp, hoãn khi hù) | `git revert` |
+| `src/audio.js` | Thêm bus `spatial`; PannerNode đi vào bus này | `git revert` |
+| `src/main.js`, `index.html` | Foley theo bước chân thật (tượng CAM 4, Roaming, ma-nơ-canh), khớp sáp khi quay đầu, tranh sau lưng thở/thì thầm; thanh "Âm nền"; ghi công mới; bỏ nhạc thắng ở good ending | `git revert` |
+| `public/assets/audio/{roomtone,drone,microevents,entities,electronics,environment}/` | 32 file mới (3,1 MB OGG) | Xoá thư mục |
+| `public/assets/audio/{music,ambient,tension,cinematic}` (13 track nhạc) | Gỡ khỏi runtime (bản gốc vẫn trên đĩa) | `python tools/audio/process.py` |
+| `tools/audio/process_soundscape.py`, `prune_tracks.py` | Mã hoá + biến đổi, gỡ track không dùng | — |
+| `docs/audio/HORROR_AUDIO_LIBRARY.md`, `SOUNDSCAPE_MAPPING.json`, `HORROR_SOUNDSCAPE_IMPLEMENTATION.md`, QA bổ sung | Tài liệu | — |

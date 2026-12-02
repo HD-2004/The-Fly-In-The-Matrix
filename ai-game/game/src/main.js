@@ -483,12 +483,14 @@ function showMainMenu() {
 // Ghi công âm nhạc bên thứ ba (asset-src/audio/licenses/THIRD_PARTY_AUDIO.md).
 function showCredits() {
   showScreen({
-    title: 'GHI CÔNG ÂM NHẠC',
-    text: '"Before the Silence Breaks" — Depth Inside (depth-inside.itch.io)\n' +
-      '"Gloomy Drone Loops" — Music by mumusi (mumusi-c21.itch.io)\n' +
-      '"Scary Ambient Horror Music" — Prime Game Sound (primegamesound.itch.io)\n' +
-      '"Darkeyes Ambient" — Music by Rob Cawley (robcawley.bandcamp.com)\n' +
-      'Hiệu ứng âm thanh còn lại: tổng hợp bằng WebAudio trong game.',
+    title: 'GHI CÔNG ÂM THANH',
+    text: 'Menu: "Darkeyes Ambient" — Music by Rob Cawley (robcawley.bandcamp.com)\n' +
+      '"Sounds From The Underground" — Simon Peter Curran (CC0)\n' +
+      '"Lo-Fi Horror SFX" — The2000demon (CC0)\n' +
+      '"Weird Horror Sound Pack" — Dilvox\n' +
+      '"Free Horror SFX" — Liminal Games (CC0)\n' +
+      'Pixabay: "Dark Ambience" — freesound_community\n' +
+      'Hiệu ứng còn lại: tổng hợp bằng WebAudio trong game.',
     buttons: [{ label: 'QUAY LẠI', onClick: showMainMenu }],
   });
 }
@@ -575,6 +577,9 @@ game.emit = (type, d) => {
     room3d?.showPainting(true, 0);
     sfx.duckAmbience?.(1.0, 2400); // Phase 7.3: im lặng đột ngột ngay trước cú sốc, phục hồi dần trong 2,4s
     sfx.jumpscare(); sfx.canvasStretch(); fx.noise = 1;
+    // Painting_Woman: vải căng + hơi thở và tiếng thì thầm ngược phát ra từ chính bức tranh sau lưng (không gian)
+    music.micro?.play('breath_a', { route: 'spatial', pos: [0.2, 1.0, 2.2], gain: 0.35, rate: 0.85 });
+    setTimeout(() => music.micro?.play('whisper_rev', { route: 'spatial', pos: [0.2, 1.1, 2.2], gain: 0.3, rate: 0.8 }), 700);
     music.event('impact');
   } else if (type === 'painting_end') {
     const prev = paintingPrevMode;
@@ -658,22 +663,28 @@ function frame(now) {
   // phải RNG gameplay, không có hậu quả luật chơi nào.
   if (playing && mode === 'room') {
     rearSoundTimer -= dt;
-    if (rearSoundTimer <= 0) { sfx.maybeRearSound?.(); rearSoundTimer = 8 + Math.random() * 8; }
+    // tiếng sau lưng tổng hợp cũ chỉ còn là dự phòng khi chưa nạp được soundscape (MicroDirector thay thế)
+    if (rearSoundTimer <= 0) { if (!music.ready) sfx.maybeRearSound?.(); rearSoundTimer = 8 + Math.random() * 8; }
   }
   // Nhạc nền thích ứng: chỉ đọc thứ người chơi thấy (đêm, đồng hồ, ma ĐANG tiến tới trên camera đang xem).
   if (music.ready) {
     const ra = playing ? game.roam?.active : null;
     const seen = ra && mode === 'monitor' && ra.cam === activeCam;
     const steps = seen && ra.approach != null ? roamStepsDone(ra.approach) : 0;
-    if (steps > roamStepsHeard) sfx.waxStep(); // một bước sáp mỗi lần ma nhảy tới (khớp Approach_Step)
+    if (steps > roamStepsHeard) music.micro?.play('heavy_step', { route: 'cctv', gain: 0.5 + 0.12 * steps, rate: 0.85 }); // bước nặng mỗi lần ma nhảy tới (khớp Approach_Step), gần dần
     roamStepsHeard = steps;
     const turnNow = playing && mode === 'monitor' && activeCam === 4 && game.turnT > 0;
-    if (turnNow && !cam4TurnHeard) sfx.waxCrack(); // tượng CAM 4 quay đầu: sáp nứt, đúng lúc hoạt cảnh bắt đầu
+    if (turnNow && !cam4TurnHeard) {
+      // tượng CAM 4 quay đầu: sáp nứt + khớp sáp từng tượng lệch nhịp trong ~35% đầu pha quay, rồi im bặt
+      sfx.waxCrack();
+      [0, 0.12, 0.27, 0.38, 0.5].forEach((d, k) => setTimeout(() => music.micro?.play(k % 2 ? 'wax_joint_b' : 'wax_joint_a', { route: 'cctv', gain: 0.45, rate: 0.85 + 0.05 * k }), d * 1000));
+    }
     cam4TurnHeard = turnNow;
     const cfgD = game.cfg?.duration || 1;
     music.tick(paused ? 0 : Math.min(0.1, (now - lastMusicNow) / 1000), {
       playing, night: game.night, progress: 1 - game.timeLeft / cfgD, lowTime: game.timeLeft < 45,
       preScare: !!(seen && ra.approach != null),
+      mode, cam: activeCam, suppress: !!(game.painting || ra?.lunging != null), // MicroDirector: hoãn khi cú hù lớn đang chạy
     });
     sfx.setListenerYaw?.(look3d.yaw + look3d.turn);
   }
@@ -742,7 +753,7 @@ function frame(now) {
       if (!(monitor && cam === activeCam)) continue;
       if (cam === 4) {
         const st4 = sc.steps?.() ?? 0; // tiếng chân sáp nặng mỗi lần tượng đặt chân xuống (khớp pha Walk)
-        if (st4 > cam4StepsHeard) sfx.waxStep();
+        if (st4 > cam4StepsHeard) music.micro?.play('heavy_step', { route: 'cctv', gain: 0.35, rate: 0.8 + 0.1 * Math.random() });
         cam4StepsHeard = st4;
       }
       // Main_Feed
@@ -849,7 +860,10 @@ function frame(now) {
       // tiếng lê xác: mỗi cú kéo mới phát một lần; tiếng ghế đổ: một lần khi ghế chạm sàn
       if (info.tug != null && info.tug !== endAnim.tug) { endAnim.tug = info.tug; sfx.scrape?.(info.tugDur); }
       if (info.chairFell && !endAnim.chairSnd) { endAnim.chairSnd = true; sfx.chairFall?.(); }
-      if (info.step != null && info.step !== endAnim.step) { endAnim.step = info.step; sfx.jointClick(); } // khớp ma-nơ-canh mỗi bước giật
+      if (info.step != null && info.step !== endAnim.step) { // ma-nơ-canh: chân chạm sàn + khớp kêu, nhịp không đều
+        endAnim.step = info.step; sfx.jointClick();
+        if (info.step % 2 === 0) music.micro?.play(['step_wood_1', 'step_wood_2', 'step_wood_3'][(info.step / 2) % 3], { route: 'cctv', gain: 0.6, rate: 0.8 });
+      } // khớp ma-nơ-canh mỗi bước giật
       music.endingTick('be2', endAnim.t, 5.4 + BE2_DRAG_EXTRA);
       const MW = mainCctv.width, MH = mainCctv.height;
       const mctx = mainCctv.overlayCanvas.getContext('2d');
@@ -885,7 +899,7 @@ function frame(now) {
     }
     if (endAnim.kind === 'be2' && !endAnim.sfxDone && endAnim.t > 4.7) { sfx.jumpscare(); endAnim.sfxDone = true; }
     if (endAnim.kind === 'be3' && !endAnim.sfxDone && endAnim.t > 0.2) { sfx.jumpscare(); endAnim.sfxDone = true; }
-    if (endAnim.kind === 'good' && !endAnim.sfxDone) { sfx.win(); endAnim.sfxDone = true; }
+    if (endAnim.kind === 'good' && !endAnim.sfxDone) { endAnim.sfxDone = true; } // không nhạc chiến thắng: dế rạng sáng (music.ending)
     if (done && !endAnim.shown) { endAnim.shown = true; finishEnding(); }
   }
 

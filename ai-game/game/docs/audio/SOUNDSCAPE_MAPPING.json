@@ -1,0 +1,38 @@
+{
+  "source_of_truth": "src/music.js (NIGHT_BED, NIGHT_TEXTURE, CAM_LAYER, CAM_LAYER_B, ENDING_BED, STATE_LEVELS, MICRO_EVENTS) + src/main.js hooks + src/audio.js synth SFX",
+  "rule": "No music during gameplay or endings. The menu keeps Darkeyes 'Enter Sleep Mode' (long-form ambient, approved in the earlier soundtrack task).",
+  "office_persistent": {
+    "room": "tone_office (Pixabay Dark Ambience, lowpass 900 Hz) -> 1.4 kHz air lowpass -> environment bus; never restarts on camera switch",
+    "hum": "hum_fluor (Lo-Fi fluorescent ballast loop) -> environment bus; dropped FIRST in dynamic silence",
+    "synth": "CRT whine + 52 Hz hum + drifting tritone (audio.js _ambient) -> envGain"
+  },
+  "nights": {
+    "1": { "drone": "drone_low (barely audible)", "texture": null, "micro_pace": 1.3, "close_events": "none" },
+    "2": { "drone": "drone_terminal (Underground 'Terminal')", "texture": null, "micro_pace": 1.0, "close_events": "breath_close, cloth_near, CAM 3 whispers" },
+    "3": { "drone": "drone_endline (Underground 'End of the Line')", "texture": "tex_gallery (Dilvox weird 110)", "micro_pace": 0.8, "close_events": "breath_close, pass_by, CAM 5 breath/cloth" }
+  },
+  "cameras_cctv": {
+    "1": { "layers": ["wind_night", "crickets"], "micro": ["c1_gate (gate_rattle)", "c1_branch (creak pitched down)"], "synth": "rain band noise + thunder" },
+    "2": { "layers": ["tex_corridor"], "micro": ["c2_steps (steps_far, corridor echo)", "c2_creak", "c2_knock"] },
+    "3": { "layers": ["drone_low"], "micro": ["c3_whisper (reversed, n2+)", "c3_canvas", "c3_frame"] },
+    "4": { "layers": ["rumble_far"], "micro": ["c4_wax (wax_joint)", "c4_glass", "c4_step (heavy_step, n2+)"], "statue_walk": "heavy_step on every foot contact of the Walk clip", "turn": "waxCrack synth + 5 staggered wax_joint over 0.5 s", "destroyed": "static_loop only (gallery falls silent)" },
+    "5": { "layers": ["hum_fluor"], "micro": ["c5_cloth (n3)", "c5_breath (n3)"] },
+    "chain": "highpass 220 Hz -> lowpass 3.6 kHz -> tanh saturation -> cctv bus (electronic, distinct from the physical office)"
+  },
+  "office_micro_events_spatial": ["creak_behind", "creak_side", "knock_far", "metal_far", "flicker", "step_behind (1-3 steps)", "cloth_near (n2+)", "breath_close (n2+, close)", "pass_by (n3, close)"],
+  "positions": { "behind": "behind chair / rear corners / rear painting (+z)", "far": "outside the walls", "side": "left/right of desk", "ceiling": "fluorescent fixture" },
+  "scheduling": { "common": "15-40 s x night pace", "rare": "35-90 s x night pace", "skip": "30% of timer hits play nothing", "max_concurrent": 2, "anti_repeat": "last 2 events excluded; variants rotate", "suppressed_in": ["IMPACT", "AFTERMATH", "PRE_SCARE", "Painting_Woman", "Roaming lunge", "pause", "endings", "menu", "hidden tab"] },
+  "entities": {
+    "wax_statues_CAM4": "heavy_step per foot contact; wax_joint on turn; c4_wax ambient",
+    "creepy_mannequin_be2": "jointClick synth every jerky step + step_wood on every 2nd; scrape per drag tug; chairFall",
+    "Roaming_Scare": "heavy_step per Approach_Step (louder each step) + scream at lunge",
+    "Painting_Woman": "jumpscare + canvasStretch + breath_a and whisper_rev placed at the rear painting",
+    "Fly_Brain": "unchanged synth relay + organic layer"
+  },
+  "endings": {
+    "be1": "jumpscare synth, then silence",
+    "be2": "office tone through approach/drag, hum drains at the grab, hard cut to silence at the darkness, wake-up: distant rumble_far (wax gallery), 3 sparse wax_joint during transformation, then stillness",
+    "be3": "jumpscare + canvas synth, then silence",
+    "good": "office tones fade out over 3-4 s, crickets at dawn"
+  }
+}

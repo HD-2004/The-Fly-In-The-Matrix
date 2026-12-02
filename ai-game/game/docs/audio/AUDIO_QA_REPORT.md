@@ -41,3 +41,24 @@ Environment: Windows, Chrome 158 headless driven by playwright-core, Vite dev se
 - Entity footsteps from animation foot-contact events: done only for the be2 mannequin (its 16 jerky steps) and the Roaming_Scare approach steps. Walking wax figures in other scenes have no footsteps.
 - The other two music candidates (Pixabay / OpenGameArt) were not needed and were not searched.
 - No separate Ambient volume slider. Ambience follows the SFX slider.
+
+# Soundscape QA (non-musical pass, 2026-12-02)
+
+The scripts are scratch copies of `sscape.mjs` and `perfaud.mjs`. They read `window.__audio` state; they do not listen to output. **Listening, horror effect and the human playtest: NOT_TESTED.**
+
+| Test | Status | Evidence |
+|---|---|---|
+| No music in gameplay/endings | PASS | Night 1: drone_low .35, tone_office .80, hum_fluor .70. No music track on any channel. A unit test forbids the old music ids in all maps |
+| Office ambience persists across camera switches | PASS | 10 switches on night 3. room/hum/bed ids and levels unchanged. 3 first-time downloads (corridor, CAM 3, CAM 4 layers), none after that |
+| CCTV layers per camera | PASS | CAM 1: wind_night + crickets. CAM 4: rumble_far. CAM 4 destroyed: static_loop only |
+| Micro events fire (timers forced short in QA) | PASS | Office: metal_far, step_behind, flicker, creak_behind. CCTV: c4_glass @CAM4. Max 2 live |
+| Micro events suppressed in IMPACT/AFTERMATH/PRE_SCARE | PASS (code) | The `tick` guard. The state sequence was verified in the previous pass |
+| Endings | PASS | be2: silence, then rumble_far .5 after the darkness cut. good: crickets .55. be1: nothing after the jumpscare |
+| Spatial left/right | PASS (math) | Listener forward (-sin yaw, 0, -cos yaw), up +y gives right = +x, the same as the three.js camera. Not checked by ear or headphones |
+| Mono speakers | PARTIAL | All assets are mono. No gameplay cue depends on panning. Not heard |
+| Frame time | PASS | Room p50 5.6 ms with and without audio; CAM 2 p50 5.6-5.7 ms |
+| `npm test` | PASS | 61/61 |
+| `npm run build` | PASS | built in 0.6 s |
+| Runtime size | PASS | Soundscape 3.1 MB OGG; whole audio folder 4.6 MB OGG |
+| Mobile autoplay / iOS | NOT_TESTED | No device |
+| Long session (> 10 min) repetition | NOT_TESTED | Needs a listener |

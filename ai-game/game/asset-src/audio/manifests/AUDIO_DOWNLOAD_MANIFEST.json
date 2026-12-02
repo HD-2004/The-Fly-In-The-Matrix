@@ -300,6 +300,229 @@
      "sha256": "e76a215c7efaa4a02703a0828608b15a78c5d20c9f4c43a0b32aa7fe9fa4c65a"
     }
    ]
+  },
+  {
+   "pack_id": "underground",
+   "title": "Sounds From The Underground",
+   "author": "Simon Peter Curran (SimonPeter.wav)",
+   "url": "https://simonpeterwav.itch.io/sounds-from-the-underground-free-drone-atmosphere-pack",
+   "license": "CC0 1.0 Universal (itch.io page text)",
+   "commercial": true,
+   "attribution": "not required",
+   "modification": "allowed",
+   "download_date": "2026-12-02",
+   "download_method": "official itch.io 'No thanks, just take me to the downloads' flow (tools/audio/itch_dl.py), $0, no login",
+   "archives": [
+    {
+     "file": "asset-src/audio/downloads_raw/underground/Sounds From The Underground.zip",
+     "bytes": 126803527,
+     "sha256": "8f4ff41f8f216a22f6593fc43462e8f9c17d6365d78411a77604028b74d682c7"
+    }
+   ]
+  },
+  {
+   "pack_id": "weird",
+   "title": "Weird Horror Sound Pack",
+   "author": "Dilvox",
+   "url": "https://dilvox.itch.io/weird-pack",
+   "license": "Royalty-free, game-ready, no attribution required (itch.io page text; no formal licence file)",
+   "commercial": true,
+   "attribution": "not required",
+   "modification": "not restricted on page",
+   "download_date": "2026-12-02",
+   "download_method": "official itch.io 'No thanks, just take me to the downloads' flow (tools/audio/itch_dl.py), $0, no login",
+   "archives": [
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 10.wav",
+     "bytes": 2691980,
+     "sha256": "9c2dc9fcdd2618ad35f0b1b02c4ddc19e18ea3e1dfdfa0c1e644b9d47b7c80da"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 100.wav",
+     "bytes": 6387052,
+     "sha256": "5986dcd90728369c219d2898af2867a4689ce24bd1063b0e408e1a437a3e9734"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 110.wav",
+     "bytes": 7012932,
+     "sha256": "0c62d54cc8f568da0056cbc921c5ece6f5faf69110e62643ade6f1d1442af887"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 120.wav",
+     "bytes": 14084196,
+     "sha256": "841c6d2a69c811fb816d66c235b12fe94719e85b9516cfe6701cdf4d38c89375"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 20.wav",
+     "bytes": 1687856,
+     "sha256": "b31106ac2d48a9b72ba553f9aa6710f394e3874fa5ba5d9e40a4c46cc562ef96"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 30.wav",
+     "bytes": 1367284,
+     "sha256": "b954b1fbe1c5a278e800fcf23f48e7b6b8859eedf6cdeacb0b9b8cb7e614c9eb"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 40.wav",
+     "bytes": 6343800,
+     "sha256": "954cec8e59ae99267dd2de71f75f0ed6243738036992be6530c052c0d9073e44"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 50.wav",
+     "bytes": 1891396,
+     "sha256": "2d66620cdd079638b044df24b61fdd47e16056e242327518e1b8c8298b76e279"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 60.wav",
+     "bytes": 7869488,
+     "sha256": "d4095bf37fa07596689a2e247b3a5c8d01e2b0cd801dc5d4fdc360da8f0fad9b"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 70.wav",
+     "bytes": 7909348,
+     "sha256": "f3dda7605c7ad3831f08adf3e72a0a60fb904aa4425892d0123cdc18f3b1e8a0"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 80.wav",
+     "bytes": 5388864,
+     "sha256": "d6536baf302a1b48a4b0554bb12c21d474cd1df1d42abc2546e83ff65947ada1"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/weird/weird pack 90.wav",
+     "bytes": 1265516,
+     "sha256": "e802aef990ceebb00163348e0a3e5431b2cad0ade8bc485dd1f5d4d3ce8c8f96"
+    }
+   ]
+  },
+  {
+   "pack_id": "lofi",
+   "title": "Lo-Fi Horror SFX - 70 sounds",
+   "author": "The2000demon",
+   "url": "https://the2000demon.itch.io/lofi-horror-sfx",
+   "license": "CC0 (itch.io page text); synthesized in code by the author",
+   "commercial": true,
+   "attribution": "not required",
+   "modification": "allowed",
+   "download_date": "2026-12-02",
+   "download_method": "official itch.io 'No thanks, just take me to the downloads' flow (tools/audio/itch_dl.py), $0, no login",
+   "archives": [
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LICENSE.txt",
+     "bytes": 588,
+     "sha256": "32d22befde32da2766152bf0943fdbfec1716dad2c09254cabdd93f91a6c3bb8"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LoFi_Horror_SFX_ALL_OGG.zip",
+     "bytes": 5816421,
+     "sha256": "0e5a6ff79ca21dca7ad96904491a1013ff23f465c95793e8d9724c6c0ac189e4"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LoFi_Horror_SFX_Preview.mp3",
+     "bytes": 1399163,
+     "sha256": "485c0b6ea1bcd63cabd87f1defd3e117aed7637cfeb3a24f2da4492d9510c813"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LoFi_Horror_SFX_WAV_1_stingers_ui.zip",
+     "bytes": 6411007,
+     "sha256": "abfdd257b369428f2d3ccf68706162ac58395bfac6c6929db15b0a1717f605a3"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LoFi_Horror_SFX_WAV_2_footsteps_objects_presence.zip",
+     "bytes": 6455704,
+     "sha256": "7dd07662ae123da67aed50b7ce08be3b7662c396df50e60af8bbba0b0bbb5576"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LoFi_Horror_SFX_WAV_3_loops_a.zip",
+     "bytes": 6567473,
+     "sha256": "b84b90293d6eb5ea417c8e6720b8a186c0e94f8f16f834d41d5327b2fd778212"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LoFi_Horror_SFX_WAV_4_loops_b.zip",
+     "bytes": 6385320,
+     "sha256": "478075cc939d4e033d7f9d203d2b65eb23f9155b8105dc183960448fb4cbeabb"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LoFi_Horror_SFX_WAV_5_loops_c.zip",
+     "bytes": 5202288,
+     "sha256": "cf34984b6d6d89ff58d067c84858ddd0f93dc1e971177dbe727b41570078304f"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/LoFi_Horror_SFX_WAV_6_loops_d.zip",
+     "bytes": 6353476,
+     "sha256": "b7b741744f5d9a2fbc960320c3c7ddcc0a5a6063b2b61a45c78456e98a6cbc9c"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/lofi/README.txt",
+     "bytes": 1467,
+     "sha256": "7f79b841401cb5cba51f9a73c7f31413c9d60dfef49589f36f5f762ecc9c3541"
+    }
+   ]
+  },
+  {
+   "pack_id": "liminal",
+   "title": "Free Horror SFX (VN)",
+   "author": "Liminal Games",
+   "url": "https://liminal-space-dev.itch.io/free-horror-sfx-sounds",
+   "license": "Asset licence CC0 1.0 on itch.io; page text: commercial use OK, modify OK, no attribution, do not redistribute/resell the pack itself. Page discloses AI-assisted sounds",
+   "commercial": true,
+   "attribution": "not required",
+   "modification": "allowed",
+   "download_date": "2026-12-02",
+   "download_method": "official itch.io 'No thanks, just take me to the downloads' flow (tools/audio/itch_dl.py), $0, no login",
+   "archives": [
+    {
+     "file": "asset-src/audio/downloads_raw/liminal/horror_sfx_vol_1.zip",
+     "bytes": 14009564,
+     "sha256": "d1333439d3788531be6568b181d22cf6e3d41a3d4a592d474e0a97d64dafdc36"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/liminal/horror_sfx_vol_2.zip",
+     "bytes": 9660595,
+     "sha256": "eaf5b68eb7217e2bf42850c493c2049d1868bf7c2f4819e1213f40c3e4e8efa6"
+    }
+   ]
+  },
+  {
+   "pack_id": "pixabay",
+   "title": "4 individual ambiences (Alone in Room, Dark Ambience, Disturbing Horror Ambience 7, Horror Atmosphere)",
+   "author": "freesound_community / AlesiaDavina / SoundReality via Pixabay",
+   "url": "https://pixabay.com/sound-effects/",
+   "license": "Pixabay Content License (free commercial use, no attribution; no standalone redistribution)",
+   "commercial": true,
+   "attribution": "not required",
+   "modification": "allowed",
+   "download_date": "2026-12-02",
+   "download_method": "official itch.io 'No thanks, just take me to the downloads' flow (tools/audio/itch_dl.py), $0, no login",
+   "archives": [
+    {
+     "file": "asset-src/audio/downloads_raw/pixabay/alesiadavina-disturbing-horror-ambience-sound-7-vol-002-160623.mp3",
+     "bytes": 2359797,
+     "sha256": "d06df1ccb856cc3316014f6a591aef065a9cc259b745d6f94879c007e852109b"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/pixabay/freesound_community-alone-in-room-19857.mp3",
+     "bytes": 1354560,
+     "sha256": "d24124d787669f6c11b75942190c24aee27b0d2ada797898a9ca3b2c7215113c"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/pixabay/freesound_community-dark_ambience-16918.mp3",
+     "bytes": 3287040,
+     "sha256": "40e08fd68b9875674a8199bbb8700df7467b813ae3faf9a5ff0373fdc365f81b"
+    },
+    {
+     "file": "asset-src/audio/downloads_raw/pixabay/soundreality-horror-atmosphere-233612.mp3",
+     "bytes": 1152768,
+     "sha256": "42cc3f60b2c0aff56689a43eacff31a157c89511961933f023217154b41001dc"
+    }
+   ]
+  }
+ ],
+ "blocked": [
+  {
+   "pack": "A Horror Sound Pack (Dylan Seibert)",
+   "url": "https://dylanseibert-audio.itch.io/a-horror-sound-pack",
+   "status": "BLOCKED",
+   "reason": "itch.io file is only a link to a 1.63 GB MEGA archive; MEGA needs its own encrypted-download client. Not downloaded. Licence on page: free for commercial use, credit REQUIRED."
   }
  ],
  "runtime_tracks": [
@@ -638,6 +861,838 @@
    "pack_id": "darkeyes",
    "author": "Rob Cawley",
    "license": "Custom licence (LICENCE.txt in pack): unlimited commercial projects, edit/loop/cut allowed, no resale of audio files, no Content ID"
+  },
+  {
+   "id": "tone_office",
+   "role": "Security office room tone (physical, persistent)",
+   "category": "roomtone",
+   "original": "asset-src/audio/downloads_raw/pixabay/freesound_community-dark_ambience-16918.mp3",
+   "original_sha256": "40e08fd68b9875674a8199bbb8700df7467b813ae3faf9a5ff0373fdc365f81b",
+   "transform": "lowpass=f=900,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/roomtone/tone_office.ogg",
+    "public/assets/audio/roomtone/tone_office.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "2d328e493b16722807d23a21adb3dfc42f8bedf504f8e12a3aab5f87f94937cb",
+    "m4a": "28a34e510947f297e6b305c94aa6c2c41245380b0455a9ee616c32d348a67e79"
+   },
+   "processed_bytes": {
+    "ogg": 802695,
+    "m4a": 1354747
+   },
+   "lufs_out": -24.1,
+   "true_peak_out": -4.0,
+   "pack_id": "pixabay",
+   "author": "freesound_community / AlesiaDavina / SoundReality via Pixabay",
+   "license": "Pixabay Content License (free commercial use, no attribution; no standalone redistribution)"
+  },
+  {
+   "id": "hum_fluor",
+   "role": "Fluorescent ballast hum (office)",
+   "category": "electronics",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/ambience/amb_fluorescent_hum_loop.wav",
+   "original_sha256": "55acbc0115a6418dfb4fea063894ea572e7665ad32ae00640a8a1a4d272955c0",
+   "transform": "none",
+   "encode": "48 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/electronics/hum_fluor.ogg",
+    "public/assets/audio/electronics/hum_fluor.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "12b6a5ffe96ca8f7b5a444d5ebf6bf5aa400fa7cdd9227bbd08898123429ec7a",
+    "m4a": "b96ede884d1024e64bf8be88f578ce87843536c697de58ff0c21dbb7c31a45f3"
+   },
+   "processed_bytes": {
+    "ogg": 127073,
+    "m4a": 125120
+   },
+   "lufs_out": -26.6,
+   "true_peak_out": -12.2,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "static_loop",
+   "role": "Signal-loss hiss (CAM 4 destroyed)",
+   "category": "electronics",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/ambience/amb_radio_static_loop.wav",
+   "original_sha256": "643562b4fda3fcd1a2701a248152c0497dd2ee6d3c51b9eccfdfe27e8ba03f01",
+   "transform": "lowpass=f=4500,",
+   "encode": "48 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/electronics/static_loop.ogg",
+    "public/assets/audio/electronics/static_loop.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "a30b962d98b24aac13286d8995c44e4020c3472ae628129afcca282c4919459e",
+    "m4a": "6f51a95ffbfd6052df5cb1c3a528c54a4a3366c99259d7f280f0b2381a714f70"
+   },
+   "processed_bytes": {
+    "ogg": 138463,
+    "m4a": 129904
+   },
+   "lufs_out": -22.0,
+   "true_peak_out": -4.2,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "wind_night",
+   "role": "CAM 1 wind",
+   "category": "environment",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/ambience/amb_wind_night_loop.wav",
+   "original_sha256": "511127b1cf12ff826ed50834bcfcfe6a99f938c5b40ca8e8d573165b148c7959",
+   "transform": "none",
+   "encode": "56 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/environment/wind_night.ogg",
+    "public/assets/audio/environment/wind_night.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "ee4a622c5a3e9dc87a5f12afaaaec5759e09f8e4dcf0b94d83a679e8a6a1e1e3",
+    "m4a": "8a3ef6c28c3884664aeb110236439027a2d5799b944c21b11f98da5b76c09443"
+   },
+   "processed_bytes": {
+    "ogg": 147454,
+    "m4a": 144950
+   },
+   "lufs_out": -19.2,
+   "true_peak_out": -4.7,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "crickets",
+   "role": "CAM 1 normality; good-ending dawn",
+   "category": "environment",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/ambience/amb_crickets_loop.wav",
+   "original_sha256": "5230943d374309da8ab6c61b73b8bb0fcb09459b54c878fa5a75998f945d4717",
+   "transform": "lowpass=f=6000,",
+   "encode": "48 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/environment/crickets.ogg",
+    "public/assets/audio/environment/crickets.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "f9db345ba86e41177fc55b938bab4b7993888416212df8e89cf6ee2ae3740b04",
+    "m4a": "112a96b5de20278b4fcf01324d6991c2ae51ce76b292d2b99d6a3d25e29a81ae"
+   },
+   "processed_bytes": {
+    "ogg": 82535,
+    "m4a": 136048
+   },
+   "lufs_out": -21.0,
+   "true_peak_out": -8.7,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "rumble_far",
+   "role": "CAM 4 large-hall resonance",
+   "category": "roomtone",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/ambience/amb_distant_rumble_loop.wav",
+   "original_sha256": "770de50a32cc8515fe4daa2d5d73daff6b546d457535f3a0ba01052ee46624f0",
+   "transform": "none",
+   "encode": "48 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/roomtone/rumble_far.ogg",
+    "public/assets/audio/roomtone/rumble_far.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "0a7816c1a3deb17a04043e3fe3a2228de832e952f04b082e6f95b168b1d8a342",
+    "m4a": "a3de95656a1ff34ea74b422b0d14246e8f5f4721891c6f089dfcbbd43c3fb255"
+   },
+   "processed_bytes": {
+    "ogg": 53750,
+    "m4a": 125797
+   },
+   "lufs_out": -21.8,
+   "true_peak_out": -7.5,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "drone_low",
+   "role": "Night 1 barely-there pressure",
+   "category": "drone",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/ambience/amb_low_drone_loop.wav",
+   "original_sha256": "986508ae1757e4a7b6c948679f5a19fba49eb2ca298dc3d94fcd2a648bdbc41a",
+   "transform": "none",
+   "encode": "48 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/drone/drone_low.ogg",
+    "public/assets/audio/drone/drone_low.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "58b9ff32cff07be0ead7f7aa1d3f288c05643c378a162da5337cb476e45ad8fb",
+    "m4a": "37ae50f22ef94d2fdcb1e38c139e0c478b6573a007d9c245447c8758e55e1728"
+   },
+   "processed_bytes": {
+    "ogg": 90656,
+    "m4a": 124864
+   },
+   "lufs_out": -23.8,
+   "true_peak_out": -6.3,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "drone_terminal",
+   "role": "Night 2 hollow drone",
+   "category": "drone",
+   "original": "asset-src/audio/downloads_raw/underground/Sounds From The Underground/02. Terminal/Terminal_16_441.wav",
+   "original_sha256": "3512389fb83ccf91d8b5b0e357186d771b75134a9b4f4fc0bdcf0f71e1a1dd90",
+   "transform": "lowpass=f=5000,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/drone/drone_terminal.ogg",
+    "public/assets/audio/drone/drone_terminal.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "18d63c78d956249e60e316331f95cb21c8ccbb19dd6fd6fca1f57c5d7db2923e",
+    "m4a": "778b251e187ac1e94894a92ea3b3ccc9a19cd7ae58eeb706826e7e3492066bda"
+   },
+   "processed_bytes": {
+    "ogg": 465056,
+    "m4a": 633811
+   },
+   "lufs_out": -22.0,
+   "true_peak_out": 0.5,
+   "pack_id": "underground",
+   "author": "Simon Peter Curran (SimonPeter.wav)",
+   "license": "CC0 1.0 Universal (itch.io page text)"
+  },
+  {
+   "id": "drone_endline",
+   "role": "Night 3 heavier drone",
+   "category": "drone",
+   "original": "asset-src/audio/downloads_raw/underground/Sounds From The Underground/03. End of the Line/EndOfTheLine_16_441.wav",
+   "original_sha256": "3e844cc5373f2aca054b82a85d84156632a97ab21b054e59f9d0953fffb94d1f",
+   "transform": "lowpass=f=5000,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/drone/drone_endline.ogg",
+    "public/assets/audio/drone/drone_endline.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "f8d8d377001ee1e61fbb3b882e7a236387308b32fd44ee1ebbafe089cf29bebf",
+    "m4a": "a35b19c5c576785e841600be5b7ce1a90031f215fe287b75b02a0dbd002cd02a"
+   },
+   "processed_bytes": {
+    "ogg": 493229,
+    "m4a": 773300
+   },
+   "lufs_out": -12.0,
+   "true_peak_out": 3.1,
+   "pack_id": "underground",
+   "author": "Simon Peter Curran (SimonPeter.wav)",
+   "license": "CC0 1.0 Universal (itch.io page text)"
+  },
+  {
+   "id": "tex_corridor",
+   "role": "CAM 2 corridor texture",
+   "category": "drone",
+   "original": "asset-src/audio/downloads_raw/weird/weird pack 70.wav",
+   "original_sha256": "f3dda7605c7ad3831f08adf3e72a0a60fb904aa4425892d0123cdc18f3b1e8a0",
+   "transform": "none",
+   "encode": "56 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/drone/tex_corridor.ogg",
+    "public/assets/audio/drone/tex_corridor.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "083b00837105bf803af308e8654575843da070de9302ec5e51693c1767579c7d",
+    "m4a": "92de38bf38ff999d46df778b1b32c0e0f91f284ac15a3483ded56bf13cc21850"
+   },
+   "processed_bytes": {
+    "ogg": 255499,
+    "m4a": 315650
+   },
+   "lufs_out": -42.2,
+   "true_peak_out": -28.2,
+   "pack_id": "weird",
+   "author": "Dilvox",
+   "license": "Royalty-free, game-ready, no attribution required (itch.io page text; no formal licence file)"
+  },
+  {
+   "id": "tex_gallery",
+   "role": "CAM 3 / Night 3 tension texture",
+   "category": "drone",
+   "original": "asset-src/audio/downloads_raw/weird/weird pack 110.wav",
+   "original_sha256": "0c62d54cc8f568da0056cbc921c5ece6f5faf69110e62643ade6f1d1442af887",
+   "transform": "none",
+   "encode": "56 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/drone/tex_gallery.ogg",
+    "public/assets/audio/drone/tex_gallery.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "7b2d7a35b17e56063b8003bbe60a27f14694ac36376a0c589b68866c48bd5e64",
+    "m4a": "c058378b7450381ef41494add6855ba83f196f5363de7441d3d7ba0cd85fd653"
+   },
+   "processed_bytes": {
+    "ogg": 217422,
+    "m4a": 287555
+   },
+   "lufs_out": -31.6,
+   "true_peak_out": -11.8,
+   "pack_id": "weird",
+   "author": "Dilvox",
+   "license": "Royalty-free, game-ready, no attribution required (itch.io page text; no formal licence file)"
+  },
+  {
+   "id": "creak_a",
+   "role": "Single wooden creak",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/door_creak_short.wav",
+   "original_sha256": "252c86d325fd37afb74413dabc84b20f95c8dcd076abd7752cf78fa36e49d793",
+   "transform": "lowpass=f=3500,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/creak_a.ogg",
+    "public/assets/audio/microevents/creak_a.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "952d858dc8aff1cfbe0fbad6391e62df2c91fb0106cbae2fe2751dd69202f945",
+    "m4a": "e8436279148eee8684e96084a07634aa64acf319b4a0be0d3706f47d040dd19a"
+   },
+   "processed_bytes": {
+    "ogg": 14919,
+    "m4a": 13339
+   },
+   "lufs_out": -18.3,
+   "true_peak_out": -3.0,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "creak_b",
+   "role": "Slow creak",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/door_creak_slow_02.wav",
+   "original_sha256": "07940f64b03d488d8a771a0c6e8cace3cd884afd82bbcad528ba1796b21262ef",
+   "transform": "lowpass=f=3000,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/creak_b.ogg",
+    "public/assets/audio/microevents/creak_b.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "963fb6c594208467fe639ada615af5c71e3fdeec9c5717edd75c47d5c45483b2",
+    "m4a": "b3727222f19bbe59294440418ed0a578b1b472df1f2d57503cb19d87bcfc847d"
+   },
+   "processed_bytes": {
+    "ogg": 23575,
+    "m4a": 22070
+   },
+   "lufs_out": -18.5,
+   "true_peak_out": -3.7,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "creak_c",
+   "role": "Creak variant",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/liminal/horror_sfx_vol_1/Creaking Door/Creaking Door (2).mp3",
+   "original_sha256": "a56bca82e040f5dae7ecebca45b9478db162c792a9b8e9801631487dbffaa805",
+   "transform": "lowpass=f=3000,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/creak_c.ogg",
+    "public/assets/audio/microevents/creak_c.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "90bbe283330eeca6c9295ff197ce8787179a87925860beb1b642eb3c3544cd5a",
+    "m4a": "6cefa0bc17a3bb591e3c6c82b6cfe74a163e0f1db736d62eb68386b6159e9679"
+   },
+   "processed_bytes": {
+    "ogg": 16754,
+    "m4a": 17775
+   },
+   "lufs_out": -24.6,
+   "true_peak_out": -10.2,
+   "pack_id": "liminal",
+   "author": "Liminal Games",
+   "license": "Asset licence CC0 1.0 on itch.io; page text: commercial use OK, modify OK, no attribution, do not redistribute/resell the pack itself. Page discloses AI-assisted sounds"
+  },
+  {
+   "id": "wax_joint_a",
+   "role": "Wax joint (creak pitched down)",
+   "category": "entities",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/door_creak_short.wav",
+   "original_sha256": "252c86d325fd37afb74413dabc84b20f95c8dcd076abd7752cf78fa36e49d793",
+   "transform": "asetrate=44100*0.62,aresample=44100,lowpass=f=2600,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/entities/wax_joint_a.ogg",
+    "public/assets/audio/entities/wax_joint_a.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "28b5bf9af958354beafbfd7e3c0e2f5b29234375c6088bfb358102d6576fd1fc",
+    "m4a": "6a5f587bcfe5fc7eda96c15418c8a189235d76d3955a177aa0998b834098610d"
+   },
+   "processed_bytes": {
+    "ogg": 22818,
+    "m4a": 20558
+   },
+   "lufs_out": -22.0,
+   "true_peak_out": -5.1,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "wax_joint_b",
+   "role": "Wax joint variant",
+   "category": "entities",
+   "original": "asset-src/audio/downloads_raw/liminal/horror_sfx_vol_1/Creaking Door/Creaking Door (4).mp3",
+   "original_sha256": "209ff9f14ece380204c91be20ab753cb6a52c6ad87e3e12f00149ff8aa8d642e",
+   "transform": "asetrate=44100*0.7,aresample=44100,lowpass=f=2400,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/entities/wax_joint_b.ogg",
+    "public/assets/audio/entities/wax_joint_b.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "c2b339d591e5f0bf694d3916d6136bc4752b0efeba1bf65484538aaa0def3d82",
+    "m4a": "0919286166af45281199284c9c5bd853fc02595e82f5700babacd8222ff0ce8a"
+   },
+   "processed_bytes": {
+    "ogg": 18998,
+    "m4a": 23923
+   },
+   "lufs_out": -21.6,
+   "true_peak_out": -4.6,
+   "pack_id": "liminal",
+   "author": "Liminal Games",
+   "license": "Asset licence CC0 1.0 on itch.io; page text: commercial use OK, modify OK, no attribution, do not redistribute/resell the pack itself. Page discloses AI-assisted sounds"
+  },
+  {
+   "id": "step_wood_1",
+   "role": "Single wooden step",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/footsteps/step_wood_01.wav",
+   "original_sha256": "3b60fbff4f66929c09a3d8607c6f744244d3ef3a61308a43eeb46280e4dd2fe8",
+   "transform": "none",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/step_wood_1.ogg",
+    "public/assets/audio/microevents/step_wood_1.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "d9290dbf013827389cb148a59129adee94bb799696f4349a06ee7c1b6930c069",
+    "m4a": "2986c7fef5502f5abd8461a53679f48b4cd159e51c56d4de2a5d77a1faeade40"
+   },
+   "processed_bytes": {
+    "ogg": 4653,
+    "m4a": 2679
+   },
+   "lufs_out": -70.0,
+   "true_peak_out": 1.6,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "step_wood_2",
+   "role": "Single wooden step",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/footsteps/step_wood_02.wav",
+   "original_sha256": "efe9260456ab886712ce21400be44166ca2737eb7a192e90cab57aa655b89382",
+   "transform": "none",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/step_wood_2.ogg",
+    "public/assets/audio/microevents/step_wood_2.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "dd6975cc8bdcd04aa68f62ff52786eb9b3a35cc65d87cab36ddb381f5b110809",
+    "m4a": "ba1b4d4c53dc69458b72aee4c14c7c6ca4b1dc1ec460d72f244ee2d4075b2be2"
+   },
+   "processed_bytes": {
+    "ogg": 4533,
+    "m4a": 2448
+   },
+   "lufs_out": -70.0,
+   "true_peak_out": -1.1,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "step_wood_3",
+   "role": "Single wooden step",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/footsteps/step_wood_03.wav",
+   "original_sha256": "81216cde8a6d0f7ddc76c5afaa032129f2f6e20c78660cece4bb4d65f0ba7666",
+   "transform": "none",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/step_wood_3.ogg",
+    "public/assets/audio/microevents/step_wood_3.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "72e15c20b6faba652ef809953306bc36b81ea2de77ecac72074279a10023548e",
+    "m4a": "387adb89f91d84f9fd3340089f422bcf46f55ad3d67a8d615d09a87750a3ec0a"
+   },
+   "processed_bytes": {
+    "ogg": 5305,
+    "m4a": 3341
+   },
+   "lufs_out": -70.0,
+   "true_peak_out": -2.8,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "steps_far",
+   "role": "Distant footsteps (corridor)",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/liminal/Wooden Foosteps/Wooden Foosteps (2).mp3",
+   "original_sha256": "693f2bd477c58a109f4e09053a13e94da569f2f9e74bebc0bd8feb5ece7fa3b4",
+   "transform": "lowpass=f=1600,aecho=0.7:0.45:47|113:0.28|0.16,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/steps_far.ogg",
+    "public/assets/audio/microevents/steps_far.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "d4b97383c9f2357e043f8c9b696bc86faf0942332484bf4d431b30d590ef6224",
+    "m4a": "53bfddf7dd46282c305291da4cbcd0471e12fe5114d940534126f8ec85c46460"
+   },
+   "processed_bytes": {
+    "ogg": 31499,
+    "m4a": 67809
+   },
+   "lufs_out": -42.2,
+   "true_peak_out": -17.4,
+   "pack_id": "liminal",
+   "author": "Liminal Games",
+   "license": "Asset licence CC0 1.0 on itch.io; page text: commercial use OK, modify OK, no attribution, do not redistribute/resell the pack itself. Page discloses AI-assisted sounds"
+  },
+  {
+   "id": "heavy_step",
+   "role": "Wax figure heavy foot contact",
+   "category": "entities",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/presence/creature_step_heavy.wav",
+   "original_sha256": "a7f45a9e7e16964816747b6f8c59e122ca972e382f0ef11b73c078c33805df43",
+   "transform": "volume=-6dB,lowpass=f=2200,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/entities/heavy_step.ogg",
+    "public/assets/audio/entities/heavy_step.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "80cd819eafd3e34db297599ca949110423d868f1c8422910a8d188f467d6940f",
+    "m4a": "30f2edac4ef52bc36c46049bde75401ea34bb65735dec6aec8ec23774901b9f8"
+   },
+   "processed_bytes": {
+    "ogg": 10779,
+    "m4a": 13243
+   },
+   "lufs_out": -31.9,
+   "true_peak_out": -5.0,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "knock_far",
+   "role": "Distant knock through walls",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/door_knock_3x.wav",
+   "original_sha256": "96e6cb790db95c5287e97a6b3dd94e69fbb716854aaacb8d388eb10d4febd8a7",
+   "transform": "lowpass=f=700,aecho=0.7:0.45:47|113:0.28|0.16,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/knock_far.ogg",
+    "public/assets/audio/microevents/knock_far.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "8df3adb355fcd0992db008ac92bc6b7801f68832dbe9f677333aa44c0aadf81e",
+    "m4a": "5e140ecb3c63f05cab39b2f6fabd0ef7b493220c267c9dfb5dc9bd168659d15a"
+   },
+   "processed_bytes": {
+    "ogg": 12020,
+    "m4a": 14565
+   },
+   "lufs_out": -31.0,
+   "true_peak_out": -8.9,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "metal_scrape",
+   "role": "Brief metallic scrape",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/metal_clank.wav",
+   "original_sha256": "43c2da79af0d98bb85d10e4ac4593db8e2c8617ea9dda3273543f79e2edc8a89",
+   "transform": "asetrate=44100*0.8,aresample=44100,aecho=0.7:0.45:47|113:0.28|0.16,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/metal_scrape.ogg",
+    "public/assets/audio/microevents/metal_scrape.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "72ef93ea07878a6a3ddbc47ea82190b77e73d1e54bbfc3872d1f4672eea98789",
+    "m4a": "816ecc8ed6e829fe0743efdeaf76f1e571fc6057197f65045d8e262b6d7449de"
+   },
+   "processed_bytes": {
+    "ogg": 16353,
+    "m4a": 18079
+   },
+   "lufs_out": -32.3,
+   "true_peak_out": -13.3,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "gate_rattle",
+   "role": "CAM 1 old gate chain",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/chain_rattle.wav",
+   "original_sha256": "96b124ec8ed337849955329857f4a4ed75be30d5acd31ce15631a9cdabd2522a",
+   "transform": "lowpass=f=3000,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/gate_rattle.ogg",
+    "public/assets/audio/microevents/gate_rattle.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "5934ccce1d94238032669fe93d5ed4a838c1efc40f9b8236bfb9fd44567c7586",
+    "m4a": "6055427bae907ac0a0a1c4499615b97be7a58b79784e0f265b705d2397e7a5f0"
+   },
+   "processed_bytes": {
+    "ogg": 16645,
+    "m4a": 16292
+   },
+   "lufs_out": -20.9,
+   "true_peak_out": -5.2,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "glass_tap",
+   "role": "CAM 4 display case tap",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/glass_tap.wav",
+   "original_sha256": "2fa20f5a603fa19d245b122ae231a72c00906c43c5db3e3ae05a6440ed1c6d6d",
+   "transform": "lowpass=f=5000,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/glass_tap.ogg",
+    "public/assets/audio/microevents/glass_tap.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "4c8bc2e9e329cc98669afb447c724888b04d5963a3d4120778840b4816cd9843",
+    "m4a": "358ddf1201d33d3d0e0dd8677d71e59ee25a1b56aedc7fd9e9ae856775b6058a"
+   },
+   "processed_bytes": {
+    "ogg": 9183,
+    "m4a": 9829
+   },
+   "lufs_out": -24.6,
+   "true_peak_out": -0.9,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "cloth",
+   "role": "Cloth/canvas rustle",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/paper_rustle_note.wav",
+   "original_sha256": "93e9bab29b2827d1ab6d8374dee921790f892a5aef398d9ba71d5d8f952098ec",
+   "transform": "lowpass=f=3200,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/cloth.ogg",
+    "public/assets/audio/microevents/cloth.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "71947364e3c35fb9d698bc342a61f46b80f294d7092d628e8dd045a9ff428cd2",
+    "m4a": "ad1b1e43e881edbf77f6c3e68683adafd449d973cdd9962b34a66d4a058b73bf"
+   },
+   "processed_bytes": {
+    "ogg": 14732,
+    "m4a": 13598
+   },
+   "lufs_out": -23.7,
+   "true_peak_out": -8.6,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "breath_a",
+   "role": "Quiet breath-like sound",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/presence/breath_slow_01.wav",
+   "original_sha256": "14d4becaf6182f6c0f189e3505c8bf1bdc3bd9922d438aaa76047d10e8555e54",
+   "transform": "lowpass=f=2400,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/breath_a.ogg",
+    "public/assets/audio/microevents/breath_a.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "108b9e1c8f7c98b63804d937d12f2740bdf3d00b9ba226e767a10aee30c0d899",
+    "m4a": "97cbc6df015d0b39f0f7de8c9e761657353a2457f4bae5c75d0ebbfd1c2bde55"
+   },
+   "processed_bytes": {
+    "ogg": 23435,
+    "m4a": 24655
+   },
+   "lufs_out": -26.7,
+   "true_peak_out": -10.9,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "breath_rev",
+   "role": "Reversed breathing texture",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/presence/breath_slow_02.wav",
+   "original_sha256": "5491f659d44ac5cc2acfb1e82d688cbb56f4d0d7846631b433b48cb84f000662",
+   "transform": "areverse,lowpass=f=2200,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/breath_rev.ogg",
+    "public/assets/audio/microevents/breath_rev.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "6a0db653fef2dc89b30ac7f92f5ac344f52cb1321cef2799a182be2bebbf2d6a",
+    "m4a": "f4538a18855108ebdfcdf41ef96ec074c2becb87dee387705e6efd4802525314"
+   },
+   "processed_bytes": {
+    "ogg": 17604,
+    "m4a": 17476
+   },
+   "lufs_out": -27.2,
+   "true_peak_out": -10.5,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "whisper_rev",
+   "role": "Unintelligible reversed whisper",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/presence/whisper_texture.wav",
+   "original_sha256": "6deeda7365ebd20379d0a1fa3f710156840e4d133ef90c79ed0cf5ad46888320",
+   "transform": "areverse,highpass=f=300,lowpass=f=4000,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/whisper_rev.ogg",
+    "public/assets/audio/microevents/whisper_rev.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "569ea1710b4ce42e8db1dffa08ec2f320251846eabf07c9ff56560135e063248",
+    "m4a": "57bd8954338c6687783787dfd428e3e9411249f30fe48e440352663ed720c831"
+   },
+   "processed_bytes": {
+    "ogg": 27206,
+    "m4a": 29169
+   },
+   "lufs_out": -26.2,
+   "true_peak_out": -9.1,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "pass_by",
+   "role": "Something passing by (L->R)",
+   "category": "microevents",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/presence/presence_pass_by.wav",
+   "original_sha256": "1c5e93d8c706e4a5cae994999700a5de796672512f82b1b0a4b849baa963f576",
+   "transform": "lowpass=f=2600,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/microevents/pass_by.ogg",
+    "public/assets/audio/microevents/pass_by.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "1e7f70138dccb1a58827a79b52583192e8d1e6f291e95f4ac3d46a341eb42b42",
+    "m4a": "6ba38fea9df5c7fe23ed3e7aaaffd60807af2efd84489e8b6eb02268cc54ae26"
+   },
+   "processed_bytes": {
+    "ogg": 24714,
+    "m4a": 28107
+   },
+   "lufs_out": -18.4,
+   "true_peak_out": -3.6,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "flicker_buzz",
+   "role": "Fluorescent tube flicker",
+   "category": "electronics",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/light_flicker_buzz.wav",
+   "original_sha256": "da5069acc7991f058e39951d82ecd8c01d60e4078bb750c50311554bdc57ef96",
+   "transform": "none",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/electronics/flicker_buzz.ogg",
+    "public/assets/audio/electronics/flicker_buzz.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "0bf3c7af84e4cf5880a54bf52cbdea5c28370a7c557437c523ff2b1cb029fe7e",
+    "m4a": "e928a83d2c060ba7f9b864588b34d05f7d69efadcdb2a64cc6711a1b6a42b582"
+   },
+   "processed_bytes": {
+    "ogg": 29900,
+    "m4a": 28840
+   },
+   "lufs_out": -20.0,
+   "true_peak_out": -6.7,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
+  },
+  {
+   "id": "relay_click",
+   "role": "Relay click",
+   "category": "electronics",
+   "original": "asset-src/audio/downloads_raw/lofi/WAV/objects/light_switch_click.wav",
+   "original_sha256": "55c0c1c6bf9043520ce4accd717aff1ea877a3082ba6629591a96ba6950e48c5",
+   "transform": "volume=-8dB,",
+   "encode": "64 kbps mono 44.1 kHz",
+   "processed": [
+    "public/assets/audio/electronics/relay_click.ogg",
+    "public/assets/audio/electronics/relay_click.m4a"
+   ],
+   "processed_sha256": {
+    "ogg": "687c084c09b77577054705f11d8f6981a9731174268053dbfe08722a9e29ecc5",
+    "m4a": "52f89414ad9767e30e8307335152e33d8befc2c23c0bed0c54a51cf19f801d5e"
+   },
+   "processed_bytes": {
+    "ogg": 6921,
+    "m4a": 5165
+   },
+   "lufs_out": -26.8,
+   "true_peak_out": -6.6,
+   "pack_id": "lofi",
+   "author": "The2000demon",
+   "license": "CC0 (itch.io page text); synthesized in code by the author"
   }
  ],
  "quarantined": [
