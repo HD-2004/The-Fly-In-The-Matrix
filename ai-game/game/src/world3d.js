@@ -1879,6 +1879,65 @@ export function createCam4(renderer) {
   // giữ cách trượt mượt cũ. WALK_MAX: trần tốc độ (m/s); TURN_RATE: tốc độ xoay người (rad/s).
   const WALK_MAX = 1.1, TURN_RATE = 2.2, _wd = new THREE.Vector3();
   const glitchAt = -1e9; // (không còn dùng cú nhiễu đổi chỗ; giữ để render() trả độ tối 0)
+
+  // ---- Né vật cản khi tượng đi bộ ----
+  // Vật cản là các vòng tròn trên sàn: (1) đồ tĩnh trong phòng (bệ, tủ kính, cột...) đo một lần từ hộp bao của mesh
+  // chạm sàn, cao > 0,35 m, rộng < 2,6 m (loại sàn, tường, khối gộp lớn); (2) các tượng khác ở vị trí đang hiển thị.
+  // Lái kiểu "steering": hướng tới đích + lực đẩy khỏi vật gần + lực vòng theo tiếp tuyến về phía đích, nên tượng
+  // lượn quanh vật cản thay vì đi xuyên. Vật cản chứa chính đích (chỗ tượng sẽ đứng) thì bỏ qua.
+  const BODY_R = 0.28, AVOID = 0.55;
+  let staticObs = null, obsAt = 0;
+  const _ob = new THREE.Box3(), _os = new THREE.Vector3(), _oc = new THREE.Vector3(), _st = new THREE.Vector3(), _tg = new THREE.Vector3();
+  function buildObstacles() {
+    const own = new Set(); statues.forEach((m) => m.group.traverse((o) => own.add(o)));
+    const out = [];
+    scene.updateMatrixWorld(true);
+    scene.traverse((o) => {
+      if (!o.isMesh || own.has(o) || !o.visible || !o.geometry) return;
+      _ob.setFromObject(o); if (_ob.isEmpty()) return;
+      _ob.getSize(_os); _ob.getCenter(_oc);
+      if (_ob.min.y > 0.4 || _os.y < 0.35 || Math.max(_os.x, _os.z) > 2.6 || Math.min(_os.x, _os.z) < 0.08) return;
+      out.push({ x: _oc.x, z: _oc.z, r: Math.hypot(_os.x, _os.z) * 0.45 });
+    });
+    return out;
+  }
+  if (typeof location !== 'undefined' && location.search.includes('perf=1')) window.__cam4Obs = () => ({ obs: staticObs, homes: home.map((h) => [h.pos.x, h.pos.z]) });
+  function obstaclesFor(i) {
+    const now = performance.now();
+    if (!staticObs || now - obsAt > 8000) { staticObs = buildObstacles(); obsAt = now; } // GLB nạp muộn: đo lại thưa
+    const list = staticObs.slice();
+    statues.forEach((m, j) => { if (j !== i) list.push({ x: smPos[j].x, z: smPos[j].z, r: j === 2 ? 1.1 : j === 0 ? 0.55 : 0.32 }); });
+    return list;
+  }
+  // dir: vectơ tới đích (độ dài dist), được thay bằng hướng đi đã né (cùng độ dài).
+  function steer(i, dir, dist) {
+    const p = smPos[i], gx = p.x + dir.x, gz = p.z + dir.z;
+    _st.copy(dir).divideScalar(dist);
+    for (const o of obstaclesFor(i)) {
+      const R = o.r + BODY_R;
+      if (Math.hypot(gx - o.x, gz - o.z) < R) continue; // đích nằm trong vật: bỏ qua (đứng sát bên)
+      const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz) || 1e-3;
+      if (d > R + AVOID) continue;
+      // chỉ né vật nằm phía trước trên đường đi
+      if (dx * _st.x + dz * _st.z > 0.2 && d > R) continue;
+      const k = Math.min(2, (R + AVOID - d) / AVOID);
+      _tg.set(-dz / d, 0, dx / d); // tiếp tuyến; chọn chiều gần hướng tới đích hơn
+      if (_tg.x * _st.x + _tg.z * _st.z < 0) _tg.negate();
+      _st.x += (dx / d) * k * 0.9 + _tg.x * k * 1.2; _st.z += (dz / d) * k * 0.9 + _tg.z * k * 1.2;
+    }
+    if (_st.lengthSq() < 1e-6) _st.copy(dir).divideScalar(dist);
+    dir.copy(_st.normalize().multiplyScalar(dist));
+  }
+  // không cho thân tượng lún vào vật cản (sau mỗi bước)
+  function pushOut(i) {
+    const p = smPos[i], g = statues[i].group.position;
+    for (const o of obstaclesFor(i)) {
+      const R = o.r + BODY_R;
+      if (Math.hypot(g.x - o.x, g.z - o.z) < R) continue;
+      const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz);
+      if (d < R && d > 1e-4) { p.x = o.x + (dx / d) * R; p.z = o.z + (dz / d) * R; }
+    }
+  }
   if (typeof location !== 'undefined' && location.search.includes('perf=1')) window.__cam4Statues = statues; // chỉ để script đo
   function smoothStatues() {
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - smLast) / 1000)); smLast = now;
@@ -1899,6 +1958,7 @@ export function createCam4(renderer) {
       const dist = _wd.length();
       let stepD = 0, walking = false;
       if (dist > 0.02) {
+        if (dist > 0.3) steer(i, _wd, dist); // đi vòng tránh bệ, tủ kính, tượng khác (đổi _wd thành hướng đi đã né)
         const faceYaw = Math.atan2(_wd.x, _wd.z) - (glbYaw[i] ?? 0);
         const err = wrapAngle(faceYaw - smYaw[i]);
         const turn = Math.sign(err) * Math.min(Math.abs(err), TURN_RATE * dt);
@@ -1908,6 +1968,7 @@ export function createCam4(renderer) {
           const v = Math.min(WALK_MAX, A.speed) * Math.max(0.35, Math.min(1, dist / 0.35));
           stepD = Math.min(dist, v * dt);
           smPos[i].addScaledVector(_wd.normalize(), stepD);
+          pushOut(i);
         } else stepD = Math.abs(turn) * 0.18; // bước tại chỗ khi xoay người
         walking = true;
       } else {
