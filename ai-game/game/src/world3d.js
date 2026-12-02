@@ -2289,8 +2289,31 @@ function makePaintingWoman() {
 
   const calm = new THREE.CanvasTexture(paintingWomanCanvas(false)), scream = new THREE.CanvasTexture(paintingWomanCanvas(true));
   const figMat = new THREE.MeshBasicMaterial({ map: calm, transparent: true, alphaTest: 0.05, fog: false, side: THREE.DoubleSide });
-  const fig = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), figMat);
-  fig.renderOrder = 10; fig.visible = false;
+  // 2026-12-03: fig là Group. Tấm 2D (figPlane) chỉ còn làm dự phòng khi ghostly_woman.glb chưa tải được.
+  // Model 3D: người phụ nữ váy trắng dính máu, tay đã bẻ sẵn vươn về phía trước (Blender, ghost_arms.py).
+  const fig = new THREE.Group();
+  const figPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), figMat);
+  figPlane.renderOrder = 10; fig.add(figPlane); fig.visible = false;
+  const ghostMats = [];
+  let ghost = null, ghostHead = null;
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/ghostly_woman.glb').then((src) => {
+    if (!src) return;
+    const g = src.clone(true);
+    const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
+    const k = 1.0 / size.y; // cao 1 m trước khi nhân fig.scale (0,82 -> 1,7)
+    g.scale.setScalar(k);
+    // gốc của fig đặt ở ngang ngực-cổ (78% chiều cao) để lúc lao sát camera thì mặt nằm giữa khung hình
+    g.position.set(-(box.min.x + size.x / 2) * k, -(box.min.y + size.y * 0.78) * k, -(box.min.z + size.z / 2) * k);
+    g.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material.clone();
+      m.transparent = true; m.fog = false; m.depthWrite = true;
+      if (m.map) { m.emissive = new THREE.Color(0x9a9a9a); m.emissiveMap = m.map; m.emissiveIntensity = 0.55; }
+      o.material = m; o.renderOrder = 10; o.frustumCulled = false; ghostMats.push(m);
+    });
+    ghostHead = new THREE.Group(); ghostHead.add(g);
+    ghost = ghostHead; fig.add(ghost); figPlane.visible = false;
+  });
 
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const inFrame = new THREE.Vector3(), out = new THREE.Vector3(), near = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -2310,10 +2333,18 @@ function makePaintingWoman() {
     fig.quaternion.copy(group.quaternion).slerp(qFace, clamp01(p2 * 1.4));
     fig.rotateZ(Math.sin(t * 11) * 0.07 * p2 * (1 - p3)); // giật cục khi bước ra
     // pha 1: hiện dần, chập chờn; từ giữa pha 2: khuôn mặt gào thét
-    figMat.opacity = p2 > 0 ? 1 : clamp01(p1 * 2.5) * (Math.sin(t * 43) > 0.75 ? 0.55 : 1);
+    const op = p2 > 0 ? 1 : clamp01(p1 * 2.5) * (Math.sin(t * 43) > 0.75 ? 0.55 : 1);
+    figMat.opacity = op;
     const m = t >= 1.6 ? scream : calm;
     if (figMat.map !== m) { figMat.map = m; figMat.needsUpdate = true; }
     figMat.depthTest = p3 === 0; // lúc lao tới không bị đồ vật che
+    if (ghost) {
+      // giữ depthTest: tắt nó làm chân lộ xuyên váy; trước camera lúc lao không còn đồ vật nào che
+      for (const gm of ghostMats) { gm.opacity = op; gm.transparent = op < 1; }
+      // pha 1: hơi ngả ra sau trong tranh; pha 2: chúi người về trước, run giật; pha 3: lao, rung mạnh
+      ghost.rotation.set(lerp(-0.12, 0.22, ease(p2)) + Math.sin(t * 37) * 0.03 * p2, Math.sin(t * 23) * 0.05 * p2, Math.sin(t * 29) * 0.04 * (p2 + p3));
+      ghost.position.set(Math.sin(t * 53) * 0.008 * p3, 0, 0);
+    }
   }
   return { group, fig, animate };
 }
