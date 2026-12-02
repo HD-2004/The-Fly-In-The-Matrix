@@ -125,13 +125,14 @@ export class Sfx {
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
     f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(620, t + dur);
     const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.32, t + Math.min(0.18, dur * 0.3));
-    g.gain.setValueAtTime(0.28, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    // mức to gấp ~2,3 lần bản đầu (người chơi nghe không rõ)
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.75, t + Math.min(0.18, dur * 0.3));
+    g.gain.setValueAtTime(0.65, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     const grit = c.createOscillator(); grit.frequency.value = 17; // rung nhám
-    const gg = c.createGain(); gg.gain.value = 0.1; grit.connect(gg).connect(g.gain);
+    const gg = c.createGain(); gg.gain.value = 0.22; grit.connect(gg).connect(g.gain);
     s.connect(f).connect(g).connect(this.master);
     s.start(t); s.stop(t + dur + 0.05); grit.start(t); grit.stop(t + dur + 0.05);
-    this.noise(0.25, 140, 0.35, 'lowpass');
+    this.noise(0.3, 140, 0.6, 'lowpass');
   }
   // Ghế đổ: va gỗ trầm rồi nảy lại hai lần.
   chairFall() {
