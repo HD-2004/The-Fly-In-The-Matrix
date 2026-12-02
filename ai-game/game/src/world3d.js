@@ -1877,7 +1877,7 @@ export function createCam4(renderer) {
   let smLast = performance.now();
   // Tượng có clip Walk (bản rig) ĐI BỘ tới chỗ mới (xem nhánh dưới). Tượng không có clip (rìu, ngựa, fallback code)
   // giữ cách trượt mượt cũ. WALK_MAX: trần tốc độ (m/s); TURN_RATE: tốc độ xoay người (rad/s).
-  const WALK_MAX = 1.1, TURN_RATE = 2.2, _wd = new THREE.Vector3();
+  const WALK_MAX = 2.6, TURN_RATE = 4.5, TRIP_T = 2.6, _wd = new THREE.Vector3();
   const glitchAt = -1e9; // (không còn dùng cú nhiễu đổi chỗ; giữ để render() trả độ tối 0)
 
   // ---- Né vật cản khi tượng đi bộ ----
@@ -1957,15 +1957,21 @@ export function createCam4(renderer) {
       _wd.subVectors(g.position, smPos[i]).setY(0);
       const dist = _wd.length();
       let stepD = 0, walking = false;
+      // Tốc độ cho mỗi chuyến: đủ để tới đích trong ~TRIP_T giây (hiện tượng chỉ hiện ~4,5 s mỗi chu kỳ 6 s),
+      // không chậm hơn nhịp tự nhiên của clip, không quá WALK_MAX. Đi nhanh thì bước chân dồn dập hơn (pha theo quãng đường).
+      if (Math.abs(g.position.x - (A.tx ?? 1e9)) + Math.abs(g.position.z - (A.tz ?? 1e9)) > 0.05) {
+        A.tx = g.position.x; A.tz = g.position.z;
+        A.trip = Math.max(A.speed, Math.min(WALK_MAX, (dist * 1.2) / TRIP_T));
+      }
       if (dist > 0.02) {
         if (dist > 0.3) steer(i, _wd, dist); // đi vòng tránh bệ, tủ kính, tượng khác (đổi _wd thành hướng đi đã né)
         const faceYaw = Math.atan2(_wd.x, _wd.z) - (glbYaw[i] ?? 0);
         const err = wrapAngle(faceYaw - smYaw[i]);
         const turn = Math.sign(err) * Math.min(Math.abs(err), TURN_RATE * dt);
         smYaw[i] += turn;
-        if (Math.abs(err) < 0.5) {
-          // chậm dần trong 0,35 m cuối để dừng chân tự nhiên, không phanh gấp
-          const v = Math.min(WALK_MAX, A.speed) * Math.max(0.35, Math.min(1, dist / 0.35));
+        if (Math.abs(err) < 1.1) {
+          // vừa đi vừa quay (lệch lớn thì đi chậm lại); chậm dần trong 0,35 m cuối để dừng chân tự nhiên
+          const v = A.trip * Math.max(0.35, Math.min(1, dist / 0.35)) * (1 - 0.55 * Math.min(1, Math.abs(err) / 1.1));
           stepD = Math.min(dist, v * dt);
           smPos[i].addScaledVector(_wd.normalize(), stepD);
           pushOut(i);
