@@ -66,7 +66,7 @@ test('Property 10: khoản trừ Painting_Woman 15 giây và Bad_Ending_3', () =
           assert.equal(g.timeLeft, before - PAINTING_PENALTY);
           assert.equal(lost().length, 0);
           // Hết giờ thông thường sau đó → reason null.
-          for (let i = 0; i < 2000 && g.status === 'playing'; i++) g.update(DT);
+          for (let i = 0; i < Math.ceil(DURATION / DT) + 8 && g.status === 'playing'; i++) g.update(DT);
           assert.equal(g.status, 'lost');
           assert.equal(g.timeLeft, 0);
           assert.equal(lost().length, 1);

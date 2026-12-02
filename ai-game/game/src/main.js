@@ -135,7 +135,7 @@ if (use3d) {
   for (const c of [1, 2, 3, 5]) feedTex[c] = cams3d[c].texture;
   cams3d[5].linkWaxRoom(cam4); // cảnh kết thúc be2: Minh bị lôi sang phòng tượng sáp (CAM 4)
   room3d = createRoom({ feedTex, art, noiseCanvas });
-  if (perf.on) window.__dbg = { cams3d, cam4, room3d }; // chỉ khi ?perf=1: để script đo duyệt cảnh
+  if (perf.on) window.__dbg = { cams3d, cam4, room3d, game }; // chỉ khi ?perf=1: để script đo duyệt cảnh
   mainCctv = makeMainCctv(renderer); // Main_Feed 1280x720, MSAA (Req 4.19)
   quality = createQuality((tier) => { mainCctv.setQuality(tier.feedScale, tier.feedMsaa); thumbEveryN = tier.thumbEveryN; });
 }

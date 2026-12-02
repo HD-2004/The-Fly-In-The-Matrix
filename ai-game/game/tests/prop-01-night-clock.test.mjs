@@ -4,7 +4,7 @@ import fc from 'fast-check';
 import { Game, gameClockSecs, CLOCK_SPAN } from '../src/game.js';
 import { mulberry32 } from './helpers.mjs';
 
-const DURATIONS = [300, 180, 150];
+const DURATIONS = [300, 270, 300];
 const NEEDS = [2, 4, 6];
 
 // Feature: night-shift-horror, Property 1: Thời lượng, Quota và đồng hồ theo từng đêm

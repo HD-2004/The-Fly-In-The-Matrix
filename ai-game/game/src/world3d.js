@@ -103,7 +103,9 @@ export function placeInstanced(scene, name, list, { glow = 0.25, cutout = false 
     return true;
   });
 }
-export function placeProp(scene, name, { x = 0, y = 0, z = 0, ry = 0, s = 1, glow = 0.25, parent = null } = {}) {
+// fit [x, y, z] (mét, hệ model trước khi xoay ry): co giãn từng trục cho vừa kích thước này, bất kể đơn vị gốc của GLB
+// (Desk.glb xuất ở đơn vị cm nên nếu không fit thì rộng ~246 m, nằm ngoài phòng -> "mất bàn").
+export function placeProp(scene, name, { x = 0, y = 0, z = 0, ry = 0, s = 1, glow = 0.25, parent = null, fit = null } = {}) {
   const holder = new THREE.Group(); holder.position.set(x, y, z); holder.rotation.y = ry; holder.scale.setScalar(s);
   holder.userData.staticProp = !parent; // gắn vào scene trực tiếp = tĩnh, đủ điều kiện gộp draw call
   (parent || scene).add(holder);
@@ -115,8 +117,15 @@ export function placeProp(scene, name, { x = 0, y = 0, z = 0, ry = 0, s = 1, glo
       o.material = sharedMat(o.material, glow, false);
     });
     const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
-    g.position.set(-c.x, -b.min.y, -c.z);
-    holder.add(g);
+    if (fit) {
+      const sz = b.getSize(new THREE.Vector3());
+      const k = [fit[0] / Math.max(1e-6, sz.x), fit[1] / Math.max(1e-6, sz.y), fit[2] / Math.max(1e-6, sz.z)];
+      const fg = new THREE.Group(); fg.scale.set(k[0], k[1], k[2]);
+      g.position.set(-c.x, -b.min.y, -c.z); fg.add(g); holder.add(fg);
+    } else {
+      g.position.set(-c.x, -b.min.y, -c.z);
+      holder.add(g);
+    }
     if (!parent) scheduleStaticMerge(scene);
   });
   return holder;
@@ -2378,7 +2387,7 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   // giữ bộ khối code làm diềm/chân bàn phía dưới hai bên, model thật nổi trên làm mặt bàn chính.
   const deskCode = [top, apron];
   loadProp('Desk').then((src) => { if (src) deskCode.forEach((o) => { o.visible = false; }); });
-  placeProp(scene, 'Desk', { parent: desk, x: 0, y: 0, z: -0.3, ry: Math.PI / 2, s: 1 });
+  placeProp(scene, 'Desk', { parent: desk, x: 0, y: 0, z: -0.1, ry: Math.PI / 2, s: 1, fit: [1.3, 0.8, 4.4] });
 
   // ---- Cột 3x2 màn hình CRT cũ, viền nâu đỏ, xoay nhẹ hướng về người ngồi ----
   const casing = new THREE.MeshStandardMaterial({ color: 0x2a1512, roughness: 0.55, emissive: 0x000000 });
@@ -4141,7 +4150,7 @@ export function createCam5(renderer) {
   const apron = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.74, 0.06), wood); apron.position.set(0, 0.4, 0.6); desk.add(apron);
   // Desk.glb cùng cách dùng với createRoom: thay phần mặt bàn chính, giữ diềm code làm viền dưới.
   loadProp('Desk').then((src) => { if (src) top.visible = false; });
-  placeProp(scene, 'Desk', { parent: desk, x: 0, y: 0, z: -0.3, ry: Math.PI / 2, s: 1 });
+  placeProp(scene, 'Desk', { parent: desk, x: 0, y: 0, z: -0.1, ry: Math.PI / 2, s: 1, fit: [1.3, 0.8, 4.4] });
   // Cột CRT 3x2 cùng vị trí/góc xoay với createRoom (stack), chỉ hiển thị trạng thái sáng nhấp nháy (không cần feed riêng ở CAM 5).
   const scr = [];
   const stack = new THREE.Group(); stack.position.set(...STACK_POS); stack.rotation.y = STACK_RY; scene.add(stack);
@@ -4173,8 +4182,11 @@ export function createCam5(renderer) {
       holder.add(g); stack.add(holder);
     });
   });
-  scene.add(new THREE.AmbientLight(0x54504e, 1.5));
-  const glow = new THREE.PointLight(0xb8d8d0, 8, 5, 1.6); glow.position.set(0.9, 1.9, -1.4); scene.add(glow);
+  // CAM 5 quá tối, người chơi không thấy Anomaly rồi thua vì hạn chót 10 s: nền sáng hơn + đèn trần mờ giữa phòng
+  // (như đèn tuýp hắt xuống), vẫn giữ góc tối ở mép phòng.
+  scene.add(new THREE.AmbientLight(0x5c5856, 3.6));
+  const glow = new THREE.PointLight(0xb8d8d0, 12, 6, 1.4); glow.position.set(0.9, 1.9, -1.4); scene.add(glow);
+  const ceil5 = new THREE.PointLight(0xd8e2dc, 14, 7.5, 1.3); ceil5.position.set(-0.6, 2.6, 0.6); scene.add(ceil5);
   // Sách trên bàn: cùng vị trí với createRoom (-0.55; 0.82; -1.1). Không đặt Retro_Tv riêng ở đây —
   // createRoom không có máy này trên bàn, chỉ có trong cột CRT (stack) phía trên.
   placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5, glow: 0.4 });

@@ -2,8 +2,10 @@
 
 export const NIGHTS = [
   { need: 2, interval: 30, duration: 300, cams: [1, 2, 3, 4] },
-  { need: 4, interval: 22, duration: 180, cams: [1, 2, 3, 4] },
-  { need: 6, interval: 17, duration: 150, cams: [1, 2, 3, 4, 5] }, // CAM 5 chỉ hoạt động từ đêm 3
+  // 2026-12-02: đêm 2 180 -> 270 s, đêm 3 150 -> 300 s. Hạn chót CAM 3/4/5 và cú phạt tranh (-15 s) ăn hết
+  // thời gian quá nhanh; 6 báo cáo trong 150 s gần như không kịp.
+  { need: 4, interval: 22, duration: 270, cams: [1, 2, 3, 4] },
+  { need: 6, interval: 17, duration: 300, cams: [1, 2, 3, 4, 5] }, // CAM 5 chỉ hoạt động từ đêm 3
 ];
 export const NIGHT_TIME = 300; // giữ để code cũ không vỡ; code mới dùng cfg.duration
 export const CLOCK_SPAN = 21600; // 6 giờ trong game
@@ -70,6 +72,7 @@ export function anomalyVisibility(age) {
   return 0;
 }
 export const VISIBLE_MIN = 0.5;
+export const REPORT_MIN_AGE = 0.5; // = tuổi lúc Visibility lần đầu đạt VISIBLE_MIN
 
 export class Game {
   constructor(rng = Math.random) {
@@ -459,7 +462,7 @@ export class Game {
       return { ok: false, reason: 'none' };
     }
     const a = this.anomalies.get(cam);
-    if (a && !a.caught && this.visOf(cam, a) >= VISIBLE_MIN) {
+    if (this.isReportable(a)) {
       this.anomalies.delete(cam);
       this.reported++;
       this.emit('reported', { cam });
@@ -496,6 +499,13 @@ export class Game {
     this.alerts.delete(cam);
     const a = this.anomalies.get(cam);
     if (a && a.caught && a.seenAt == null) a.seenAt = 0;
+  }
+
+  // Báo cáo hợp lệ khi Anomaly đã hiện rõ ít nhất một lần (tuổi ≥ REPORT_MIN_AGE, tức Visibility đã đạt VISIBLE_MIN
+  // trong lần hiện đầu) và chưa bị não ruồi bắt. Trước đây so Visibility TỨC THỜI ≥ 0,5: bấm đúng lúc hình đang mờ dần
+  // (chu kỳ 6 s) bị tính báo sai và tê liệt 5 giây dù người chơi đã thấy rõ hiện tượng (lỗi báo cáo, 2026-12-02).
+  isReportable(a) {
+    return !!a && !a.caught && a.age >= REPORT_MIN_AGE;
   }
 
   visibility(cam) {

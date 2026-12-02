@@ -10,8 +10,8 @@ test('đêm 1 cần 2, đêm 2 cần 4, đêm 3 cần 6; CAM 5 chỉ có ở đ�
   g.startNight(3); assert.equal(g.cfg.need, 6); assert.equal(g.isActive(5), true);
 });
 
-test('hết thời lượng đêm (300/180/150 giây) mà chưa đủ số báo cáo thì thua', () => {
-  [300, 180, 150].forEach((dur, i) => {
+test('hết thời lượng đêm (300/270/300 giây) mà chưa đủ số báo cáo thì thua', () => {
+  [300, 270, 300].forEach((dur, i) => {
     // Đêm 1–2: chọn camera cuối. Đêm 3: seq([0]) luôn chọn Free_Camera đầu tiên nên không bao giờ
     // sinh ở CAM 5 (tối đa 2 Anomaly cùng lúc), tránh luật hạn chót 10 giây của CAM 5 (Req 13.4).
     const g = new Game(seq([i === 2 ? 0 : 0.99]));
@@ -60,7 +60,7 @@ test('Đêm 3: Fly_Brain gắn trên CAM 5 bắt được Anomaly thì không th
 });
 
 test('Game_Clock chạy từ 00:00:00 đến 06:00:00 theo thời lượng đêm', () => {
-  for (const dur of [300, 180, 150]) {
+  for (const dur of [300, 270, 300]) {
     assert.equal(gameClockSecs(dur, dur), 0);
     assert.equal(gameClockSecs(dur, dur / 2), CLOCK_SPAN / 2);
     assert.equal(gameClockSecs(dur, 0), CLOCK_SPAN);
@@ -276,7 +276,7 @@ test('Đêm 3: Painting kết thúc khi timeLeft 15,01 lúc trừ → tiếp t�
 
 test('Đêm 3: hết giờ thông thường → lost với reason null', () => {
   const { g, ev } = night3();
-  for (let i = 0; i < 299; i++) g.update(0.5);
+  for (let i = 0; i < 599; i++) g.update(0.5);
   assert.equal(g.status, 'playing');
   g.update(0.5);
   assert.equal(g.status, 'lost');
@@ -285,16 +285,16 @@ test('Đêm 3: hết giờ thông thường → lost với reason null', () => {
 
 test('Đêm 3: Painting kết thúc đúng sau 3 giây, Night_Timer vẫn chạy rồi trừ 15 giây', () => {
   const { g, ev } = night3();
-  startPainting(g); // 150 - 0.5
+  startPainting(g); // 300 - 0.5
   g.update(2.5);
   assert.ok(g.painting);
   assert.equal(types(ev).includes('painting_end'), false);
   assert.equal(g.report(1).reason, 'busy');
-  assert.equal(g.timeLeft, 147);
+  assert.equal(g.timeLeft, 297);
   g.update(0.5);
   assert.equal(g.painting, null);
   assert.ok(types(ev).includes('painting_end'));
-  assert.equal(g.timeLeft, 150 - 0.5 - 3 - 15);
+  assert.equal(g.timeLeft, 300 - 0.5 - 3 - 15);
 });
 
 // Đưa Anomaly CAM 4 tới lúc quay đầu (age 14,5 + 0,5 = 15).
@@ -310,14 +310,14 @@ test('Đêm 3: CAM 4 bị phá đúng 1,5 giây sau khi quay đầu, Night_Timer
   startTurn(g, ev);
   g.update(1);
   assert.equal(g.cam4.destroyed, false);
-  assert.equal(g.timeLeft, 148.5);
+  assert.equal(g.timeLeft, 298.5);
   g.update(0.5);
   assert.equal(g.cam4.destroyed, true);
   assert.equal(g.cam4.outage, 60);
   assert.equal(g.anomalies.has(4), false);
   assert.equal(g.reported, 0);
   assert.equal(g.isActive(4), false);
-  assert.equal(g.timeLeft, 148);
+  assert.equal(g.timeLeft, 298);
   assert.ok(types(ev).includes('cam4_destroyed'));
 });
 

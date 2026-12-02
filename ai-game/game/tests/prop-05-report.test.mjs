@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { Game, PARALYSIS, VISIBLE_MIN, anomalyVisibility } from '../src/game.js';
+import { Game, PARALYSIS, REPORT_MIN_AGE } from '../src/game.js';
 import { mulberry32 } from './helpers.mjs';
 
 const camArb = fc.integer({ min: 1, max: 5 });
@@ -79,7 +79,8 @@ test('Property 5: báo cáo và tê liệt', () => {
         assert.deepEqual(snapshot(g), before, 'paralysis > 0: report không đổi trạng thái');
         return;
       }
-      const valid = !roamHere && a && !a.caught && anomalyVisibility(a.age) >= VISIBLE_MIN;
+      // 2026-12-02: hợp lệ khi Anomaly đã hiện rõ một lần (tuổi ≥ REPORT_MIN_AGE), không phụ thuộc lúc đang mờ trong chu kỳ.
+      const valid = !roamHere && a && !a.caught && a.age >= REPORT_MIN_AGE;
       if (valid) {
         // Req 7.1
         assert.equal(res.ok, true);
