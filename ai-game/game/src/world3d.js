@@ -4073,21 +4073,44 @@ export function createCam5(renderer) {
       swingBone(findBone(g, `Bip01 ${s} Calf`), X, (k ? 0.9 : 0.5) * FWD);
     });
     const panicQ = snap();
+    // dáng xác bị kéo (lúc ma-nơ-canh lôi đi bằng cổ chân): người duỗi thẳng, hai tay quặt ra sau đầu, đầu ngoẹo, chân hơi dạng
+    bones.forEach((b, i) => b.quaternion.copy(standQ[i]));
+    g.updateMatrixWorld(true);
+    swingBone(findBone(g, 'Bip01 Neck'), X, -0.35 * FWD);
+    swingBone(findBone(g, 'Bip01 Head'), new THREE.Vector3(0, 0, 1), 0.45);
+    swingBone(findBone(g, 'Bip01 Head'), new THREE.Vector3(0, 1, 0), -0.3);
+    ['L', 'R'].forEach((s, k) => {
+      swingBone(findBone(g, `Bip01 ${s} UpperArm`), X, (k ? -2.75 : -2.55) * FWD);
+      swingBone(findBone(g, `Bip01 ${s} Forearm`), X, (k ? -0.25 : -0.45) * FWD);
+      swingBone(findBone(g, `Bip01 ${s} Thigh`), new THREE.Vector3(0, 0, 1), k ? -0.07 : 0.07);
+    });
+    const limpQ = snap();
+    const footW = () => {
+      const a = findBone(g, 'Bip01 L Foot')?.getWorldPosition(new THREE.Vector3());
+      const b = findBone(g, 'Bip01 R Foot')?.getWorldPosition(new THREE.Vector3());
+      return a && b ? a.add(b).multiplyScalar(0.5) : null;
+    };
     g.scale.setScalar(sc);
     g.rotation.y = FWD > 0 ? Math.PI : 0; // quay mặt về phía màn hình (-z), lưng về camera
     guardRig.add(g);
     // đặt dáng + đặt xương chậu ngay trên gốc guardRig (ngồi: 0,62 m; đứng: chiều cao gốc)
     guardPoseApi = {
       set(kind) {
-        const q = kind === 'panic' ? panicQ : kind === 'stand' ? standQ : sitQ;
+        const q = kind === 'limp' ? limpQ : kind === 'panic' ? panicQ : kind === 'stand' ? standQ : sitQ;
         bones.forEach((b, i) => b.quaternion.copy(q[i]));
         guardRig.updateWorldMatrix(true, true);
         if (pel) {
           const pl = guardRig.worldToLocal(pel.getWorldPosition(new THREE.Vector3()));
-          g.position.x += 0 - pl.x; g.position.z += 0.04 - pl.z; g.position.y += (kind === 'panic' ? pelRestY - 0.1 : kind === 'stand' ? pelRestY : 0.62) - pl.y;
+          g.position.x += 0 - pl.x; g.position.z += 0.04 - pl.z; g.position.y += (kind === 'panic' ? pelRestY - 0.1 : kind === 'stand' || kind === 'limp' ? pelRestY : 0.62) - pl.y;
           guardRig.updateWorldMatrix(true, true);
         }
         guardPose = kind;
+        if (kind === 'limp') {
+          // điểm cổ chân và đầu trong hệ guardRig, để đặt xác: chân nằm trong tay ma-nơ-canh, đầu lê trên sàn
+          const f = footW(), h = findBone(g, 'Bip01 Head')?.getWorldPosition(new THREE.Vector3());
+          this.limpFeet = f ? guardRig.worldToLocal(f) : new THREE.Vector3(0, 0.08, 0);
+          this.limpHead = h ? guardRig.worldToLocal(h) : new THREE.Vector3(0, 1.65, 0);
+        }
       },
       head() { return findBone(g, 'Bip01 Head')?.getWorldPosition(new THREE.Vector3()); },
     };
@@ -4125,12 +4148,29 @@ export function createCam5(renderer) {
       // tốc độ đi của clip Walk (m/giây, theo kích thước gốc) -> theo tỉ lệ s của cảnh
       const walkSpeed = (rig?.userData.walk_speed ?? 0.8) * s, walkLen = rig?.userData.walk_cycle ?? 1; // 1 chu kỳ = 1 s (khung cuối trùng khung đầu)
       let cur = null;
+      const clamp = (a, time) => { a.time = Math.max(0, Math.min(a.getClip().duration - 1e-3, time)); };
+      // Kéo xác: chân lấy từ Walk, tay lấy từ Reach (hai tay chìa ra trước nắm cổ chân). Hai clip tách theo xương nên không chồng nhau.
+      const ARM = /Clavicle|UpperArm|Forearm|Hand/;
+      const wc = clips.find((c) => c.name === 'Walk'), rc = clips.find((c) => c.name === 'Reach');
+      const dragLegs = wc && mixer.clipAction(new THREE.AnimationClip('DragLegs', wc.duration, wc.tracks.filter((k) => !ARM.test(k.name))));
+      const dragArms = rc && mixer.clipAction(new THREE.AnimationClip('DragArms', rc.duration, rc.tracks.filter((k) => ARM.test(k.name))));
+      const hands = ['Hand_L', 'Hand_R'].map((n) => g.getObjectByName(n)).filter(Boolean);
       mqAnim = {
         walkSpeed, walkLen,
         pose(name, time) {
           const a = acts[name]; if (!a) return;
           if (cur !== a) { mixer.stopAllAction(); a.play(); cur = a; }
-          a.time = Math.max(0, Math.min(a.getClip().duration - 1e-3, time)); mixer.update(0);
+          clamp(a, time); mixer.update(0);
+        },
+        drag(legT, armT) {
+          if (!dragLegs || !dragArms) return this.pose('Walk', legT);
+          if (cur !== 'drag') { mixer.stopAllAction(); dragLegs.play(); dragArms.play(); cur = 'drag'; }
+          clamp(dragLegs, legT); clamp(dragArms, armT); mixer.update(0);
+        },
+        // điểm giữa hai bàn tay (thế giới); gọi sau khi mq đã cập nhật ma trận
+        hands() {
+          if (hands.length < 2) return null;
+          return hands[0].getWorldPosition(new THREE.Vector3()).add(hands[1].getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
         },
       };
     }
@@ -4139,6 +4179,10 @@ export function createCam5(renderer) {
   // Đường đi dịch theo cùng offset với ghế Minh (Δx=-1.75, Δz=+0.35) để điểm chộp (MQ_B) vẫn đúng cạnh ghế thật.
   const MQ_A = new THREE.Vector3(1.05, 0, 2.05), MQ_B = new THREE.Vector3(-0.8, 0, 0.45), MQ_C = new THREE.Vector3(1.55, 0, 1.25);
   const mqFace = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
+  // Kéo xác đi 1,5 m trong 1,4 giây (4 cú giật): chậm và nặng hơn đi bộ, như lôi một vật nặng.
+  const DRAG_LEN = 1.5;
+  const _dragDir = new THREE.Vector3(), _dragV = new THREE.Vector3(), _dragW = new THREE.Vector3(), _dragF = new THREE.Vector3();
+  const _dragU = new THREE.Vector3(), _dragX = new THREE.Vector3(), _dragQ = new THREE.Quaternion(), _dragR = new THREE.Quaternion();
   function catchReset() {
     if (guardRig.parent !== minh) minh.add(guardRig);
     mq.visible = false; cornerSpot.intensity = 0; guardRig.position.set(0, 0, 0); guardRig.rotation.set(0, 0, 0); waxify(0); if (guardPoseApi && guardPose !== 'sit') guardPoseApi.set('sit');
@@ -4154,6 +4198,7 @@ export function createCam5(renderer) {
   // debug: #dbgmc=x,y,z,tx,ty,tz đặt camera cận cảnh Minh (dùng với end=be2&t=13&hold=1&dbgcam=1)
   const dbgMc = /dbgmc=([-\d.,]+)/.exec(location.hash);
   if (dbgMc) { const n = dbgMc[1].split(',').map(Number); endCam4.position.set(n[0], n[1], n[2]); endCam4.lookAt(n[3], n[4], n[5]); }
+  const dbgLit = location.hash.includes('dbglit=1') ? new THREE.AmbientLight(0xffffff, 5) : null;
   const povCam = new THREE.PerspectiveCamera(74, 16 / 9, 0.05, 30);
   const povQ0 = new THREE.Quaternion(), povP0 = new THREE.Vector3();
   function catchUpdate(t) {
@@ -4161,7 +4206,34 @@ export function createCam5(renderer) {
     red.intensity = 3 * (0.6 + 0.4 * Math.sin(t * 9)) + (t < 5.4 ? t * 0.8 : 0);
     tall.group.visible = false;
     const pos = new THREE.Vector3();
-    if (t < 5.4) {
+    if (t >= 4 && t < 5.4 && guardPoseApi) {
+      // 4-5,4: ma-nơ-canh đi lùi, hai tay nắm cổ chân Minh, lôi cái xác cứng đờ lê trên sàn theo từng cú giật.
+      mq.visible = true; cornerSpot.intensity = 0;
+      if (guardRig.parent !== minh) minh.add(guardRig);
+      if (guardPose !== 'limp') guardPoseApi.set('limp');
+      const N = 4, s = Math.min(1, (t - 4) / 1.4) * N, f = s - Math.floor(s);
+      const prog = Math.min(1, (Math.floor(s) + ease(Math.min(1, f / 0.55))) / N);
+      _dragDir.subVectors(MQ_C, MQ_B).setY(0).normalize();
+      const d = prog * DRAG_LEN;
+      pos.copy(MQ_B).addScaledVector(_dragDir, d);
+      mq.position.copy(pos); mq.rotation.y = Math.atan2(-_dragDir.x, -_dragDir.z); // nhìn về phía cái xác
+      if (mqAnim) mqAnim.drag(mqAnim.walkLen - ((d / mqAnim.walkSpeed) % mqAnim.walkLen), 0.5); // đi lùi
+      mq.updateMatrixWorld(true);
+      const H = mqAnim?.hands() ?? pos.clone().addScaledVector(_dragDir, -0.45);
+      H.y = Math.min(Math.max(H.y, 0.45), 0.95);
+      // đặt xác: cổ chân ở H, đầu lê trên sàn phía sau (ngược hướng đi), mặt ngửa lên trần
+      const vL = _dragV.subVectors(guardPoseApi.limpHead, guardPoseApi.limpFeet);
+      const L = vL.length(), dy = H.y - 0.14, flat = Math.sqrt(Math.max(0.01, L * L - dy * dy));
+      const w = _dragW.copy(_dragDir).multiplyScalar(-flat).setY(-dy).normalize();
+      _dragQ.setFromUnitVectors(vL.normalize(), w);
+      const face = _dragF.set(0, 0, -1).applyQuaternion(_dragQ).projectOnPlane(w).normalize();
+      const up = _dragU.set(0, 1, 0).projectOnPlane(w).normalize();
+      const roll = Math.atan2(_dragX.crossVectors(face, up).dot(w), face.dot(up));
+      _dragQ.premultiply(_dragR.setFromAxisAngle(w, roll));
+      guardRig.quaternion.copy(_dragQ);
+      guardRig.position.copy(H).sub(_dragV.copy(guardPoseApi.limpFeet).applyQuaternion(_dragQ)).sub(minh.position);
+      guardRig.position.y += Math.sin(t * 23) * 0.006 * (1 - f); // xác nảy nhẹ khi bị giật
+    } else if (t < 5.4) {
       mq.visible = true; cornerSpot.intensity = 0;
       if (guardRig.parent !== minh) minh.add(guardRig);
       if (guardPoseApi && guardPose !== 'sit') guardPoseApi.set('sit');
@@ -4234,7 +4306,8 @@ export function createCam5(renderer) {
         // tượng Minh đứng yên, không xoay, không dịch chuyển
       }
     }
-    if (location.hash.includes('dbgcam')) { out.cam = out.scene ? endCam4 : camera; out.eyelid = 0; out.showRec = true; }
+    if (location.hash.includes('dbgcam')) { out.cam = out.scene || dbgMc ? endCam4 : camera; out.eyelid = 0; out.showRec = true; }
+    if (dbgLit && !dbgLit.parent) scene.add(dbgLit); // debug: #dbglit=1 thắp sáng phòng để soi dáng
     return out;
   }
 
