@@ -294,10 +294,8 @@ function activate(id) {
   else if (id === 'notebook') openModal('SHIFT LOGBOOK', NOTEBOOK_PAGES, true); // luôn mở ở trang 1, lật vòng 8↔1 (Req 3.9)
   else if (id === 'board') openModal('NOTICE BOARD', [BOARD_TEXT]);
   else if (id === 'painting') {
-    const img = document.createElement('img');
-    img.src = `${import.meta.env.BASE_URL}assets/textures/guard_painting.jpg`;
-    img.style.cssText = 'display:block;margin:0 auto;height:calc(470 * var(--u));width:auto';
-    openModal('PAINTING', [img]);
+    const c = mkCanvas(700, 460); c.getContext('2d').drawImage(art.painting_zoom, 0, 0, 700, 460);
+    openModal('PHOTO: THE GUARDS', [c]);
   }
 }
 
