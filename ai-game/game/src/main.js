@@ -36,7 +36,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas: $('#gl'), antialias: true }); // Req 21.6
 } catch (e) {
-  document.body.innerHTML = '<p style="color:#ccc;font:20px monospace;padding:40px">Game cần WebGL. Hãy dùng Chrome, Edge hoặc Firefox bản mới.</p>';
+  document.body.innerHTML = '<p style="color:#ccc;font:20px monospace;padding:40px">This game needs WebGL. Please use a recent Chrome, Edge or Firefox.</p>';
   throw e;
 }
 renderer.setPixelRatio(1);
@@ -100,11 +100,11 @@ function addPlane(scene, canvasOrTex, w, h, x, y, z, factor = 1, hotspot = null)
 const roomScene = new THREE.Scene();
 const roomLayers = [
   addPlane(roomScene, art.room_wall, 2000, 720, 0, 0, 0, 0.6),
-  addPlane(roomScene, art.painting_small, 240, 320, -500, 70, 1, 0.8, { id: 'painting', name: 'Bức tranh trên tường' }),
-  addPlane(roomScene, art.board_small, 260, 190, 500, 80, 1, 0.8, { id: 'board', name: 'Bảng tin' }),
+  addPlane(roomScene, art.painting_small, 240, 320, -500, 70, 1, 0.8, { id: 'painting', name: 'Painting on the wall' }),
+  addPlane(roomScene, art.board_small, 260, 190, 500, 80, 1, 0.8, { id: 'board', name: 'Notice board' }),
   addPlane(roomScene, art.desk, 2000, 330, 0, -255, 2, 1),
-  addPlane(roomScene, art.console, 760, 300, 0, -20, 3, 1, { id: 'console', name: 'Bàn điều khiển camera' }),
-  addPlane(roomScene, art.notebook_small, 210, 130, -470, -215, 4, 1, { id: 'notebook', name: 'Cuốn sổ trực' }),
+  addPlane(roomScene, art.console, 760, 300, 0, -20, 3, 1, { id: 'console', name: 'Camera console' }),
+  addPlane(roomScene, art.notebook_small, 210, 130, -470, -215, 4, 1, { id: 'notebook', name: 'Shift logbook' }),
 ];
 const hotspots = roomLayers.filter((m) => m.userData.hotspot);
 
@@ -210,7 +210,7 @@ function setMode(m) {
   show(roomUI, m === 'room' || m === 'rear');
   show(monitorUI, m === 'monitor');
   show($('#endCanvas'), m === 'ending');
-  $('#btnTurn').textContent = m === 'rear' ? '⟲ Quay lại bàn' : '⟲ Quay đầu';
+  $('#btnTurn').textContent = m === 'rear' ? '⟲ Back to desk' : '⟲ Turn around';
   if (m !== 'room') { hovered = null; show(tip, false); }
   game.setWatching(mode === 'monitor' ? activeCam : null);
 }
@@ -253,18 +253,18 @@ function fadeOutIn(mid, ms = 450) {
 
 // ---------- Cuốn sổ, tranh, bảng tin ----------
 // Nội dung 8 trang sổ nằm ở src/notebook.js (NOTEBOOK_PAGES, Req 3.2, 3.8).
-const BOARD_TEXT = `HƯỚNG DẪN HỆ THỐNG NÃO RUỒI
+const BOARD_TEXT = `FLY BRAIN SYSTEM GUIDE
 
-1. Bấm nút đỏ phía trên màn hình camera cần giám sát.
-   Đã bật thì không thể tắt.
-2. Hệ thống tự quan sát thay bạn. Thấy bất thường là tự gửi báo cáo. Độ chính xác 100%.
-3. Khi đèn báo nhấp nhanh, hãy chuyển sang camera đó để xem hệ thống đã thấy gì.
+1. Press the red button above the camera screen you want watched.
+   Once on, it cannot be turned off.
+2. The system watches for you. When it sees an anomaly, it reports it. 100% accurate.
+3. When the indicator blinks fast, switch to that camera to see what the system saw.
 
-CẢNH BÁO NĂNG LƯỢNG
-Chỉ đủ dùng ${BRAIN_TOTAL} lần cho toàn bộ chuỗi ca trực.
-Không thể sạc lại. Hãy chia đều cho 3 đêm.
+POWER WARNING
+Only enough for ${BRAIN_TOTAL} uses across all shifts.
+Cannot be recharged. Spread them over the 3 nights.
 
-Báo cáo nhầm: hệ thống tê liệt 5 giây.`;
+False report: the system freezes for 5 seconds.`;
 
 let modalPages = [], modalIdx = 0;
 function openModal(title, pages, hand = false) {
@@ -291,11 +291,11 @@ $('#mClose').onclick = () => { closeModal(); sfx.click(); };
 function activate(id) {
   sfx.click();
   if (id === 'console') enterMonitor();
-  else if (id === 'notebook') openModal('CUỐN SỔ TRỰC', NOTEBOOK_PAGES, true); // luôn mở ở trang 1, lật vòng 8↔1 (Req 3.9)
-  else if (id === 'board') openModal('BẢNG TIN', [BOARD_TEXT]);
+  else if (id === 'notebook') openModal('SHIFT LOGBOOK', NOTEBOOK_PAGES, true); // luôn mở ở trang 1, lật vòng 8↔1 (Req 3.9)
+  else if (id === 'board') openModal('NOTICE BOARD', [BOARD_TEXT]);
   else if (id === 'painting') {
     const c = mkCanvas(700, 460); c.getContext('2d').drawImage(art.painting_zoom, 0, 0, 700, 460);
-    openModal('BỨC ẢNH: NHỮNG NGƯỜI BẢO VỆ', [c]);
+    openModal('PHOTO: THE GUARDS', [c]);
   }
 }
 
@@ -346,7 +346,7 @@ function buildSlots() {
     el.className = 'slot';
     el.style.left = px(THUMB_X[i] + W / 2 - 116);
     el.style.top = px(H / 2 - THUMB_Y - 65);
-    const b = document.createElement('div'); b.className = 'brainBtn'; b.title = `Gắn não ruồi lên CAM ${cam}`;
+    const b = document.createElement('div'); b.className = 'brainBtn'; b.title = `Attach fly brain to CAM ${cam}`;
     el.appendChild(b);
     el.onclick = () => selectCam(cam);
     b.onclick = (e) => { e.stopPropagation(); onBrain(cam); };
@@ -374,17 +374,17 @@ function onBrain(cam) {
   if (!r.ok) {
     sfx.error();
     // Req 8.3: camera đã gắn → 'locked', không gỡ được.
-    toast(r.reason === 'locked' ? 'Không thể tắt não ruồi'
-      : r.reason === 'empty' ? 'Hết năng lượng não ruồi'
-      : 'Camera này không hoạt động');
+    toast(r.reason === 'locked' ? 'The fly brain cannot be turned off'
+      : r.reason === 'empty' ? 'Fly brain power is used up'
+      : 'This camera is offline');
     return;
   }
-  sfx.brainOn(); toast(`Não ruồi đang giám sát CAM ${cam}`);
+  sfx.brainOn(); toast(`Fly brain is watching CAM ${cam}`);
 }
 
 function onReport() {
   if (game.status !== 'playing') return;
-  if (!game.isActive(activeCam)) { toast('Camera này không có tín hiệu'); return; }
+  if (!game.isActive(activeCam)) { toast('This camera has no signal'); return; }
   game.report(activeCam);
 }
 
@@ -414,8 +414,9 @@ function startGame() {
 // Thời lượng đêm dạng chữ: 300 → "5 phút", 150 → "2 phút 30 giây" (Req 5.3)
 function fmtDur(secs) {
   const m = Math.floor(secs / 60), s = Math.round(secs % 60);
-  if (!m) return `${s} giây`;
-  return s ? `${m} phút ${s} giây` : `${m} phút`;
+  const pl = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
+  if (!m) return pl(s, 'second');
+  return s ? `${pl(m, 'minute')} ${pl(s, 'second')}` : pl(m, 'minute');
 }
 
 function beginNight(n) {
@@ -423,11 +424,11 @@ function beginNight(n) {
   music.screen(); music.prefetch(NIGHT_BED[n]); // màn giới thiệu đêm: nhạc lặng dần, tải trước nhạc đêm này
   const cfg = NIGHTS[n - 1];
   showScreen({
-    title: `ĐÊM ${n}`,
-    text: `Tìm và báo cáo ${cfg.need} sự kiện bất thường trong ${fmtDur(cfg.duration)}.\n` +
-      (n === 3 ? 'CAM 5 đã hoạt động. Hãy nhìn thật kỹ.' : 'CAM 5 chưa hoạt động.') +
-      `\nNão ruồi còn ${game.brainLeft}/${BRAIN_TOTAL} lần.`,
-    buttons: [{ label: 'VÀO CA TRỰC', onClick: () => fadeOutIn(() => { hideScreen(); enterNight(n); }) }],
+    title: `NIGHT ${n}`,
+    text: `Find and report ${cfg.need} anomalies within ${fmtDur(cfg.duration)}.\n` +
+      (n === 3 ? 'CAM 5 is now online. Look very closely.' : 'CAM 5 is not online yet.') +
+      `\nFly brain charges left: ${game.brainLeft}/${BRAIN_TOTAL}.`,
+    buttons: [{ label: 'START SHIFT', onClick: () => fadeOutIn(() => { hideScreen(); enterNight(n); }) }],
   });
 }
 
@@ -439,9 +440,9 @@ function enterNight(n) {
   lightningTimer = 8 + Math.random() * 10;
   rearSoundTimer = 8 + Math.random() * 8;
   setMode('room');
-  $('#night').textContent = `ĐÊM ${n}`;
+  $('#night').textContent = `NIGHT ${n}`;
   updateSlots();
-  toast('Ca trực bắt đầu', 2000);
+  toast('Shift started', 2000);
 }
 
 // Content_Warning_Screen (Req 1.1–1.5): hiện trước Start_Screen. Chưa gọi sfx.init() nên không có âm thanh;
@@ -449,15 +450,15 @@ function enterNight(n) {
 function showWarning() {
   setMode('warning');
   showScreen({
-    title: 'CẢNH BÁO NỘI DUNG',
-    text: 'Trò chơi kinh dị này có:\n' +
-      '• Jumpscare (hù dọa bất ngờ)\n' +
-      '• Ánh sáng nhấp nháy\n' +
-      '• Tia chớp\n' +
-      '• Âm thanh lớn đột ngột\n' +
-      '• Hình ảnh bộ phận cơ thể rời rạc của tượng sáp\n',
+    title: 'CONTENT WARNING',
+    text: 'This horror game contains:\n' +
+      '• Jumpscares\n' +
+      '• Flashing lights\n' +
+      '• Lightning\n' +
+      '• Sudden loud sounds\n' +
+      '• Images of severed wax figure body parts\n',
     buttons: [{
-      label: 'TÔI ĐÃ HIỂU',
+      label: 'I UNDERSTAND',
       // cú click này mở khóa AudioContext (autoplay), để menu có nhạc
       onClick: () => { setReducedFlash($('#chkFlash')?.checked); sfx.init(); music.attach(); showMainMenu(); },
     }],
@@ -466,7 +467,7 @@ function showWarning() {
   label.className = 'chk';
   const chk = document.createElement('input');
   chk.type = 'checkbox'; chk.id = 'chkFlash'; chk.checked = false;
-  label.append(chk, ' Giảm chớp sáng (Reduced Flash)');
+  label.append(chk, ' Reduced flashing');
   $('#screenText').appendChild(label);
 }
 
@@ -474,24 +475,24 @@ function showMainMenu() {
   setMode('title');
   music.menu();
   showScreen({
-    title: 'CA TRỰC ĐÊM KINH HOÀNG',
-    text: 'Bạn là Minh, bảo vệ ca đêm của một bảo tàng vừa có người mất tích.\nQuan sát 5 camera, báo cáo mọi điều bất thường.\nĐừng báo sai. Đừng để hết giờ.',
-    buttons: [{ label: 'BẮT ĐẦU', onClick: startGame }, { label: 'CÀI ĐẶT', onClick: () => openSettings() }, { label: 'GHI CÔNG', onClick: showCredits }],
+    title: 'NIGHT SHIFT OF TERROR',
+    text: 'You are Minh, the night guard of a museum where someone just went missing.\nWatch 5 cameras and report every anomaly.\nDo not report false alarms. Do not run out of time.',
+    buttons: [{ label: 'START', onClick: startGame }, { label: 'SETTINGS', onClick: () => openSettings() }, { label: 'CREDITS', onClick: showCredits }],
   });
 }
 
 // Ghi công âm nhạc bên thứ ba (asset-src/audio/licenses/THIRD_PARTY_AUDIO.md).
 function showCredits() {
   showScreen({
-    title: 'GHI CÔNG ÂM THANH',
+    title: 'AUDIO CREDITS',
     text: 'Menu: "Darkeyes Ambient" — Music by Rob Cawley (robcawley.bandcamp.com)\n' +
       '"Sounds From The Underground" — Simon Peter Curran (CC0)\n' +
       '"Lo-Fi Horror SFX" — The2000demon (CC0)\n' +
       '"Weird Horror Sound Pack" — Dilvox\n' +
       '"Free Horror SFX" — Liminal Games (CC0)\n' +
       'Pixabay: "Dark Ambience" — freesound_community\n' +
-      'Hiệu ứng còn lại: tổng hợp bằng WebAudio trong game.',
-    buttons: [{ label: 'QUAY LẠI', onClick: showMainMenu }],
+      'Other effects: synthesized in-game with WebAudio.',
+    buttons: [{ label: 'BACK', onClick: showMainMenu }],
   });
 }
 
@@ -516,12 +517,12 @@ function resume() {
 function showPauseMenu() {
   if (!paused) return;
   showScreen({
-    title: 'TẠM DỪNG',
+    title: 'PAUSED',
     buttons: [
-      { label: 'Tiếp tục', onClick: resume },
-      { label: 'Cài đặt', onClick: () => openSettings(() => showPauseMenu()) },
+      { label: 'Resume', onClick: resume },
+      { label: 'Settings', onClick: () => openSettings(() => showPauseMenu()) },
       {
-        label: 'Về màn hình chính',
+        label: 'Main menu',
         onClick: () => {
           paused = false;
           closeModal();
@@ -556,8 +557,8 @@ function finishEnding() {
   const { kind, retry } = endAnim;
   const e = ENDINGS[kind];
   const buttons = kind === 'good'
-    ? [{ label: 'CHƠI LẠI TỪ ĐÊM 1', onClick: startGame }, { label: 'VỀ MÀN HÌNH CHÍNH', onClick: () => { endAnim = null; showMainMenu(); } }]
-    : [{ label: `THỬ LẠI ĐÊM ${retry}`, onClick: () => { endAnim = null; beginNight(retry); } }, { label: 'VỀ MÀN HÌNH CHÍNH', onClick: () => { endAnim = null; showMainMenu(); } }];
+    ? [{ label: 'PLAY AGAIN FROM NIGHT 1', onClick: startGame }, { label: 'MAIN MENU', onClick: () => { endAnim = null; showMainMenu(); } }]
+    : [{ label: `RETRY NIGHT ${retry}`, onClick: () => { endAnim = null; beginNight(retry); } }, { label: 'MAIN MENU', onClick: () => { endAnim = null; showMainMenu(); } }];
   showScreen({ title: e.title, text: e.text, buttons, glitch: e.glitch, overlay: true });
 }
 
@@ -585,22 +586,22 @@ game.emit = (type, d) => {
     const prev = paintingPrevMode;
     stopPainting();
     if (!d.lost && game.status === 'playing') {
-      toast('-15 giây', 2600);
+      toast('-15 seconds', 2600);
       fx.noise = 1; fx.red = 0.5 * flashScale();
       if (prev === 'monitor') enterMonitor(); else if (prev) setMode(prev);
     }
-  } else if (type === 'reported') { sfx.report(); toast(`Đã ghi nhận báo cáo (${game.reported}/${game.cfg.need})`); }
-  else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6 * flashScale(); toast('Không có gì cả! Hệ thống bị tê liệt 5 giây'); } // cả khi d.roam
-  else if (type === 'brain_lost') { sfx.error(); toast('Mất não ruồi ở CAM 4', 3000); }
+  } else if (type === 'reported') { sfx.report(); toast(`Report logged (${game.reported}/${game.cfg.need})`); }
+  else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6 * flashScale(); toast('Nothing there! System frozen for 5 seconds'); } // cả khi d.roam
+  else if (type === 'brain_lost') { sfx.error(); toast('Fly brain lost on CAM 4', 3000); }
   else if (type === 'cam4_destroyed') {
     sfx.smash(); fx.noise = 1; sfx.duckAmbience?.(1.0, 2000); music.event('impact');
     if (mode === 'monitor') music.setCamera(activeCam, true); // CAM 4: dư âm mất tín hiệu
   }
-  else if (type === 'cam4_restored') { if (mode === 'monitor') music.setCamera(activeCam, false); toast('CAM 4 đã khôi phục tín hiệu', 3000); }
+  else if (type === 'cam4_restored') { if (mode === 'monitor') music.setCamera(activeCam, false); toast('CAM 4 signal restored', 3000); }
   else if (type === 'roam_lunge') { sfx.scream(); fx.noise = 1; music.event('impact'); roamNoiseUntil = elapsed + LUNGE_HIT + LUNGE_HOLD; sfx.duckAmbience?.(1.0, 2200); } // Req 15.13
   else if (type === 'brain') {
     sfx.brainAlert();
-    toast(`NÃO RUỒI phát hiện bất thường ở CAM ${d.cam}! (${game.reported}/${game.cfg.need})`, 3500);
+    toast(`FLY BRAIN detected an anomaly on CAM ${d.cam}! (${game.reported}/${game.cfg.need})`, 3500);
   } else if (type === 'won') {
     stopPainting(); // Fly_Brain có thể đủ Quota trong lúc Painting_Woman đang phát
     sfx.win();
@@ -610,9 +611,9 @@ game.emit = (type, d) => {
         setMode('screen');
         music.screen();
         showScreen({
-          title: `HẾT ĐÊM ${d.night}`,
-          text: 'Bình minh lên. Minh sống sót thêm một đêm.\nNhưng đêm mai sẽ còn nhiều thứ hơn.\n' + `Não ruồi còn ${game.brainLeft}/${BRAIN_TOTAL} lần.`,
-          buttons: [{ label: `SANG ĐÊM ${d.night + 1}`, onClick: () => beginNight(d.night + 1) }],
+          title: `END OF NIGHT ${d.night}`,
+          text: 'Dawn breaks. Minh survived one more night.\nBut tomorrow night there will be more.\n' + `Fly brain charges left: ${game.brainLeft}/${BRAIN_TOTAL}.`,
+          buttons: [{ label: `GO TO NIGHT ${d.night + 1}`, onClick: () => beginNight(d.night + 1) }],
         });
       }
     }, 900);
@@ -801,7 +802,7 @@ function frame(now) {
     const timer = $('#timer');
     timer.textContent = `${pad(tl / 60)}:${pad(tl % 60)}`;
     timer.classList.toggle('low', tl < 30);
-    $('#quota').textContent = `Đã báo cáo ${game.reported ?? 0}/${game.cfg?.need ?? 0}`;
+    $('#quota').textContent = `Reported ${game.reported ?? 0}/${game.cfg?.need ?? 0}`;
     $('#brainDots').textContent = '●'.repeat(game.brainLeft) + '○'.repeat(BRAIN_TOTAL - game.brainLeft);
     updateSlots();
     const para = (game.paralysis ?? 0) > 0;
@@ -1089,7 +1090,7 @@ function debugBoot() {
     if (ROAM_CAMS.includes(roamCam) && game.isFree(roamCam)) game.show(roamCam, 'main');
     else console.warn(`[debug] roam=${roamCam}: không phải Free_Camera trong ${ROAM_CAMS}`);
   }
-  $('#night').textContent = `ĐÊM ${game.night}`;
+  $('#night').textContent = `NIGHT ${game.night}`;
   activeCam = Number(p.get('cam') || 1);
   const scene = p.get('scene') || 'room';
   if (scene === 'monitor') enterMonitor(); else setMode(scene);

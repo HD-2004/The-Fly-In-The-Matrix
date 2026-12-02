@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ca Trực Đêm Kinh Hoàng</title>
+  <title>Night Shift of Terror</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
@@ -14,23 +14,23 @@
     <!-- HUD luôn hiện khi đang chơi -->
     <div id="hud" class="hidden">
       <div id="timer">05:00</div>
-      <div id="night">ĐÊM 1</div>
-      <div id="quota">Đã báo cáo 0/2</div>
-      <div id="brainInfo">NÃO RUỒI: <span id="brainDots"></span></div>
+      <div id="night">NIGHT 1</div>
+      <div id="quota">Reported 0/2</div>
+      <div id="brainInfo">FLY BRAIN: <span id="brainDots"></span></div>
       <div id="toast"></div>
     </div>
 
     <!-- Giao diện phòng bảo vệ -->
     <div id="roomUI" class="hidden">
-      <button id="btnTurn" class="btn">⟲ Quay đầu</button>
-      <div class="hint">Di chuột để xoay nhìn · Bấm vào bàn điều khiển để xem camera</div>
+      <button id="btnTurn" class="btn">⟲ Turn around</button>
+      <div class="hint">Move the mouse to look around · Click the console to view cameras</div>
     </div>
 
     <!-- Giao diện bàn điều khiển -->
     <div id="monitorUI" class="hidden">
-      <button id="btnBack" class="btn">← Rời bàn</button>
-      <button id="btnReport" class="btn report">BÁO CÁO</button>
-      <div id="paralysis" class="hidden">HỆ THỐNG TÊ LIỆT <span id="paraSec">5</span>s</div>
+      <button id="btnBack" class="btn">← Leave desk</button>
+      <button id="btnReport" class="btn report">REPORT</button>
+      <div id="paralysis" class="hidden">SYSTEM PARALYZED <span id="paraSec">5</span>s</div>
       <div id="slots"></div>
     </div>
 
@@ -45,7 +45,7 @@
           <button id="mPrev" class="btn small">‹</button>
           <span id="mPage"></span>
           <button id="mNext" class="btn small">›</button>
-          <button id="mClose" class="btn small close">Đóng</button>
+          <button id="mClose" class="btn small close">Close</button>
         </div>
       </div>
     </div>
@@ -60,26 +60,26 @@
     <!-- Settings_Menu (Req 1.6, 18.6, 19.4): nằm trên #screen để mở được từ Start_Screen và Pause_Menu -->
     <div id="settings" class="hidden" role="dialog" aria-labelledby="settingsTitle">
       <div id="settingsBox">
-        <div id="settingsTitle">CÀI ĐẶT</div>
-        <label class="row" for="setVolume">Âm lượng
+        <div id="settingsTitle">SETTINGS</div>
+        <label class="row" for="setVolume">Volume
           <input id="setVolume" type="range" min="0" max="100" step="1" value="70" />
           <span id="setVolumeVal">70</span>
         </label>
-        <label class="row" for="setMusic">Âm nền
+        <label class="row" for="setMusic">Ambience
           <input id="setMusic" type="range" min="0" max="100" step="1" value="100" />
           <span id="setMusicVal">100</span>
         </label>
-        <label class="row" for="setSfx">Hiệu ứng
+        <label class="row" for="setSfx">Effects
           <input id="setSfx" type="range" min="0" max="100" step="1" value="100" />
           <span id="setSfxVal">100</span>
         </label>
         <label class="row chk" for="setJump">
-          <input id="setJump" type="checkbox" /> Giảm tiếng hù (jumpscare nhỏ hơn)
+          <input id="setJump" type="checkbox" /> Reduce jumpscares (quieter scares)
         </label>
         <label class="row chk" for="setFlash">
-          <input id="setFlash" type="checkbox" /> Giảm chớp sáng (Reduced Flash)
+          <input id="setFlash" type="checkbox" /> Reduced flashing
         </label>
-        <div class="nav"><button id="setClose" type="button" class="btn small close">Đóng</button></div>
+        <div class="nav"><button id="setClose" type="button" class="btn small close">Close</button></div>
       </div>
     </div>
     <div id="fade" class="hidden"></div>

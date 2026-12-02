@@ -2,10 +2,10 @@
 
 const NAMES = {
   1: 'CAM 01 - OUTDOOR',
-  2: 'CAM 2 - HÀNH LANG',
-  3: 'CAM 3 - PHÒNG TRANH',
-  4: 'CAM 4 - PHÒNG HÌNH SÁP',
-  5: 'CAM 5 - PHÒNG BẢO VỆ',
+  2: 'CAM 2 - HALLWAY',
+  3: 'CAM 3 - GALLERY',
+  4: 'CAM 4 - WAX ROOM',
+  5: 'CAM 5 - GUARD ROOM',
 };
 export const camName = (c) => NAMES[c];
 
@@ -50,7 +50,7 @@ export function drawNoSignal(ctx, cam, t) {
   }
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, FH / 2 - 26, FW, 52);
   ctx.fillStyle = '#c9d4c8'; ctx.font = 'bold 22px "Courier New", monospace'; ctx.textAlign = 'center';
-  ctx.fillText(`${NAMES[cam].split(' - ')[0]}  KHÔNG CÓ TÍN HIỆU`, FW / 2, FH / 2 + 7);
+  ctx.fillText(`${NAMES[cam].split(' - ')[0]}  NO SIGNAL`, FW / 2, FH / 2 + 7);
   ctx.textAlign = 'left';
 }
 

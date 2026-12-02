@@ -6,19 +6,19 @@ const W = 1280, H = 720;
 export const ENDINGS = {
   be1: {
     duration: 2.6, glitch: true, title: 'I caught you',
-    text: 'Hết giờ. Anh chưa tìm đủ bất thường.',
+    text: 'Time is up. You did not find enough anomalies.',
   },
   be2: {
     duration: 15.5, glitch: false, title: 'BAD ENDING',
-    text: 'Khi mở mắt ra, Minh đã trở thành một người sáp. Một bức tượng nữa trong bảo tàng.',
+    text: 'When he opened his eyes, Minh had become a wax figure. One more statue in the museum.',
   },
   good: {
     duration: 9, glitch: false, title: 'GOOD ENDING',
-    text: 'Minh ngồi vào taxi, túi tiền nặng trên tay. Anh rời bảo tàng đáng sợ ấy và không ngoái lại.',
+    text: 'Minh gets into the taxi, a heavy bag of money in his hands. He leaves that terrible museum and never looks back.',
   },
   be3: {
     duration: 9, glitch: true, title: 'BAD ENDING 3',
-    text: 'Một gương mặt mới cho bộ sưu tập.',
+    text: 'A new face for the collection.',
   },
 };
 

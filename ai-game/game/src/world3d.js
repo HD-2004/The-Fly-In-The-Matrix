@@ -260,9 +260,9 @@ function signCanvas() {
   x.fillStyle = '#b9b9b0'; x.fillRect(0, 0, 512, 360);
   x.strokeStyle = '#222'; x.lineWidth = 8; x.strokeRect(10, 10, 492, 340);
   x.fillStyle = '#7a0a0a'; x.fillRect(24, 24, 464, 70);
-  x.fillStyle = '#f0e8e0'; x.font = 'bold 44px Arial'; x.textAlign = 'center'; x.fillText('CẢNH BÁO', 256, 76);
+  x.fillStyle = '#f0e8e0'; x.font = 'bold 44px Arial'; x.textAlign = 'center'; x.fillText('WARNING', 256, 76);
   x.fillStyle = '#1a1a1a'; x.font = 'bold 28px Arial';
-  ['HỆ THỐNG NÃO RUỒI', 'ĐANG HOẠT ĐỘNG', 'NĂNG LƯỢNG CHỈ ĐỦ', '5 LẦN. KHÔNG SẠC LẠI.'].forEach((t, i) => x.fillText(t, 256, 140 + i * 42));
+  ['FLY BRAIN SYSTEM', 'IS ACTIVE', 'POWER ONLY LASTS', '5 USES. NO RECHARGE.'].forEach((t, i) => x.fillText(t, 256, 140 + i * 42));
   grain(x, 512, 360, 31, 1200, 0.2);
   return c;
 }
@@ -2397,13 +2397,13 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const grid = [[-0.7, 1.12, 1], [0, 1.12, 2], [0.7, 1.12, 3], [-0.7, 1.7, 4], [0, 1.7, 5], [0.7, 1.7, 0]];
   for (const [x, y, cam] of grid) {
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.54, 0.16), casing);
-    body.position.set(x, y, 0); stack.add(body); tag(body, 'console', 'Bàn điều khiển camera', casing);
+    body.position.set(x, y, 0); stack.add(body); tag(body, 'console', 'Camera console', casing);
     const rear = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.4, 0.36), backMat); rear.position.set(x, y, -0.24); stack.add(rear);
     const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.38, 0.02), backMat); bezel.position.set(x, y + 0.02, 0.085); stack.add(bezel);
     const map = cam === 0 ? new THREE.CanvasTexture(noiseCanvas) : feedTex[cam];
     const scrMat = new THREE.MeshBasicMaterial({ map });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34), scrMat);
-    scr.position.set(x, y + 0.02, 0.097); stack.add(scr); tag(scr, 'console', 'Bàn điều khiển camera', scrMat);
+    scr.position.set(x, y + 0.02, 0.097); stack.add(scr); tag(scr, 'console', 'Camera console', scrMat);
     screens.push({ cam, mat: scrMat, mesh: scr });
   }
 
@@ -2421,7 +2421,7 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
         if (!o.isMesh) return;
         if (o.material?.name === 'Monitor_Glass') o.material = screens[i].mat;
         else o.material = o.material.clone();
-        tag(o, 'console', 'Bàn điều khiển camera', o.material);
+        tag(o, 'console', 'Camera console', o.material);
       });
       const b = new THREE.Box3().setFromObject(g), c = b.getCenter(new THREE.Vector3());
       g.position.set(-c.x, -b.min.y, -c.z);
@@ -2435,7 +2435,7 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   // ---- Sổ trực mở, sổ đóng, đèn pin, chùm chìa khóa ----
   const nbMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(art.notebook_small), transparent: true, color: 0xaa9a8a });
   const nb = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.38), nbMat);
-  nb.rotation.x = -Math.PI / 2; nb.rotation.z = 0.28; nb.position.set(-0.25, 0.83, -0.9); scene.add(nb); tag(nb, 'notebook', 'Cuốn sổ trực', nbMat);
+  nb.rotation.x = -Math.PI / 2; nb.rotation.z = 0.28; nb.position.set(-0.25, 0.83, -0.9); scene.add(nb); tag(nb, 'notebook', 'Shift logbook', nbMat);
   const bookMat = new THREE.MeshStandardMaterial({ color: 0x1b1613, roughness: 0.8 });
   const book = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.05, 0.26), bookMat); book.position.set(-0.95, 0.85, -1.5); book.rotation.y = 0.25; scene.add(book);
   const book2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.14), new THREE.MeshStandardMaterial({ color: 0x7a6a50, roughness: 0.9 })); book2.position.set(-0.95, 0.88, -1.5); book2.rotation.y = 0.25; scene.add(book2);
@@ -2455,10 +2455,10 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   // ---- Tranh chân dung tập thể (mặt bị bôi đen) trên tường trước, bên trái ----
   const frameMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(paintingFrameCanvas()), roughness: 0.6, emissive: 0x000000 });
   const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.42, 0.08), frameMat);
-  frame.position.set(-1.0, 1.55, -2.14); frame.rotation.y = 0.12; scene.add(frame); tag(frame, 'painting', 'Bức ảnh tập thể', frameMat);
+  frame.position.set(-1.0, 1.55, -2.14); frame.rotation.y = 0.12; scene.add(frame); tag(frame, 'painting', 'Group photo', frameMat);
   const pMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(portraitCanvas()), color: 0xb0a8a0 });
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.18), pMat);
-  pic.position.set(-1.0, 1.55, -2.098); pic.rotation.y = 0.12; scene.add(pic); tag(pic, 'painting', 'Bức ảnh tập thể', pMat);
+  pic.position.set(-1.0, 1.55, -2.098); pic.rotation.y = 0.12; scene.add(pic); tag(pic, 'painting', 'Group photo', pMat);
 
   // Máy tính cũ và sách tải về đặt trên bàn
   placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5 });
@@ -2474,7 +2474,7 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   // ---- Biển cảnh báo kim loại cũ, treo nghiêng ----
   const sMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCanvas()), color: 0xa09890 });
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.44), sMat);
-  sign.position.set(-2.25, 1.5, -2.12); sign.rotation.set(0, 0.35, 0.03); scene.add(sign); tag(sign, 'board', 'Bảng tin', sMat);
+  sign.position.set(-2.25, 1.5, -2.12); sign.rotation.set(0, 0.35, 0.03); scene.add(sign); tag(sign, 'board', 'Notice board', sMat);
 
   // ---- Ghế bảo vệ ở tiền cảnh trái ----
   const chairMat = new THREE.MeshStandardMaterial({ color: 0x120e0e, roughness: 0.6 });
@@ -4521,7 +4521,7 @@ export function createCam5(renderer) {
         povCam.position.set(eyePos.x + Math.sin(t * 41) * tr, eyePos.y + Math.sin(t * 2) * 0.004 + Math.cos(t * 37) * tr, eyePos.z);
         povCam.lookAt(eyePos.x - Math.sin(fy) * 3 + Math.sin(t * 0.7) * 0.03, eyePos.y - 0.2, eyePos.z - Math.cos(fy) * 3);
         povCam.fov = 74; povCam.updateProjectionMatrix();
-        out.caption = tp > 3.2 ? 'Cơ thể anh cứng lại. Anh không còn cảm thấy gì nữa.' : tp > 1.2 ? 'Minh tỉnh dậy. Anh không thể cử động.' : '';
+        out.caption = tp > 3.2 ? 'His body stiffens. He can no longer feel anything.' : tp > 1.2 ? 'Minh wakes up. He cannot move.' : '';
         povQ0.copy(povCam.quaternion); povP0.copy(povCam.position);
       } else {
         // kéo camera ra khỏi đầu Minh, lùi lên góc nhìn thứ ba (camera CAM 5) rồi thấy anh ta thành người sáp
@@ -4534,7 +4534,7 @@ export function createCam5(renderer) {
         povCam.quaternion.slerpQuaternions(povQ0, dest.quaternion, u);
         povCam.fov = lerp(74, dest.fov, u); povCam.updateProjectionMatrix();
         out.eyelid = 0;
-        out.caption = t > 14 ? '' : t > 11 ? 'Một bức tượng nữa trong bảo tàng.' : '';
+        out.caption = t > 14 ? '' : t > 11 ? 'One more statue in the museum.' : '';
         // tượng Minh đứng yên, không xoay, không dịch chuyển
       }
     }
