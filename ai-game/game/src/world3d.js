@@ -2455,10 +2455,15 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   // ---- Tranh chân dung tập thể (mặt bị bôi đen) trên tường trước, bên trái ----
   const frameMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(paintingFrameCanvas()), roughness: 0.6, emissive: 0x000000 });
   const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.42, 0.08), frameMat);
-  frame.position.set(-1.0, 1.55, -2.14); frame.rotation.y = 0.12; scene.add(frame); tag(frame, 'painting', 'Group photo', frameMat);
+  frame.position.set(-1.0, 1.55, -2.14); frame.rotation.y = 0.12; scene.add(frame); tag(frame, 'painting', 'Painting on the wall', frameMat);
   const pMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(portraitCanvas()), color: 0xb0a8a0 });
-  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.18), pMat);
-  pic.position.set(-1.0, 1.55, -2.098); pic.rotation.y = 0.12; scene.add(pic); tag(pic, 'painting', 'Group photo', pMat);
+  // 2026-12-03: tranh sơn dầu người phụ nữ mặt cháy (ảnh 768x1024, tỉ lệ 3:4) thay chân dung vẽ bằng code.
+  const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.885, 1.18), pMat);
+  pic.position.set(-1.0, 1.55, -2.098); pic.rotation.y = 0.12; scene.add(pic); tag(pic, 'painting', 'Painting on the wall', pMat);
+  new THREE.ImageLoader().load(import.meta.env.BASE_URL + 'assets/textures/guard_painting.jpg', (img) => {
+    const tex = new THREE.Texture(img); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+    pMat.map?.dispose(); pMat.map = tex; pMat.color.set(0xffffff); pMat.needsUpdate = true;
+  });
 
   // Máy tính cũ và sách tải về đặt trên bàn
   placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5 });
