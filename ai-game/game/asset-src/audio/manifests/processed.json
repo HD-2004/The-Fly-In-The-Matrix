@@ -1,0 +1,296 @@
+[
+ {
+  "id": "n1_waiting",
+  "role": "Night 1 bed",
+  "original": "asset-src/audio/downloads_raw/btsb/Waiting_Loop.wav",
+  "original_sha256": "b343288cd09959cce9bb34f81cd968cf474e77058eeb7de1ae655744efc36ae5",
+  "processed": [
+   "public/assets/audio/music/n1_waiting.ogg",
+   "public/assets/audio/music/n1_waiting.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "365fce5c9a3eaf71fbb3691b1c791b14b638ab443677779ea80927fb218e7476",
+   "m4a": "bde59c0b256c2a54be88b8e9e8d6c7192246eb9a6faccf5345d40d851f826c94"
+  },
+  "processed_bytes": {
+   "ogg": 1021425,
+   "m4a": 1805852
+  },
+  "encode": "96 kbps, 2 ch, 44.1 kHz",
+  "lufs_out": -19.4,
+  "true_peak_out": -3.8
+ },
+ {
+  "id": "n2_pressure",
+  "role": "Night 2 bed / CAM 4 colour",
+  "original": "asset-src/audio/downloads_raw/btsb/Pressure of Silence_Loop.wav",
+  "original_sha256": "5395ece562a9177097bc53efeab171cfa74c04f00253dbcbf8de521d7c674a8c",
+  "processed": [
+   "public/assets/audio/music/n2_pressure.ogg",
+   "public/assets/audio/music/n2_pressure.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "09f272689fdf970a6981a7ad55eb00cfb7516b641fb7b5f5e59ab6211ca3f09d",
+   "m4a": "b5fa6deeeb022d18fa9454e1b17e73d46c3b03dc1eb606a6d2f6e0b4bcf3da04"
+  },
+  "processed_bytes": {
+   "ogg": 1116309,
+   "m4a": 1700208
+  },
+  "encode": "96 kbps, 2 ch, 44.1 kHz",
+  "lufs_out": -19.7,
+  "true_peak_out": -4.8
+ },
+ {
+  "id": "n3_something",
+  "role": "Night 3 bed",
+  "original": "asset-src/audio/downloads_raw/btsb/Something is There_Loop.wav",
+  "original_sha256": "72530c0a577fdd0d6aacdf25c810c20d4a407218c042a97dc5be8249e0447c38",
+  "processed": [
+   "public/assets/audio/music/n3_something.ogg",
+   "public/assets/audio/music/n3_something.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "b7c6025bd9b68eaf4145ad84eaeabd28f0c8c0459833f2ee2380e541f2badec9",
+   "m4a": "7f73db1e2d66aa0c5ee4804cd9d7a32220f8e213dc52313dc5ef2aeea6ea0b3d"
+  },
+  "processed_bytes": {
+   "ogg": 1917371,
+   "m4a": 2696224
+  },
+  "encode": "96 kbps, 2 ch, 44.1 kHz",
+  "lufs_out": -19.3,
+  "true_peak_out": -3.5
+ },
+ {
+  "id": "cam2_nameless",
+  "role": "CAM 2 corridor ambience",
+  "original": "asset-src/audio/downloads_raw/btsb/Nameless_Loop.wav",
+  "original_sha256": "2472ca659c129ae62ae9fe5e8f07f2915e3c298a2920e8d088352292771e5b81",
+  "processed": [
+   "public/assets/audio/ambient/cam2_nameless.ogg",
+   "public/assets/audio/ambient/cam2_nameless.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "b0ba6d78b50ce0e25313ebd1b99edb9781b2ab10a1fba31ff5e2c57dbfc5435e",
+   "m4a": "4f40a712c6f9fbc232e92f1bd82c02ff09a79aeff1162c3b1bfed78d36f909b8"
+  },
+  "processed_bytes": {
+   "ogg": 462914,
+   "m4a": 728879
+  },
+  "encode": "64 kbps, 1 ch, 44.1 kHz",
+  "lufs_out": -21.6,
+  "true_peak_out": -5.6
+ },
+ {
+  "id": "cam3_silence",
+  "role": "CAM 3 gallery ambience",
+  "original": "asset-src/audio/downloads_raw/prime/2-Silence/Silence LOOP.wav",
+  "original_sha256": "e575b80a646c14928fdd60efb7ab273049d82b4de72c9753af9b105c2ed3d182",
+  "processed": [
+   "public/assets/audio/ambient/cam3_silence.ogg",
+   "public/assets/audio/ambient/cam3_silence.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "d0c6f5876da2874ef28bd28a6f8b017fd3dc7c289bca1710771da490e46fdaa2",
+   "m4a": "b7e1aa6f2194f39ba69301a93b28002d6295530040513487901b917646adcc4e"
+  },
+  "processed_bytes": {
+   "ogg": 399317,
+   "m4a": 716386
+  },
+  "encode": "64 kbps, 1 ch, 44.1 kHz",
+  "lufs_out": -30.9,
+  "true_peak_out": -12.0
+ },
+ {
+  "id": "cam4_cave",
+  "role": "CAM 4 wax hall ambience",
+  "original": "asset-src/audio/downloads_raw/prime/1-Cave of Despair/Cave of Despair LOOP.wav",
+  "original_sha256": "d8a5a75b313cc9905f8af570fdbef36fbd37d5ba9520da727399a6baf253e64a",
+  "processed": [
+   "public/assets/audio/ambient/cam4_cave.ogg",
+   "public/assets/audio/ambient/cam4_cave.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "1e84714e6140899ae84eec1f1cb2284d0ab01209553549e4065a7041313a3a05",
+   "m4a": "de6cd2448f6a46c5e22113947c17c696bf1552dc80f0f36c0f42d7d8bc3bddc7"
+  },
+  "processed_bytes": {
+   "ogg": 260354,
+   "m4a": 601227
+  },
+  "encode": "64 kbps, 1 ch, 44.1 kHz",
+  "lufs_out": -27.6,
+  "true_peak_out": -5.4
+ },
+ {
+  "id": "drone_cold",
+  "role": "CAM 1 exterior drone",
+  "original": "asset-src/audio/downloads_raw/gloomy/GloomyDroneLoops_BGM_mumusi/GloomyDroneLoops_05.wav",
+  "original_sha256": "223b5b38d9627745de4cab7de38ac8619ecb0aae9419f8be9c5a682fac82ca78",
+  "processed": [
+   "public/assets/audio/ambient/drone_cold.ogg",
+   "public/assets/audio/ambient/drone_cold.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "48231133ffcf8e725fb2579af88e84da30ddbaf45baf18bf34c451511f9034d4",
+   "m4a": "7eebb064e5b02e89e9d8d6cc0d9536848a0d3ea82e9d3ca959c20c88272e0c0b"
+  },
+  "processed_bytes": {
+   "ogg": 133999,
+   "m4a": 133677
+  },
+  "encode": "64 kbps, 1 ch, 44.1 kHz",
+  "lufs_out": -17.5,
+  "true_peak_out": -2.6
+ },
+ {
+  "id": "drone_near",
+  "role": "CAM 5 / office near drone",
+  "original": "asset-src/audio/downloads_raw/gloomy/GloomyDroneLoops_BGM_mumusi/GloomyDroneLoops_04.wav",
+  "original_sha256": "791649d67f1928a4cae2c922ce20cffebb576ef9f2ec0d75ec46b34d280e47bb",
+  "processed": [
+   "public/assets/audio/ambient/drone_near.ogg",
+   "public/assets/audio/ambient/drone_near.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "b0f8f2fa3622462e52dc7aad77d08849ab6d0b280b99035ff00d99a35f5d56b7",
+   "m4a": "5cff36f4d66b4a57921a3928e544348ec247b2ef56795cc1ddcb338d9438f13b"
+  },
+  "processed_bytes": {
+   "ogg": 134048,
+   "m4a": 133524
+  },
+  "encode": "64 kbps, 1 ch, 44.1 kHz",
+  "lufs_out": -17.9,
+  "true_peak_out": -2.9
+ },
+ {
+  "id": "tension_01",
+  "role": "DREAD/CRITICAL tension layer",
+  "original": "asset-src/audio/downloads_raw/gloomy/GloomyDroneLoops_BGM_mumusi/GloomyDroneLoops_01.wav",
+  "original_sha256": "f3275373e0f0920f5a39db9848eea3484034dfdb2ae5b7da61e5a67be75078fc",
+  "processed": [
+   "public/assets/audio/tension/tension_01.ogg",
+   "public/assets/audio/tension/tension_01.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "ea52d6ac3eebc7d55531f3c0a6dafda8dde58327f1f4a1f744d5ebce84013e99",
+   "m4a": "11718db0688813d8e56c50a64cfd722f360f8444a13a3f35a7898650dc5159b4"
+  },
+  "processed_bytes": {
+   "ogg": 329429,
+   "m4a": 330251
+  },
+  "encode": "80 kbps, 2 ch, 44.1 kHz",
+  "lufs_out": -16.7,
+  "true_peak_out": -3.2
+ },
+ {
+  "id": "menu_sleep",
+  "role": "Main menu",
+  "original": "asset-src/audio/downloads_raw/darkeyes/OGG (game ready)/01 Enter Sleep Mode.ogg",
+  "original_sha256": "84fb11bf43cf513464f7a73bf3684545da667ea58b214f5c2a2b225a6ac658b1",
+  "processed": [
+   "public/assets/audio/music/menu_sleep.ogg",
+   "public/assets/audio/music/menu_sleep.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "7f57fdf4c3be2732d4049d16c98988f79d7a6168f35d6655459ca6562cfbd819",
+   "m4a": "9b2ed9740e50b5394b4e647e77b269cd6aa70f67095c4244a3cae184ac499c93"
+  },
+  "processed_bytes": {
+   "ogg": 1630949,
+   "m4a": 2198488
+  },
+  "encode": "96 kbps, 2 ch, 44.1 kHz, trim [0, 180]",
+  "lufs_out": -17.0,
+  "true_peak_out": -3.7
+ },
+ {
+  "id": "end_be1",
+  "role": "be1 buildup",
+  "original": "asset-src/audio/downloads_raw/btsb/Death's Name_Intro.wav",
+  "original_sha256": "10e86156ae13d5094502a3e94c7dbd1d9266c0b094056ab06dd8c601425b134a",
+  "processed": [
+   "public/assets/audio/cinematic/end_be1.ogg",
+   "public/assets/audio/cinematic/end_be1.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "fe132aef5464321a488f0ceadfd7d4decb048f73273f18101d8440ba12a043a0",
+   "m4a": "5bd9ac907fe05d56247a4ffb7f7bbf695641426623b8cd6c0be191b742781f1a"
+  },
+  "processed_bytes": {
+   "ogg": 152985,
+   "m4a": 251739
+  },
+  "encode": "128 kbps, 2 ch, 44.1 kHz",
+  "lufs_out": -21.9,
+  "true_peak_out": -9.5
+ },
+ {
+  "id": "end_be2",
+  "role": "be2 capture + wax transformation",
+  "original": "asset-src/audio/downloads_raw/btsb/Before the End.wav",
+  "original_sha256": "10200ce14d187cb1532fc69d10d5a2ed70af7849a07d176382e31321694560da",
+  "processed": [
+   "public/assets/audio/cinematic/end_be2.ogg",
+   "public/assets/audio/cinematic/end_be2.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "bf1718efc76ee69af0452a9757f1e625caa9b6e95f11a17ec2866bd56c101558",
+   "m4a": "4ad584c9971199c583f01db02010ea4ffbe822371e968ec5d6da9b741ab16f5e"
+  },
+  "processed_bytes": {
+   "ogg": 650275,
+   "m4a": 974646
+  },
+  "encode": "128 kbps, 2 ch, 44.1 kHz, trim [0, 60]",
+  "lufs_out": -24.5,
+  "true_peak_out": -10.1
+ },
+ {
+  "id": "end_be3",
+  "role": "be3 painting",
+  "original": "asset-src/audio/downloads_raw/btsb/Death's Name.wav",
+  "original_sha256": "3ad4af8b8d6fca7ac9189b328598dcece95db29666ba745736dd07cc426b4d6f",
+  "processed": [
+   "public/assets/audio/cinematic/end_be3.ogg",
+   "public/assets/audio/cinematic/end_be3.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "6acfb32eb12210110d038475936f07052d928458d934eff9e36d7e618ca882ad",
+   "m4a": "f5b35645a235dbbf4057426b79c4ee7463d6bd7929a63adfa86e7efe4dbfcacc"
+  },
+  "processed_bytes": {
+   "ogg": 324325,
+   "m4a": 650188
+  },
+  "encode": "128 kbps, 2 ch, 44.1 kHz, trim [0, 40]",
+  "lufs_out": -18.7,
+  "true_peak_out": -5.7
+ },
+ {
+  "id": "end_good",
+  "role": "good ending relief",
+  "original": "asset-src/audio/downloads_raw/darkeyes/OGG (game ready)/03 Dreamtime Healing (YAWURU GURRJIN).ogg",
+  "original_sha256": "7ec67bfacec73746533a1b5a38342c2441035599e25628972c6ff497d522c406",
+  "processed": [
+   "public/assets/audio/cinematic/end_good.ogg",
+   "public/assets/audio/cinematic/end_good.m4a"
+  ],
+  "processed_sha256": {
+   "ogg": "ca7e3a0d9fc8c46135ecb935934afa86ab4948fbeb2b270d7603d3d2b3a0b03c",
+   "m4a": "4fce09479eff150db2018ef395dd02497832169275e85a44602b6e436b96375c"
+  },
+  "processed_bytes": {
+   "ogg": 433332,
+   "m4a": 549781
+  },
+  "encode": "96 kbps, 2 ch, 44.1 kHz, trim [0, 45]",
+  "lufs_out": -12.8,
+  "true_peak_out": -1.3
+ }
+]

@@ -3,7 +3,7 @@ import { ASSETS, loadOverride, FW, FH, mkCanvas } from './art.js';
 import { drawFeed, camName, overlay, drawNoSignal } from './feeds.js';
 import { createPerf, ISO } from './perf.js';
 import { createQuality } from './quality.js';
-import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5, setRoamReducedFlash, makeMainCctv, BE2_DRAG_EXTRA } from './world3d.js';
+import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5, setRoamReducedFlash, makeMainCctv, BE2_DRAG_EXTRA, roamStepsDone } from './world3d.js';
 import { PAN_STEP, clampPan } from './view.js';
 import {
   Game, NIGHTS, NIGHT_TIME, BRAIN_TOTAL, gameClockSecs,
@@ -12,6 +12,7 @@ import {
   CAM4_FIXED,
 } from './game.js';
 import { Sfx } from './audio.js';
+import { AudioDirector, NIGHT_BED } from './music.js';
 import { ENDINGS, drawEnding } from './endings.js';
 import { NOTEBOOK_PAGES } from './notebook.js';
 
@@ -49,6 +50,18 @@ renderer.setSize(W, H, false);
 renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 
 const sfx = new Sfx();
+const music = new AudioDirector(sfx); // nhạc nền thích ứng, dùng chung AudioContext của sfx
+// Mở khóa âm thanh sau cú chạm/phím đầu tiên (chính sách autoplay của trình duyệt, iOS Safari).
+function unlockAudio() {
+  sfx.init(); music.attach();
+  if (!paused) sfx.resume?.();
+  music.unlock?.();
+  // vào thẳng một đêm bằng hash debug (không qua menu): bật nhạc đêm đó ở cú chạm đầu tiên
+  if (music.ready && music.mode === 'off' && mode === 'ending' && endAnim) music.ending(endAnim.kind);
+  if (music.ready && music.mode === 'off' && game.status === 'playing') { music.night(game.night); if (mode === 'monitor') music.setCamera(activeCam, game.cam4?.destroyed); }
+}
+// Màn cảnh báo nội dung hứa chưa có âm thanh: chỉ mở khóa khi đã qua màn đó.
+['pointerdown', 'keydown', 'touchend'].forEach((ev) => window.addEventListener(ev, () => { if (sfx.ctx || mode !== 'warning') unlockAudio(); }, { passive: true }));
 const game = new Game();
 // Cài đặt người chơi (âm lượng 0–100, giảm chớp sáng). Task 8.3/8.4 sẽ dùng và lưu lại.
 const settings = { volume: 70, reducedFlash: false };
@@ -177,6 +190,7 @@ const mouse = { nx: 0, ny: 0, px: 0, py: 0 };
 let hovered = null;
 let hoveredId = null; // id vật thể đang chỉ vào (bản 3D)
 const look3d = { yaw: 0, pitch: 0, turn: 0 };
+let roamStepsHeard = 0, cam4TurnHeard = false, lastMusicNow = performance.now(); // âm thanh trình diễn (music.js)
 let modalOpen = false;
 let lightningTimer = 12, thunderAt = -1;
 let rearSoundTimer = 10; // Phase 3.3: lịch nhẹ cho âm thanh "phía sau" khi ngồi quay lưng (mode 'room')
@@ -190,7 +204,7 @@ const hud = $('#hud'), roomUI = $('#roomUI'), monitorUI = $('#monitorUI'), tip =
 function show(el, on) { el.classList.toggle('hidden', !on); }
 
 function setMode(m) {
-  if (mode === 'monitor' && m !== 'monitor') { resetView(); sfx.setCameraAmbience?.(null); } // Req 4.15; Phase 7.2: rời CCTV -> về nền phòng bảo vệ thật
+  if (mode === 'monitor' && m !== 'monitor') { resetView(); sfx.setCameraAmbience?.(null); music.setCamera(null); } // Req 4.15; Phase 7.2: rời CCTV -> về nền phòng bảo vệ thật
   mode = m;
   show(hud, ['room', 'rear', 'monitor'].includes(m));
   show(roomUI, m === 'room' || m === 'rear');
@@ -296,8 +310,20 @@ function applyVolume(v) {
 }
 setVolume.addEventListener('input', () => applyVolume(setVolume.value));
 setFlash.addEventListener('change', () => setReducedFlash(setFlash.checked));
+// Nhạc nền / hiệu ứng (0–100, nhân dưới Âm lượng chung) và giảm tiếng hù. Không âm nào đi vòng qua Master.
+const setMusicEl = $('#setMusic'), setSfxEl = $('#setSfx'), setJumpEl = $('#setJump');
+settings.music = 100; settings.sfx = 100; settings.reducedJump = false;
+function applyMix() {
+  settings.music = Number(setMusicEl.value); settings.sfx = Number(setSfxEl.value); settings.reducedJump = setJumpEl.checked;
+  $('#setMusicVal').textContent = settings.music; $('#setSfxVal').textContent = settings.sfx;
+  sfx.jumpscareScale = settings.reducedJump ? 0.5 : 1;
+  if (music.ready) { music.setVolumes({ music: settings.music / 100, sfx: settings.sfx / 100 }); sfx.setReducedJumpscare(settings.reducedJump, settings.sfx / 100); }
+}
+setMusicEl.addEventListener('input', applyMix); setSfxEl.addEventListener('input', applyMix); setJumpEl.addEventListener('change', applyMix);
 function openSettings(onClose = null) {
   settingsOpen = true; settingsOnClose = onClose;
+  setMusicEl.value = settings.music; setSfxEl.value = settings.sfx; setJumpEl.checked = settings.reducedJump;
+  $('#setMusicVal').textContent = settings.music; $('#setSfxVal').textContent = settings.sfx;
   setVolume.value = settings.volume; $('#setVolumeVal').textContent = settings.volume;
   setFlash.checked = settings.reducedFlash;
   show($('#settings'), true);
@@ -337,7 +363,7 @@ function selectCam(cam) {
   if (!use3d) mainFeedMat.map = feedTex[cam];
   fx.noise = 1;
   sfx.switchCam();
-  sfx.setCameraAmbience?.(cam); // Phase 7.2: mỗi camera có lớp âm nền riêng (presentation, không đổi gameplay)
+  sfx.setCameraAmbience?.(cam); if (mode === 'monitor') music.setCamera(cam, game.cam4?.destroyed); // Phase 7.2: mỗi camera có lớp âm nền riêng (presentation, không đổi gameplay)
   game.viewCam(cam);
   game.setWatching(mode === 'monitor' ? activeCam : null);
 }
@@ -367,7 +393,7 @@ function enterMonitor() {
   if (!use3d) mainFeedMat.map = feedTex[activeCam];
   fx.noise = 0.8;
   sfx.switchCam();
-  sfx.setCameraAmbience?.(activeCam);
+  sfx.setCameraAmbience?.(activeCam); music.setCamera(activeCam, game.cam4?.destroyed);
   game.viewCam(activeCam);
   game.setWatching(mode === 'monitor' ? activeCam : null);
 }
@@ -380,7 +406,7 @@ $('#btnReport').onclick = onReport;
 
 // ---------- Luồng game ----------
 function startGame() {
-  sfx.init();
+  sfx.init(); music.attach();
   game.newGame();
   beginNight(1);
 }
@@ -394,6 +420,7 @@ function fmtDur(secs) {
 
 function beginNight(n) {
   setMode('screen');
+  music.screen(); music.prefetch(NIGHT_BED[n]); // màn giới thiệu đêm: nhạc lặng dần, tải trước nhạc đêm này
   const cfg = NIGHTS[n - 1];
   showScreen({
     title: `ĐÊM ${n}`,
@@ -406,6 +433,7 @@ function beginNight(n) {
 
 function enterNight(n) {
   game.startNight(n);
+  music.night(n);
   resetView(); // Req 4.15
   activeCam = 1; camX = camXTarget = 0;
   lightningTimer = 8 + Math.random() * 10;
@@ -430,7 +458,8 @@ function showWarning() {
       '• Hình ảnh bộ phận cơ thể rời rạc của tượng sáp\n',
     buttons: [{
       label: 'TÔI ĐÃ HIỂU',
-      onClick: () => { setReducedFlash($('#chkFlash')?.checked); showMainMenu(); },
+      // cú click này mở khóa AudioContext (autoplay), để menu có nhạc
+      onClick: () => { setReducedFlash($('#chkFlash')?.checked); sfx.init(); music.attach(); showMainMenu(); },
     }],
   });
   const label = document.createElement('label');
@@ -443,10 +472,24 @@ function showWarning() {
 
 function showMainMenu() {
   setMode('title');
+  music.menu();
   showScreen({
     title: 'CA TRỰC ĐÊM KINH HOÀNG',
     text: 'Bạn là Minh, bảo vệ ca đêm của một bảo tàng vừa có người mất tích.\nQuan sát 5 camera, báo cáo mọi điều bất thường.\nĐừng báo sai. Đừng để hết giờ.',
-    buttons: [{ label: 'BẮT ĐẦU', onClick: startGame }, { label: 'CÀI ĐẶT', onClick: () => openSettings() }],
+    buttons: [{ label: 'BẮT ĐẦU', onClick: startGame }, { label: 'CÀI ĐẶT', onClick: () => openSettings() }, { label: 'GHI CÔNG', onClick: showCredits }],
+  });
+}
+
+// Ghi công âm nhạc bên thứ ba (asset-src/audio/licenses/THIRD_PARTY_AUDIO.md).
+function showCredits() {
+  showScreen({
+    title: 'GHI CÔNG ÂM NHẠC',
+    text: '"Before the Silence Breaks" — Depth Inside (depth-inside.itch.io)\n' +
+      '"Gloomy Drone Loops" — Music by mumusi (mumusi-c21.itch.io)\n' +
+      '"Scary Ambient Horror Music" — Prime Game Sound (primegamesound.itch.io)\n' +
+      '"Darkeyes Ambient" — Music by Rob Cawley (robcawley.bandcamp.com)\n' +
+      'Hiệu ứng âm thanh còn lại: tổng hợp bằng WebAudio trong game.',
+    buttons: [{ label: 'QUAY LẠI', onClick: showMainMenu }],
   });
 }
 
@@ -456,7 +499,7 @@ const jumpscareActive = () => !!(game.painting || game.roam?.active?.lunging != 
 function pause() {
   if (paused || game.status !== 'playing' || !['room', 'rear', 'monitor'].includes(mode) || jumpscareActive()) return;
   paused = true; game.paused = true;
-  sfx.suspend?.();
+  sfx.suspend?.(); music.pause();
   hovered = null; hoveredId = null; room3d?.setHover(null); show(tip, false);
   showPauseMenu();
 }
@@ -466,7 +509,7 @@ function resume() {
   paused = false; game.paused = false;
   last = performance.now(); // không tính thời gian dừng vào dt
   hideScreen();
-  sfx.resume?.();
+  sfx.resume?.(); music.resume();
 }
 function showPauseMenu() {
   if (!paused) return;
@@ -483,7 +526,7 @@ function showPauseMenu() {
           game.abandonNight();
           resetView(); // Req 4.15
           game.paused = false;
-          sfx.resume?.();
+          sfx.resume?.(); music.resume();
           showMainMenu();
         },
       },
@@ -491,6 +534,8 @@ function showPauseMenu() {
   });
   $('#screen').classList.add('pause');
 }
+// Tab ẩn: dừng mọi phần tử nhạc (kể cả ở menu) để không phát chồng hay dồn tiếng khi quay lại.
+document.addEventListener('visibilitychange', () => { music.setHidden(document.hidden); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else { last = performance.now(); fpsLast = null; } }); // tránh dt khổng lồ khi quay lại tab
 
 let endAnim = null;
@@ -501,6 +546,7 @@ function startEnding(kind, retry) {
   end3d = use3d && kind === 'be2' && !!cams3d[5]?.catchUpdate;
   if (end3d) { show($('#endCanvas'), false); cam5Dirty = true; }
   endAnim = { kind, t: 0, shown: false, retry, sfxDone: false, flashed: false };
+  music.ending(kind);
 }
 let end3d = false, cam5Dirty = false;
 
@@ -528,7 +574,8 @@ game.emit = (type, d) => {
     if (mode !== 'rear') { sfx.creak(); setMode('rear'); }
     room3d?.showPainting(true, 0);
     sfx.duckAmbience?.(1.0, 2400); // Phase 7.3: im lặng đột ngột ngay trước cú sốc, phục hồi dần trong 2,4s
-    sfx.jumpscare(); fx.noise = 1;
+    sfx.jumpscare(); sfx.canvasStretch(); fx.noise = 1;
+    music.event('impact');
   } else if (type === 'painting_end') {
     const prev = paintingPrevMode;
     stopPainting();
@@ -540,9 +587,12 @@ game.emit = (type, d) => {
   } else if (type === 'reported') { sfx.report(); toast(`Đã ghi nhận báo cáo (${game.reported}/${game.cfg.need})`); }
   else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6 * flashScale(); toast('Không có gì cả! Hệ thống bị tê liệt 5 giây'); } // cả khi d.roam
   else if (type === 'brain_lost') { sfx.error(); toast('Mất não ruồi ở CAM 4', 3000); }
-  else if (type === 'cam4_destroyed') { sfx.smash(); fx.noise = 1; sfx.duckAmbience?.(1.0, 2000); }
-  else if (type === 'cam4_restored') { toast('CAM 4 đã khôi phục tín hiệu', 3000); }
-  else if (type === 'roam_lunge') { sfx.scream(); fx.noise = 1; roamNoiseUntil = elapsed + LUNGE_HIT + LUNGE_HOLD; sfx.duckAmbience?.(1.0, 2200); } // Req 15.13
+  else if (type === 'cam4_destroyed') {
+    sfx.smash(); fx.noise = 1; sfx.duckAmbience?.(1.0, 2000); music.event('impact');
+    if (mode === 'monitor') music.setCamera(activeCam, true); // CAM 4: dư âm mất tín hiệu
+  }
+  else if (type === 'cam4_restored') { if (mode === 'monitor') music.setCamera(activeCam, false); toast('CAM 4 đã khôi phục tín hiệu', 3000); }
+  else if (type === 'roam_lunge') { sfx.scream(); fx.noise = 1; music.event('impact'); roamNoiseUntil = elapsed + LUNGE_HIT + LUNGE_HOLD; sfx.duckAmbience?.(1.0, 2200); } // Req 15.13
   else if (type === 'brain') {
     sfx.brainAlert();
     toast(`NÃO RUỒI phát hiện bất thường ở CAM ${d.cam}! (${game.reported}/${game.cfg.need})`, 3500);
@@ -553,6 +603,7 @@ game.emit = (type, d) => {
       if (d.night >= 3) startEnding('good');
       else {
         setMode('screen');
+        music.screen();
         showScreen({
           title: `HẾT ĐÊM ${d.night}`,
           text: 'Bình minh lên. Minh sống sót thêm một đêm.\nNhưng đêm mai sẽ còn nhiều thứ hơn.\n' + `Não ruồi còn ${game.brainLeft}/${BRAIN_TOTAL} lần.`,
@@ -609,6 +660,24 @@ function frame(now) {
     rearSoundTimer -= dt;
     if (rearSoundTimer <= 0) { sfx.maybeRearSound?.(); rearSoundTimer = 8 + Math.random() * 8; }
   }
+  // Nhạc nền thích ứng: chỉ đọc thứ người chơi thấy (đêm, đồng hồ, ma ĐANG tiến tới trên camera đang xem).
+  if (music.ready) {
+    const ra = playing ? game.roam?.active : null;
+    const seen = ra && mode === 'monitor' && ra.cam === activeCam;
+    const steps = seen && ra.approach != null ? roamStepsDone(ra.approach) : 0;
+    if (steps > roamStepsHeard) sfx.waxStep(); // một bước sáp mỗi lần ma nhảy tới (khớp Approach_Step)
+    roamStepsHeard = steps;
+    const turnNow = playing && mode === 'monitor' && activeCam === 4 && game.turnT > 0;
+    if (turnNow && !cam4TurnHeard) sfx.waxCrack(); // tượng CAM 4 quay đầu: sáp nứt, đúng lúc hoạt cảnh bắt đầu
+    cam4TurnHeard = turnNow;
+    const cfgD = game.cfg?.duration || 1;
+    music.tick(paused ? 0 : Math.min(0.1, (now - lastMusicNow) / 1000), {
+      playing, night: game.night, progress: 1 - game.timeLeft / cfgD, lowTime: game.timeLeft < 45,
+      preScare: !!(seen && ra.approach != null),
+    });
+    sfx.setListenerYaw?.(look3d.yaw + look3d.turn);
+  }
+  lastMusicNow = now;
   fx.flash = Math.max(0, fx.flash - dt * 2.2);
   fx.noise = Math.max(0, fx.noise - dt * 3.3);
   if (elapsed < roamNoiseUntil) fx.noise = Math.max(fx.noise, 0.9); // Static_Effect nặng suốt Lunge
@@ -775,6 +844,8 @@ function frame(now) {
       // tiếng lê xác: mỗi cú kéo mới phát một lần; tiếng ghế đổ: một lần khi ghế chạm sàn
       if (info.tug != null && info.tug !== endAnim.tug) { endAnim.tug = info.tug; sfx.scrape?.(info.tugDur); }
       if (info.chairFell && !endAnim.chairSnd) { endAnim.chairSnd = true; sfx.chairFall?.(); }
+      if (info.step != null && info.step !== endAnim.step) { endAnim.step = info.step; sfx.jointClick(); } // khớp ma-nơ-canh mỗi bước giật
+      music.endingTick('be2', endAnim.t, 5.4 + BE2_DRAG_EXTRA);
       const MW = mainCctv.width, MH = mainCctv.height;
       const mctx = mainCctv.overlayCanvas.getContext('2d');
       mctx.setTransform(1, 0, 0, 1, 0, 0); mctx.clearRect(0, 0, MW, MH);

@@ -1,0 +1,162 @@
+{
+ "n1_waiting.ogg": {
+  "join_jump": 0.0073,
+  "p999_jump": 0.0134,
+  "edge_level_db": -7.2,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 5.3,
+  "xfade_loop": "PASS"
+ },
+ "n1_waiting.m4a": {
+  "join_jump": 0.001,
+  "p999_jump": 0.0135,
+  "edge_level_db": -5.9,
+  "hard_loop": "PASS",
+  "xfade_loop_max_dev_db": 5.3,
+  "xfade_loop": "PASS"
+ },
+ "n2_pressure.ogg": {
+  "join_jump": 0.0441,
+  "p999_jump": 0.0093,
+  "edge_level_db": 1.7,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 5.4,
+  "xfade_loop": "PASS"
+ },
+ "n2_pressure.m4a": {
+  "join_jump": 0.0406,
+  "p999_jump": 0.0094,
+  "edge_level_db": 1.9,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 5.4,
+  "xfade_loop": "PASS"
+ },
+ "n3_something.ogg": {
+  "join_jump": 0.0007,
+  "p999_jump": 0.0143,
+  "edge_level_db": 0.6,
+  "hard_loop": "PASS",
+  "xfade_loop_max_dev_db": 3.2,
+  "xfade_loop": "PASS"
+ },
+ "n3_something.m4a": {
+  "join_jump": 0.001,
+  "p999_jump": 0.0144,
+  "edge_level_db": 0.6,
+  "hard_loop": "PASS",
+  "xfade_loop_max_dev_db": 3.1,
+  "xfade_loop": "PASS"
+ },
+ "cam2_nameless.ogg": {
+  "join_jump": 0.1583,
+  "p999_jump": 0.0136,
+  "edge_level_db": -0.8,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 3.6,
+  "xfade_loop": "PASS"
+ },
+ "cam2_nameless.m4a": {
+  "join_jump": 0.1407,
+  "p999_jump": 0.0138,
+  "edge_level_db": -1.1,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 3.7,
+  "xfade_loop": "PASS"
+ },
+ "cam3_silence.ogg": {
+  "join_jump": 0.0,
+  "p999_jump": 0.0059,
+  "edge_level_db": -0.2,
+  "hard_loop": "PASS",
+  "xfade_loop_max_dev_db": 7.4,
+  "xfade_loop": "FAIL"
+ },
+ "cam3_silence.m4a": {
+  "join_jump": 0.0085,
+  "p999_jump": 0.0059,
+  "edge_level_db": -0.3,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 7.4,
+  "xfade_loop": "FAIL"
+ },
+ "cam4_cave.ogg": {
+  "join_jump": 0.0011,
+  "p999_jump": 0.0066,
+  "edge_level_db": 10.2,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 11.6,
+  "xfade_loop": "FAIL"
+ },
+ "cam4_cave.m4a": {
+  "join_jump": 0.0009,
+  "p999_jump": 0.0067,
+  "edge_level_db": 10.2,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 11.5,
+  "xfade_loop": "FAIL"
+ },
+ "drone_cold.ogg": {
+  "join_jump": 0.0528,
+  "p999_jump": 0.3444,
+  "edge_level_db": -0.1,
+  "hard_loop": "PASS",
+  "xfade_loop_max_dev_db": 7.1,
+  "xfade_loop": "FAIL"
+ },
+ "drone_cold.m4a": {
+  "join_jump": 0.0324,
+  "p999_jump": 0.3357,
+  "edge_level_db": 0.1,
+  "hard_loop": "PASS",
+  "xfade_loop_max_dev_db": 7.3,
+  "xfade_loop": "FAIL"
+ },
+ "drone_near.ogg": {
+  "join_jump": 0.0472,
+  "p999_jump": 0.347,
+  "edge_level_db": 0.9,
+  "hard_loop": "PASS",
+  "xfade_loop_max_dev_db": 2.6,
+  "xfade_loop": "PASS"
+ },
+ "drone_near.m4a": {
+  "join_jump": 0.0194,
+  "p999_jump": 0.3356,
+  "edge_level_db": 1.0,
+  "hard_loop": "PASS",
+  "xfade_loop_max_dev_db": 2.6,
+  "xfade_loop": "PASS"
+ },
+ "tension_01.ogg": {
+  "join_jump": 0.0171,
+  "p999_jump": 0.0909,
+  "edge_level_db": 6.3,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 7.8,
+  "xfade_loop": "FAIL"
+ },
+ "tension_01.m4a": {
+  "join_jump": 0.0128,
+  "p999_jump": 0.0892,
+  "edge_level_db": 7.1,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 7.8,
+  "xfade_loop": "FAIL"
+ },
+ "menu_sleep.ogg": {
+  "join_jump": 0.0957,
+  "p999_jump": 0.0219,
+  "edge_level_db": -63.2,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 12.8,
+  "xfade_loop": "FAIL"
+ },
+ "menu_sleep.m4a": {
+  "join_jump": 0.0826,
+  "p999_jump": 0.0218,
+  "edge_level_db": -63.7,
+  "hard_loop": "FAIL",
+  "xfade_loop_max_dev_db": 13.1,
+  "xfade_loop": "FAIL"
+ }
+}

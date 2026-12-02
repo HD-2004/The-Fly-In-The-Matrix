@@ -2520,7 +2520,7 @@ function roamDark(approach) {
   return 0;
 }
 // Số Approach_Step đã nhảy vị trí (tượng dịch chỗ ở giữa lúc đèn tắt).
-const roamStepsDone = (approach) => ROAM_STEPS.filter((s) => approach >= s + ROAM_BLACKOUT / 2).length;
+export const roamStepsDone = (approach) => ROAM_STEPS.filter((s) => approach >= s + ROAM_BLACKOUT / 2).length;
 
 // Canvas 16:9 cho Lunge_Hold: mặt 'cracked' (da nứt, mắt trắng dã, miệng há răng) phóng to chiếm gần hết chiều
 // cao khung, tóc đen dài phủ hai bên trên nền đen đặc. Mặt vẽ ở 512×640 (gấp đôi 256×320, Req 21.7). Cache theo seed.
@@ -4261,6 +4261,7 @@ export function createCam5(renderer) {
       if (guardPoseApi && guardPose !== 'sit') guardPoseApi.set('sit');
       if (t < 3.2) {
         const k = Math.floor(ease(t / 3.2) * 16) / 16; // chuyển động giật như tượng
+        out.step = Math.round(k * 16); // main.js: tiếng khớp kêu đúng lúc chân chạm bước
         pos.lerpVectors(MQ_A, MQ_B, k); mq.rotation.y = mqFace(MQ_A, MQ_B);
         guardRig.position.set(0, 0, 0); guardRig.rotation.set(0, 0, 0);
         head.rotation.y = Math.sin(t * 0.5) * 0.25 + Math.min(1, t / 3.2) * 0.8;

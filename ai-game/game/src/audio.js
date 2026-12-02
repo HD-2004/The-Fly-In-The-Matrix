@@ -3,6 +3,14 @@
 // chung (dynamic budget: phần lớn thời gian phải đủ yên tĩnh để 1 tiếng động nhỏ cũng đáng chú ý,
 // và biên độ giữa "yên tĩnh nhất" và "jumpscare" phải lớn để tạo contrast).
 const AMB_LEVEL = 0.1;
+export const BUSES = ['music', 'environment', 'tension', 'cctv', 'entity', 'ui', 'jumpscare', 'cinematic'];
+// Hàm âm thanh -> bus. Mọi bus đi qua Master (out), nên thanh Âm lượng luôn có hiệu lực.
+const ROUTE = {
+  click: 'ui', switchCam: 'ui', pickup: 'ui', report: 'ui', error: 'ui', brainOn: 'ui', brainAlert: 'ui', win: 'ui',
+  stinger: 'jumpscare', jumpscare: 'jumpscare', scream: 'jumpscare',
+  smash: 'entity', creak: 'entity', scrape: 'entity', chairFall: 'entity', waxCrack: 'entity', canvasStretch: 'entity',
+  waxStep: 'cctv', jointClick: 'entity', thunder: 'environment',
+};
 
 export class Sfx {
   constructor() { this.ctx = null; this.master = null; this.volume = 70; }
@@ -13,9 +21,16 @@ export class Sfx {
       const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
       if (!AC) return;
       this.ctx = new AC();
-      this.master = this.ctx.createGain(); this.master.gain.value = (this.volume ?? 70) / 100; this.master.connect(this.ctx.destination);
+      // Master (thanh Âm lượng) -> mọi bus. Mỗi bus một GainNode riêng (âm lượng nhạc / hiệu ứng, giảm jumpscare).
+      this.out = this.ctx.createGain(); this.out.gain.value = (this.volume ?? 70) / 100; this.out.connect(this.ctx.destination);
+      this.bus = {};
+      for (const b of BUSES) { const g = this.ctx.createGain(); g.connect(this.out); this.bus[b] = g; }
+      this.bus.jumpscare.gain.value = this.jumpscareScale ?? 1;
+      this.master = this.bus.entity; // nơi mặc định của tone()/noise() (các lệnh hẹn giờ setTimeout bên trong hàm)
+      this.envGain = this.ctx.createGain(); this.envGain.connect(this.bus.environment); // tiếng phòng tổng hợp, để im lặng động dìm được
       this._noiseBuf = this._makeNoise(2);
       this._ambient();
+      this._route();
     } catch (e) {
       // Lỗi âm thanh không bao giờ được làm hỏng game.
       console.warn('Audio init failed', e);
@@ -26,8 +41,68 @@ export class Sfx {
   // Req 19.4: âm lượng 0..100 áp lên master gain; lưu lại nếu chưa có AudioContext.
   setVolume(v) {
     this.volume = Math.max(0, Math.min(100, Number(v) || 0));
-    if (!this.ctx || !this.master) return;
-    try { this.master.gain.setTargetAtTime(this.volume / 100, this.ctx.currentTime, 0.02); } catch { /* bỏ qua */ }
+    if (!this.ctx || !this.out) return;
+    try { this.out.gain.setTargetAtTime(this.volume / 100, this.ctx.currentTime, 0.02); } catch { /* bỏ qua */ }
+  }
+
+  // Giảm cường độ jumpscare (cài đặt): bus jumpscare x0,5.
+  setReducedJumpscare(on, sfxVol = 1) {
+    this.jumpscareScale = on ? 0.5 : 1;
+    if (this.bus) this.bus.jumpscare.gain.setTargetAtTime(this.jumpscareScale * sfxVol, this.ctx.currentTime, 0.05);
+  }
+
+  // Mức lớp tiếng phòng tổng hợp (hum, rè CRT, lớp camera tổng hợp) cho im lặng động; 0..1.
+  setEnvLevel(v, tau = 1) {
+    if (!this.envGain || Math.abs((this._envLv ?? 1) - v) < 0.01) return;
+    this._envLv = v;
+    this.envGain.gain.setTargetAtTime(v, this.ctx.currentTime, tau / 3);
+  }
+
+  // Gắn mỗi hàm âm thanh vào bus của nó: lúc hàm chạy, tone()/noise() xuất ra bus đó.
+  _route() {
+    for (const [name, bus] of Object.entries(ROUTE)) {
+      const fn = Sfx.prototype[name];
+      if (!fn || Object.prototype.hasOwnProperty.call(this, name)) continue;
+      this[name] = (...a) => { const prev = this._dest; this._dest = this.bus[bus]; try { return fn.apply(this, a); } finally { this._dest = prev; } };
+    }
+  }
+
+  // Bộ định vị không gian cho tiếng trong phòng bảo vệ (thế giới: camera phòng nhìn -z, sau lưng là +z).
+  _panner(x, y, z) {
+    const c = this.ctx, p = c.createPanner();
+    p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 0.8; p.rolloffFactor = 1.1;
+    if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
+    p.connect(this.bus.entity);
+    return p;
+  }
+
+  // Hướng nghe theo góc nhìn trong phòng (rad, giống camera.rotation.y). Gọi khi góc đổi.
+  setListenerYaw(yaw) {
+    if (!this.ctx || Math.abs((this._yaw ?? 99) - yaw) < 0.02) return;
+    this._yaw = yaw;
+    const L = this.ctx.listener, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    if (L.forwardX) { const t = this.ctx.currentTime; L.forwardX.setTargetAtTime(fx, t, 0.05); L.forwardY.setTargetAtTime(0, t, 0.05); L.forwardZ.setTargetAtTime(fz, t, 0.05); L.upY.value = 1; }
+    else L.setOrientation(fx, 0, fz, 0, 1, 0);
+  }
+
+  // ---- Tiếng riêng của thực thể (tổng hợp) ----
+  // Bước chân sáp nặng, khô (Roaming_Scare tiến từng bước, nghe qua CCTV).
+  waxStep() { this.noise(0.16, 180, 0.32, 'lowpass'); this.noise(0.07, 1300, 0.08, 'bandpass'); }
+  // Khớp ma-nơ-canh lách cách (gỗ/nhựa), lệch nhịp.
+  jointClick() { this.tone(2100 + Math.random() * 500, 0.025, 'square', 0.05); this.noise(0.05, 900, 0.06, 'bandpass'); }
+  // Sáp nứt khô khi tượng CAM 4 quay đầu.
+  waxCrack() {
+    for (let i = 0; i < 4; i++) setTimeout(() => this.noise(0.04 + Math.random() * 0.05, 2400 + Math.random() * 1800, 0.12, 'bandpass'), i * (60 + Math.random() * 90));
+    this.noise(0.6, 350, 0.08, 'lowpass');
+  }
+  // Vải căng toạc + khung tranh rung (Painting_Woman).
+  canvasStretch() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this._noiseBuf; f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(700, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    s.connect(f).connect(g).connect(this._dest || this.master); s.start(t); s.stop(t + 1.2);
+    this.tone(95, 0.5, 'sawtooth', 0.06, 70); // khung gỗ rung
   }
 
   // Req 20: tạm dừng/tiếp tục toàn bộ âm thanh khi pause/resume.
@@ -50,11 +125,11 @@ export class Sfx {
     const src = c.createBufferSource(); src.buffer = this._noiseBuf; src.loop = true;
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
     const g = c.createGain(); g.gain.value = 0.07;
-    src.connect(lp).connect(g).connect(this.master); src.start();
+    src.connect(lp).connect(g).connect(this.envGain); src.start();
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 52;
-    const og = c.createGain(); og.gain.value = 0.045; o.connect(og).connect(this.master); o.start();
+    const og = c.createGain(); og.gain.value = 0.045; o.connect(og).connect(this.envGain); o.start();
     const o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 7800;
-    const g2 = c.createGain(); g2.gain.value = 0.0035; o2.connect(g2).connect(this.master); o2.start(); // tiếng rè CRT
+    const g2 = c.createGain(); g2.gain.value = 0.0035; o2.connect(g2).connect(this.envGain); o2.start(); // tiếng rè CRT
     // "Dissonant room tone" (nguyên tắc thiết kế horror chung: lệch nhẹ khỏi âm hài hòa để gây cảm giác
     // "không ổn" dưới ngưỡng nhận biết rõ ràng, không phải jumpscare). Thêm 1 oscillator ở quãng tritone
     // (lệch hài hòa nhất, 52Hz × 2^0.5 ≈ 73,5Hz) rất nhỏ, tần số trôi chậm theo thời gian (LFO) để không
@@ -64,7 +139,7 @@ export class Sfx {
     const lfoGain = c.createGain(); lfoGain.gain.value = 1.2; // ±1,2 Hz quanh tritone
     lfo.connect(lfoGain).connect(o3.frequency); lfo.start();
     const g3 = c.createGain(); g3.gain.value = 0.014; // rất nhỏ, dưới ngưỡng chú ý trực tiếp
-    o3.connect(g3).connect(this.master); o3.start();
+    o3.connect(g3).connect(this.envGain); o3.start();
   }
 
   tone(freq, dur, type = 'sine', gain = 0.2, slideTo = null) {
@@ -73,7 +148,7 @@ export class Sfx {
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g).connect(this._dest || this.master); o.start(t); o.stop(t + dur + 0.02);
   }
 
   noise(dur, freq = 1200, gain = 0.25, type = 'bandpass') {
@@ -81,7 +156,7 @@ export class Sfx {
     const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
     s.buffer = this._noiseBuf; f.type = type; f.frequency.value = freq;
     g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(this.master); s.start(t); s.stop(t + dur + 0.02);
+    s.connect(f).connect(g).connect(this._dest || this.master); s.start(t); s.stop(t + dur + 0.02);
   }
 
   click() { this.tone(1700, 0.04, 'square', 0.1); }
@@ -130,7 +205,7 @@ export class Sfx {
     g.gain.setValueAtTime(0.65, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     const grit = c.createOscillator(); grit.frequency.value = 17; // rung nhám
     const gg = c.createGain(); gg.gain.value = 0.22; grit.connect(gg).connect(g.gain);
-    s.connect(f).connect(g).connect(this.master);
+    s.connect(f).connect(g).connect(this._dest || this.master);
     s.start(t); s.stop(t + dur + 0.05); grit.start(t); grit.stop(t + dur + 0.05);
     this.noise(0.3, 140, 0.6, 'lowpass');
   }
@@ -174,7 +249,7 @@ export class Sfx {
     this._stopAmbLayer();
     const c = this.ctx, nodes = [], gain = c.createGain();
     const baseLevel = 1 - Math.max(0, Math.min(1, silence));
-    gain.gain.value = 0.0001; gain.connect(this.master);
+    gain.gain.value = 0.0001; gain.connect(this.bus.cctv);
     const add = (build) => { const n = build(); nodes.push(n); };
     // mỗi hồ sơ: tiếng ồn lọc qua bandpass/lowpass + 0-2 dao động trầm, mức âm lượng riêng cho từng camera
     const profile = {
@@ -261,6 +336,16 @@ export class Sfx {
     if (r > 0.3) return; // phần lớn các lần: im lặng, không có gì xảy ra
     const kind = Math.floor(this._rearRng() * 4);
     const c = this.ctx, t = c.currentTime;
+    // Tiếng thật trong phòng, đặt trong không gian: sau ghế, góc sau trái/phải, cạnh tranh phía sau.
+    // Chỉ là không khí; không báo hiệu Anomaly nào. Âm thanh vẫn nghe được trên loa mono (không bắt buộc tai nghe).
+    const spots = [[0, 1, 1.1], [-1.6, 0.4, 2.2], [1.7, 1.2, 1.9], [0.3, 1.6, 2.6]];
+    const sp = spots[Math.floor(this._rearRng() * spots.length)];
+    const pan = this._panner(sp[0], sp[1], sp[2]);
+    const prevDest = this._dest; this._dest = pan;
+    setTimeout(() => { try { pan.disconnect(); } catch { /* bỏ qua */ } }, 3000);
+    try { this._rearPlay(kind, c, t); } finally { this._dest = prevDest; }
+  }
+  _rearPlay(kind, c, t) {
     if (kind === 0) { // creak ghế rất nhỏ, xa
       this.tone(140, 0.4, 'sawtooth', 0.025, 95);
     } else if (kind === 1) { // tiếng vải/rèm sột soạt ngắn
@@ -270,7 +355,7 @@ export class Sfx {
     } else { // gần như hơi thở: noise rất nhỏ, tần số thấp, kéo dài rồi tắt — không tiết lộ gì
       const s = c.createBufferSource(); s.buffer = this._noiseBuf; const f = c.createBiquadFilter();
       f.type = 'lowpass'; f.frequency.value = 340; const g = c.createGain(); g.gain.value = 0.0001;
-      s.connect(f).connect(g).connect(this.master); s.start(t);
+      s.connect(f).connect(g).connect(this._dest || this.master); s.start(t);
       g.gain.setTargetAtTime(0.022, t, 0.3); g.gain.setTargetAtTime(0.0001, t + 0.9, 0.4);
       s.stop(t + 1.6);
     }

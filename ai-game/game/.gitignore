@@ -9,3 +9,6 @@ asset-src/downloads_raw/medieval_axe.glb
 asset-src/downloads_raw/weathered_fluorescent_lightlamp_-_4096px2.glb
 asset-src/downloads_raw/generic_leather_glove.glb
 asset-src/downloads_raw/HorrorKit-V2.0/Mesh/GLB_GLTF/HorrorKit-2.0.glb
+
+# Nhac/am thanh goc tai ve (~1 GB WAV/AIF/ZIP) - giu tren dia, khong commit. Nguon + hash: asset-src/audio/manifests/
+asset-src/audio/downloads_raw/

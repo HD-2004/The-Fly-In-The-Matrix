@@ -1,0 +1,42 @@
+{
+  "source_of_truth": "src/music.js (NIGHT_BED, CAM_LAYER, ENDING_TRACK, STATE_LEVELS, baseState) + src/audio.js (ROUTE, synthesized SFX)",
+  "nights": {
+    "1": { "bed": "n1_waiting", "emotion": "uneasiness", "states": "CALM until 35% of the night, then UNEASE; DREAD in the last 45 s (clock visible)" },
+    "2": { "bed": "n2_pressure", "emotion": "paranoia", "states": "UNEASE until 25%, then DREAD; DREAD in the last 45 s" },
+    "3": { "bed": "n3_something", "emotion": "dread", "states": "DREAD; CRITICAL in the last 45 s" }
+  },
+  "persistent_layers": {
+    "tension": "tension_01 (gain by state: CALM 0, UNEASE .15, DREAD .4, CRITICAL .75)",
+    "room": "drone_near through a 1.4 kHz lowpass (physical office air) + synthesized CRT hum / room tone (audio.js _ambient)"
+  },
+  "cameras": {
+    "1": { "layer": "drone_cold", "synth": "rain band-noise + 38 Hz rumble, thunder after lightning" },
+    "2": { "layer": "cam2_nameless", "synth": "44 Hz hollow tone + low noise" },
+    "3": { "layer": "cam3_silence", "synth": "near-silent 60 Hz" },
+    "4": { "layer": "cam4_cave", "synth": "33 Hz + 900 Hz band noise", "destroyed": "drone_near at playbackRate 0.55 (signal-loss hum)", "statue_turn": "sfx.waxCrack() when the turn scene starts on the watched feed" },
+    "5": { "layer": "drone_near", "synth": "office room tone + CRT whine" },
+    "filter": "all camera layers go through the CCTV chain: highpass 220 Hz -> lowpass 3.6 kHz -> soft tanh saturation -> cctv bus"
+  },
+  "states": {
+    "CALM": "bed .5", "UNEASE": "bed .8", "DREAD": "bed 1, tension .4", "CRITICAL": "bed 1, tension .75",
+    "PRE_SCARE": "Roaming_Scare approaching ON THE WATCHED FEED: bed .12, env .3",
+    "IMPACT": "2.4 s after roam_lunge / painting_start / cam4_destroyed: bed .04 (duck)",
+    "AFTERMATH": "9-14 s after IMPACT: bed .3, then back to the night state over ~2.5 s",
+    "dynamic_silence": "every 45-125 s (cosmetic RNG, never tied to a scare, not during AFTERMATH): bed/room/env drop to 10-45% for 6-15 s"
+  },
+  "entities": {
+    "Roaming_Scare": "sfx.waxStep() on each Approach_Step jump (cctv bus), sfx.scream() at the lunge",
+    "creepy_mannequin_be2": "sfx.jointClick() on each of the 16 jerky steps, sfx.scrape() per drag tug, sfx.chairFall()",
+    "Painting_Woman": "sfx.jumpscare() + sfx.canvasStretch()",
+    "wax_statues_CAM4": "sfx.waxCrack() at the head-turn scene",
+    "Fly_Brain": "unchanged: brainOn / brainAlert (ui bus)",
+    "office_rear": "sfx.maybeRearSound(): creak / cloth / floor tap / breath-like noise, placed with a PannerNode behind the chair, rear corners or the rear painting; 70% of checks play nothing"
+  },
+  "menu": "menu_sleep (Darkeyes - Enter Sleep Mode, first 180 s, crossfade loop)",
+  "endings": {
+    "be1": "end_be1 (Death's Name intro, 15.5 s)",
+    "be2": "end_be2 (Before the End, first 60 s). Level by scene time: approach .75, grab .95, drag .6, cut to darkness 0, wake-up .08, wax transformation .5, final reveal .85",
+    "be3": "end_be3 (Death's Name, first 40 s)",
+    "good": "end_good (Darkeyes - Dreamtime Healing, first 45 s, 3 s fade-out)"
+  }
+}

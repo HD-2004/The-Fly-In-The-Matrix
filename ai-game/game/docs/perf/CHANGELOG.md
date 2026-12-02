@@ -47,3 +47,15 @@ còn một phần là tài liệu/QA mở rộng, xem REMAINING_ISSUES.md.
 - `CAM4_SPOTS[0]` trước đây trùng chính xác `WAX_SPOT` (nơi Minh hóa sáp ở CAM 4 sau be2) — đổi sang
   `(-3.0, 0.9)`, cách WAX_SPOT 3,72 m và cách tượng gần nhất 1,79 m.
 - Xóa cột `yaw` chết (giá trị `0.5` không bao giờ dùng) trong `defs` của 8 tượng CAM 4.
+
+## 2026-12-02 — Nhạc nền thích ứng (adaptive horror soundtrack)
+
+| File | Việc | Rollback |
+|---|---|---|
+| `src/music.js` (mới) | AudioDirector: nhạc theo đêm, lớp theo camera (lọc CCTV), trạng thái CALM→CRITICAL/PRE_SCARE/IMPACT/AFTERMATH, im lặng động, nhạc kết thúc, bảng debug `?audiodbg=1` | Xoá file + các lời gọi `music.*` trong `main.js` |
+| `src/audio.js` | Master + 8 bus; định tuyến âm tổng hợp sẵn có vào bus; tiếng phòng đặt trong không gian (PannerNode); thêm waxStep, jointClick, waxCrack, canvasStretch | `git revert` |
+| `src/audio_tracks.js` (sinh tự động) | Bảng track: đường dẫn ogg/m4a, LUFS đo được | Sinh lại bằng `tools/audio/process.py` |
+| `src/main.js`, `index.html` | Gắn vòng đời âm thanh; thanh Nhạc nền / Hiệu ứng, "Giảm tiếng hù"; nút GHI CÔNG | `git revert` |
+| `public/assets/audio/` (mới) | 14 track, 9,0 MB OGG + 14 MB M4A dự phòng | Xoá thư mục: game về âm tổng hợp |
+| `tools/audio/` (mới) | Tải itch.io, đo, mã hoá, test nối vòng lặp, manifest | — |
+| `docs/audio/`, `asset-src/audio/{manifests,licenses}/` | Báo cáo chọn nhạc, mapping, triển khai, QA, giấy phép | — |
