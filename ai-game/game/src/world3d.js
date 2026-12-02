@@ -1805,6 +1805,7 @@ export function createCam4(renderer) {
     m.group.updateWorldMatrix(true, true);
     Object.values(m.parts.horse).forEach((p) => { if (p) p.visible = false; }); // ẩn thân/chân/đầu/dây cương dựng bằng code
     const sp = wp(bones.saddle_socket); m.riderTurn.position.copy(sp); m.riderTurn.position.y += 0.02; m.riderTurn.rotation.x = 0.3;
+    loadRider(m);
     // mắt phát sáng (cam4turn): dời sang xương head, ở ~40% từ chẩm tới mõm
     const Hw = bones.head.getWorldPosition(new THREE.Vector3()), Mw = (bones.mouth_socket || bones.jaw).getWorldPosition(new THREE.Vector3());
     const dw = Mw.clone().sub(Hw), Lh = dw.length(); dw.normalize();
@@ -1830,6 +1831,64 @@ export function createCam4(renderer) {
       }
     });
   });
+
+  // Người cưỡi ngựa = nhân vật Victoria c01 (ông già áo choàng, rigged/c01.glb), thay người cưỡi dựng bằng code.
+  // Tạo dáng ngồi trên xương trước khi gắn vào cảnh (hệ thế giới = hệ model, model nhìn +z): đùi ra trước, hơi dạng
+  // ôm thân ngựa, cẳng chân rủ xuống, người hơi đổ về trước, hai tay đưa ra trước cầm cương. Gậy của c01 đi theo tay.
+  // Hông (xương Pelvis) đặt đúng gốc riderTurn như bản code; đầu (xương Head) quay theo m.riderHead trong cam4turn,
+  // mặt nạ sáp của tượng 2 dời sang xương Head. Thiếu file -> giữ người cưỡi code.
+  function loadRider(m) {
+    tryLoadGlb(base + 'rigged/c01.glb').then((src) => {
+      if (!src) return;
+      const r = cloneSkinned(src);
+      r.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(r), s = 1.75 / Math.max(0.01, box.max.y - box.min.y);
+      const B = (n) => findBone(r, n), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+      ['L', 'R'].forEach((sd) => {
+        const out = sd === 'L' ? 1 : -1; // bên trái nhân vật (nhìn +z) là +x
+        swingBone(B('Thigh_' + sd), X, -1.42);
+        swingBone(B('Thigh_' + sd), Y, 0.34 * out);
+        swingBone(B('Shin_' + sd), X, 1.45);
+        swingBone(B('Foot_' + sd), X, -0.25);
+        swingBone(B('UpperArm_' + sd), X, -0.75);
+        swingBone(B('UpperArm_' + sd), new THREE.Vector3(0, 0, 1), 0.12 * out);
+        swingBone(B('Forearm_' + sd), X, -0.85);
+      });
+      swingBone(B('Spine'), X, 0.12);
+      swingBone(B('Chest'), X, 0.08);
+      r.traverse((o) => {
+        if (o.isSkinnedMesh) o.frustumCulled = false;
+        if (o.isMesh && o.material?.map) { // cùng tông đá với ngựa: một khối tượng
+          o.material = o.material.clone(); o.material.color.set(0xd6d3cb); o.material.metalness = 0; o.material.roughness = 0.9;
+          o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.8;
+        }
+      });
+      r.scale.setScalar(s);
+      const holder = new THREE.Group(); holder.add(r); m.riderTurn.add(holder);
+      m.group.updateWorldMatrix(true, true);
+      const pel = B('Pelvis');
+      if (pel) { const pl = m.riderTurn.worldToLocal(pel.getWorldPosition(new THREE.Vector3())); holder.position.set(-pl.x, 0.06 - pl.y, -pl.z); }
+      m.group.updateWorldMatrix(true, true);
+      // ẩn người cưỡi code (giữ nút đầu m.riderHead làm mốc quay đầu), bỏ mặt tạc code khỏi danh sách hiện lại
+      const w = masks[2];
+      m.rider.group.traverse((o) => { if (o.isMesh && !isUnder(o, w.mask)) o.visible = false; });
+      w.face = [];
+      const head = B('Head');
+      if (!head) return;
+      // mặt nạ sáp: trước mặt c01, hướng +z của người cưỡi, bù tỉ lệ xương để cỡ như cũ
+      const hl = m.riderTurn.worldToLocal(head.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, 0.1, 0.13));
+      const ws = (o) => o.getWorldScale(new THREE.Vector3()).x;
+      w.mask.removeFromParent(); head.add(w.mask);
+      w.mask.position.copy(head.worldToLocal(m.riderTurn.localToWorld(hl)));
+      w.mask.quaternion.copy(head.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(m.riderTurn.getWorldQuaternion(new THREE.Quaternion())));
+      w.s0 = w.s0 * ws(m.riderTurn) / ws(head); w.mask.scale.setScalar(w.s0);
+      const gq = m.group.getWorldQuaternion(new THREE.Quaternion()).invert();
+      headBones.push({ i: 2, anchor: m.riderHead, bone: head, group: m.group, homeA: m.riderHead.quaternion.clone(),
+        pq: m.group.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(m.riderHead.parent.getWorldQuaternion(new THREE.Quaternion())),
+        boneHomeG: gq.multiply(head.getWorldQuaternion(new THREE.Quaternion())), boneRestQ: head.quaternion.clone() });
+    }).catch((e) => console.error('rider c01', e));
+  }
+  const isUnder = (o, root) => { for (let p = o; p; p = p.parent) if (p === root) return true; return false; };
 
   // Vị trí gốc của mọi tượng (Req 12.3, 15.6). GLB chỉ thay children nên group.position/rotation.y vẫn đúng.
   const home = statues.map((m) => ({
