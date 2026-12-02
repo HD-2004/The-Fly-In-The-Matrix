@@ -2574,6 +2574,11 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const pMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(portraitCanvas()), color: 0xb0a8a0 });
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.18), pMat);
   pic.position.set(-1.0, 1.55, -2.098); pic.rotation.y = 0.12; scene.add(pic); tag(pic, 'painting', 'Group photo', pMat);
+  // Ảnh chụp tập thể bảo vệ (guards_photo.jpg); tải lỗi thì giữ chân dung vẽ bằng code.
+  new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/guards_photo.jpg', (tx) => {
+    tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    pMat.map?.dispose(); pMat.map = tx; pMat.color.set(0xd0c8c0); pMat.needsUpdate = true;
+  });
 
   // Máy tính cũ và sách tải về đặt trên bàn
   placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5 });

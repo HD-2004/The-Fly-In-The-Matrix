@@ -18,6 +18,7 @@ import { NOTEBOOK_PAGES } from './notebook.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
+const guardsPhoto = new Image(); guardsPhoto.src = import.meta.env.BASE_URL + 'assets/textures/guards_photo.jpg';
 const W = 1280, H = 720;
 
 // ---------- Co giãn khung theo cửa sổ ----------
@@ -294,7 +295,9 @@ function activate(id) {
   else if (id === 'notebook') openModal('SHIFT LOGBOOK', NOTEBOOK_PAGES, true); // luôn mở ở trang 1, lật vòng 8↔1 (Req 3.9)
   else if (id === 'board') openModal('NOTICE BOARD', [BOARD_TEXT]);
   else if (id === 'painting') {
-    const c = mkCanvas(700, 460); c.getContext('2d').drawImage(art.painting_zoom, 0, 0, 700, 460);
+    let c;
+    if (guardsPhoto.complete && guardsPhoto.naturalWidth) { c = mkCanvas(440, 552); c.getContext('2d').drawImage(guardsPhoto, 0, 0, 440, 552); }
+    else { c = mkCanvas(700, 460); c.getContext('2d').drawImage(art.painting_zoom, 0, 0, 700, 460); }
     openModal('PHOTO: THE GUARDS', [c]);
   }
 }
