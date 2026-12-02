@@ -3918,6 +3918,8 @@ export function createCam3(renderer) {
 // CAM 5 phải là CÙNG một phòng bảo vệ (createRoom), chỉ nhìn từ góc trần khác — không phải phòng dựng riêng.
 // Các hằng số dưới đây sao y kích thước/vị trí tường, sàn, bàn và cột CRT của createRoom để hai cảnh khớp nhau.
 const ROOM_W = 6.4, ROOM_FLOOR_Z = 0.3; // createRoom: wall(W=6.4,...), floor z=0.3, tường trước z=-2.2, tường sau z=2.8
+// be2: đoạn ma-nơ-canh kéo xác Minh dài thêm bấy nhiêu giây (4-7,4 thay cho 4-5,4); main.js cộng vào mốc flash và thời lượng.
+export const BE2_DRAG_EXTRA = 2;
 const DESK_POS = [0.2, 0, -1.45], DESK_RY = -0.08; // createRoom: desk.position/.rotation.y
 const STACK_POS = [1.15, 0, -1.8], STACK_RY = -0.38; // createRoom: stack (cột CRT 3x2)
 export function createCam5(renderer) {
@@ -4179,8 +4181,8 @@ export function createCam5(renderer) {
   // Đường đi dịch theo cùng offset với ghế Minh (Δx=-1.75, Δz=+0.35) để điểm chộp (MQ_B) vẫn đúng cạnh ghế thật.
   const MQ_A = new THREE.Vector3(1.05, 0, 2.05), MQ_B = new THREE.Vector3(-0.8, 0, 0.45), MQ_C = new THREE.Vector3(1.55, 0, 1.25);
   const mqFace = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
-  // Kéo xác đi 1,5 m trong 1,4 giây (4 cú giật): chậm và nặng hơn đi bộ, như lôi một vật nặng.
-  const DRAG_LEN = 1.5;
+  // Kéo xác đi 1,6 m trong 3,4 giây (5 cú kéo, ~0,5 m/giây): chậm và nặng, như lôi một vật nặng.
+  const DRAG_LEN = 1.6;
   const _dragDir = new THREE.Vector3(), _dragV = new THREE.Vector3(), _dragW = new THREE.Vector3(), _dragF = new THREE.Vector3();
   const _dragU = new THREE.Vector3(), _dragX = new THREE.Vector3(), _dragQ = new THREE.Quaternion(), _dragR = new THREE.Quaternion();
   function catchReset() {
@@ -4203,20 +4205,25 @@ export function createCam5(renderer) {
   const povQ0 = new THREE.Quaternion(), povP0 = new THREE.Vector3();
   function catchUpdate(t) {
     const out = { cam: camera, eyelid: 0, caption: '', showRec: true };
-    red.intensity = 3 * (0.6 + 0.4 * Math.sin(t * 9)) + (t < 5.4 ? t * 0.8 : 0);
+    const dragEnd = 5.4 + BE2_DRAG_EXTRA;
+    red.intensity = 3 * (0.6 + 0.4 * Math.sin(t * 9)) + (t < dragEnd ? Math.min(t, 5.4) * 0.8 : 0);
     tall.group.visible = false;
+    mq.rotation.order = 'YXZ'; mq.rotation.x = 0;
     const pos = new THREE.Vector3();
-    if (t >= 4 && t < 5.4 && guardPoseApi) {
-      // 4-5,4: ma-nơ-canh đi lùi, hai tay nắm cổ chân Minh, lôi cái xác cứng đờ lê trên sàn theo từng cú giật.
+    if (t >= 4 && t < dragEnd && guardPoseApi) {
+      // 4-7,4: ma-nơ-canh đi lùi, hai tay nắm cổ chân Minh, lôi cái xác cứng đờ lê trên sàn.
+      // 5 cú kéo nặng nề: mỗi cú ngả người ra sau, lôi chậm, rồi dừng lấy sức. Xác nặng nên mỗi cú chỉ đi ~0,3 m.
       mq.visible = true; cornerSpot.intensity = 0;
       if (guardRig.parent !== minh) minh.add(guardRig);
       if (guardPose !== 'limp') guardPoseApi.set('limp');
-      const N = 4, s = Math.min(1, (t - 4) / 1.4) * N, f = s - Math.floor(s);
-      const prog = Math.min(1, (Math.floor(s) + ease(Math.min(1, f / 0.55))) / N);
+      const N = 5, s = Math.min(1, (t - 4) / (dragEnd - 4)) * N, f = s - Math.floor(s);
+      const pull = Math.min(1, f / 0.6); // 60% thời gian mỗi cú là kéo, 40% là dừng
+      const prog = Math.min(1, (Math.floor(s) + ease(pull)) / N);
       _dragDir.subVectors(MQ_C, MQ_B).setY(0).normalize();
       const d = prog * DRAG_LEN;
       pos.copy(MQ_B).addScaledVector(_dragDir, d);
       mq.position.copy(pos); mq.rotation.y = Math.atan2(-_dragDir.x, -_dragDir.z); // nhìn về phía cái xác
+      mq.rotation.x = -0.16 * Math.sin(Math.PI * pull); // ngả ra sau khi gồng kéo
       if (mqAnim) mqAnim.drag(mqAnim.walkLen - ((d / mqAnim.walkSpeed) % mqAnim.walkLen), 0.5); // đi lùi
       mq.updateMatrixWorld(true);
       const H = mqAnim?.hands() ?? pos.clone().addScaledVector(_dragDir, -0.45);
@@ -4264,6 +4271,7 @@ export function createCam5(renderer) {
         else walkAt(AB + pos.distanceTo(MQ_B) * (BC > 0 ? 1 : 0));
       }
     } else {
+      if (t >= dragEnd) t -= BE2_DRAG_EXTRA; // phần sau giữ mốc giờ cũ (5,4 trở đi), chỉ dời lùi theo đoạn kéo dài thêm
       mq.visible = false;
       // sau khi bị bắt đi: Minh bị lôi sang phòng tượng sáp (CAM 4) và đứng yên ở đó như một bức tượng
       const host = waxRoom?.scene ?? scene;

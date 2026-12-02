@@ -3,7 +3,7 @@ import { ASSETS, loadOverride, FW, FH, mkCanvas } from './art.js';
 import { drawFeed, camName, overlay, drawNoSignal } from './feeds.js';
 import { createPerf, ISO } from './perf.js';
 import { createQuality } from './quality.js';
-import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5, setRoamReducedFlash, makeMainCctv } from './world3d.js';
+import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5, setRoamReducedFlash, makeMainCctv, BE2_DRAG_EXTRA } from './world3d.js';
 import { PAN_STEP, clampPan } from './view.js';
 import {
   Game, NIGHTS, NIGHT_TIME, BRAIN_TOTAL, gameClockSecs,
@@ -796,9 +796,10 @@ function frame(now) {
         mctx.textAlign = 'start';
       }
       mainCctv.render(info.scene ?? sc.scene, info.cam, mainCctv.overlayCanvas, 1, 0);
-      fx.noise = Math.max(fx.noise, endAnim.t < 5.4 ? 0.1 + (endAnim.t / 5.4) * 0.4 : 0.05);
-      if (!endAnim.flashed && endAnim.t > 5.3) { endAnim.flashed = true; fx.flash = flashScale(); }
-      done = endAnim.t >= ENDINGS.be2.duration;
+      const dragEnd = 5.4 + BE2_DRAG_EXTRA; // cảnh kéo xác dài thêm, các mốc sau dời theo
+      fx.noise = Math.max(fx.noise, endAnim.t < dragEnd ? 0.1 + Math.min(1, endAnim.t / 5.4) * 0.4 : 0.05);
+      if (!endAnim.flashed && endAnim.t > dragEnd - 0.1) { endAnim.flashed = true; fx.flash = flashScale(); }
+      done = endAnim.t >= ENDINGS.be2.duration + BE2_DRAG_EXTRA;
     } else {
       const ctx = $('#endCanvas').getContext('2d');
       done = drawEnding(ctx, endAnim.kind, endAnim.t, { cam5: feedBg[5], reducedFlash: settings.reducedFlash });
