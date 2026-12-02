@@ -1875,11 +1875,10 @@ export function createCam4(renderer) {
   // thay vì nhảy tức thời. Không đổi logic game (đích vẫn do applyState tính), chỉ đổi cách hiển thị.
   const smPos = statues.map((m) => m.group.position.clone()), smYaw = statues.map((m) => m.group.rotation.y);
   let smLast = performance.now();
-  // Tượng có clip Walk (bản rig): đổi chỗ trong một cú nhiễu hình, không trượt (xem nhánh dưới).
-  // Không đi bộ thật được: hiện tượng nhấp nháy theo chu kỳ 6 giây (anomalyVisibility), tượng sẽ phải đi tới đi lui
-  // vài mét mỗi chu kỳ. Tượng không có clip (rìu, ngựa, fallback code) giữ cách trượt mượt cũ.
-  const _wd = new THREE.Vector3();
-  let glitchAt = -1e9; // lúc tượng đổi chỗ gần nhất (performance.now), để khung CCTV chớp nhiễu
+  // Tượng có clip Walk (bản rig) ĐI BỘ tới chỗ mới (xem nhánh dưới). Tượng không có clip (rìu, ngựa, fallback code)
+  // giữ cách trượt mượt cũ. WALK_MAX: trần tốc độ (m/s); TURN_RATE: tốc độ xoay người (rad/s).
+  const WALK_MAX = 1.1, TURN_RATE = 2.2, _wd = new THREE.Vector3();
+  const glitchAt = -1e9; // (không còn dùng cú nhiễu đổi chỗ; giữ để render() trả độ tối 0)
   if (typeof location !== 'undefined' && location.search.includes('perf=1')) window.__cam4Statues = statues; // chỉ để script đo
   function smoothStatues() {
     const now = performance.now(), dt = Math.min(0.1, Math.max(0, (now - smLast) / 1000)); smLast = now;
@@ -1891,30 +1890,46 @@ export function createCam4(renderer) {
         smYaw[i] += wrapAngle(g.rotation.y - smYaw[i]) * a; g.rotation.y = smYaw[i];
         return;
       }
-      // Kiểu FNAF/Weeping Angel: tượng KHÔNG trượt trước mắt người xem. Khi đích đổi (đúng mốc hiện tượng), khung CCTV
-      // chớp nhiễu ~0,25 s và tượng hiện ra ở chỗ mới, đứng đông cứng giữa một bước chân (Walk khung ~30%), người quay theo
-      // hướng vừa đi, như vừa bị bắt quả tang. Về chỗ cũ thì trở lại dáng Pose. Mốc thời gian vẫn theo applyState.
-      if (!A.init) { A.init = true; smPos[i].copy(home[i].pos); } // GLB nạp xong khi tượng đã ở chỗ mới: tính như vừa đổi chỗ
+      // Đi bộ thật tới đích (đích do applyState đặt theo mốc hiện tượng, nhấp nháy theo chu kỳ 6 s nên tượng đi tới đi lui):
+      // 1) đứng tại chỗ bước nhỏ để xoay người về hướng đi, 2) bước đều với tốc độ của clip Walk, pha bước tính theo
+      // QUÃNG ĐƯỜNG (chân không trượt), 3) tới nơi giảm bước, xoay tại chỗ về hướng đứng và trở về dáng Pose.
+      if (!A.init) { A.init = true; smPos[i].copy(home[i].pos); } // GLB nạp xong khi tượng đã ở chỗ mới: đi từ chỗ cũ tới
+      const targetYaw = g.rotation.y;
       _wd.subVectors(g.position, smPos[i]).setY(0);
       const dist = _wd.length();
-      if (dist > 0.12) {
-        const atHome = g.position.distanceToSquared(home[i].pos) < 0.01;
-        A.caught = !atHome;
-        A.caughtYaw = Math.atan2(_wd.x, _wd.z) - (glbYaw[i] ?? 0);
-        A.phase = A.cycle * (0.22 + 0.16 * ((i * 0.37) % 1)); // mỗi tượng đông cứng ở một nhịp bước khác nhau
+      let stepD = 0, walking = false;
+      if (dist > 0.02) {
+        const faceYaw = Math.atan2(_wd.x, _wd.z) - (glbYaw[i] ?? 0);
+        const err = wrapAngle(faceYaw - smYaw[i]);
+        const turn = Math.sign(err) * Math.min(Math.abs(err), TURN_RATE * dt);
+        smYaw[i] += turn;
+        if (Math.abs(err) < 0.5) {
+          // chậm dần trong 0,35 m cuối để dừng chân tự nhiên, không phanh gấp
+          const v = Math.min(WALK_MAX, A.speed) * Math.max(0.35, Math.min(1, dist / 0.35));
+          stepD = Math.min(dist, v * dt);
+          smPos[i].addScaledVector(_wd.normalize(), stepD);
+        } else stepD = Math.abs(turn) * 0.18; // bước tại chỗ khi xoay người
+        walking = true;
+      } else {
         smPos[i].copy(g.position);
-        glitchAt = now;
-        A.dirty = true;
+        const err = wrapAngle(targetYaw - smYaw[i]);
+        if (Math.abs(err) > 0.01) {
+          const turn = Math.sign(err) * Math.min(Math.abs(err), TURN_RATE * 0.8 * dt);
+          smYaw[i] += turn; stepD = Math.abs(turn) * 0.18; walking = Math.abs(err) > 0.12;
+        }
       }
-      const wantYaw = A.caught ? A.caughtYaw : g.rotation.y;
-      smYaw[i] = wantYaw; // đổi hướng cũng xảy ra trong lúc nhiễu, không xoay trước mắt
+      smYaw[i] = wrapAngle(smYaw[i]);
       g.position.copy(smPos[i]); g.rotation.y = smYaw[i];
-      const w = A.caught ? 0.85 : 0;
-      if (A.dirty || A.w !== w) {
-        A.w = w; A.dirty = false;
-        A.walkA.setEffectiveWeight(w); A.poseA?.setEffectiveWeight(1 - w);
-        A.walkA.time = A.phase; A.mixer.update(0);
+      // trộn Pose <-> Walk trong ~0,3 s; khi dừng, pha bước chạy nốt tới tư thế hai chân gần nhau rồi mới tắt hẳn
+      A.w += ((walking ? 1 : 0) - A.w) * (1 - Math.exp(-dt / 0.1));
+      A.phase = (A.phase + stepD / Math.max(0.05, A.speed)) % A.cycle;
+      if (A.w < 0.005 && !walking) {
+        if (A.on) { A.walkA.setEffectiveWeight(0); A.poseA?.setEffectiveWeight(1); A.mixer.update(0); A.on = false; }
+        return;
       }
+      A.on = true;
+      A.walkA.setEffectiveWeight(A.w); A.poseA?.setEffectiveWeight(1 - A.w);
+      A.walkA.time = A.phase; A.mixer.update(0);
     });
   }
 
