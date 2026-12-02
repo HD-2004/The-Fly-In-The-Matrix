@@ -1826,8 +1826,7 @@ export function createCam4(renderer) {
       boneHomeG: gq.multiply(bones.head.getWorldQuaternion(new THREE.Quaternion())), boneRestQ: bones.head.quaternion.clone() });
     g.traverse((o) => { // ngựa bay màu tối nên làm sáng + ngả màu đá để hợp bệ và người cưỡi trắng, nhưng giữ chi tiết texture
       if (o.isMesh && o.material?.map) {
-        o.material = o.material.clone(); o.material.color.set(0xd6d3cb); o.material.metalness = 0; o.material.roughness = 0.9;
-        o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.95;
+        o.material = stoneMat(o.material);
       }
     });
   });
@@ -1858,9 +1857,8 @@ export function createCam4(renderer) {
       swingBone(B('Chest'), X, 0.08);
       r.traverse((o) => {
         if (o.isSkinnedMesh) o.frustumCulled = false;
-        if (o.isMesh && o.material?.map) { // cùng tông đá với ngựa: một khối tượng
-          o.material = o.material.clone(); o.material.color.set(0xd6d3cb); o.material.metalness = 0; o.material.roughness = 0.9;
-          o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = 0.8;
+        if (o.isMesh && o.material && !Array.isArray(o.material)) { // cùng tông đá với ngựa: một khối tượng
+          o.material = stoneMat(o.material);
         }
       });
       r.scale.setScalar(s);
@@ -1888,6 +1886,12 @@ export function createCam4(renderer) {
         boneHomeG: gq.multiply(head.getWorldQuaternion(new THREE.Quaternion())), boneRestQ: head.quaternion.clone() });
     }).catch((e) => console.error('rider c01', e));
   }
+  // Tượng kỵ sĩ bằng đá sáng: texture gốc của ngựa và áo c01 gần như đen, nhân màu kiểu gì cũng vẫn đen trong CCTV.
+  // Bỏ texture màu, dùng màu đá + tự phát sáng nhẹ đều; giữ normal map (nếu có) để còn nếp cơ bắp, nếp áo.
+  const stoneMat = (src) => new THREE.MeshStandardMaterial({
+    color: 0xcac6bd, roughness: 0.85, metalness: 0, normalMap: src.normalMap ?? null,
+    emissive: 0x34332f,
+  });
   const isUnder = (o, root) => { for (let p = o; p; p = p.parent) if (p === root) return true; return false; };
 
   // Vị trí gốc của mọi tượng (Req 12.3, 15.6). GLB chỉ thay children nên group.position/rotation.y vẫn đúng.
