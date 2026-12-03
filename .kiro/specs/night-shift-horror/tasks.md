@@ -806,6 +806,67 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     - _Requirements: 6.2, 22.2_
     - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 45. (mới – đợt 10) Cánh tay CAM 1 rõ hơn, Watch_Time theo Visibility, tiếng cổng, Passing_Shadow CAM 2
+  - [x] 45.1 Sửa `src/game.js`: điều kiện Visibility cho Watch_Time và Game_Logic của Passing_Shadow
+    - Theo mục 19.2 và 19.4 của design (mới – đợt 10); chỉ sửa `src/game.js` trong mã nguồn
+    - 19.2: thêm `VISIBLE_MIN = 0.5`; trong vòng tuổi của `update(dt)`, sau `a.age += dt`, chỉ cộng `a.watchT += dt` khi `!a.caught && a.stage == null && this.watching === cam`, luật camera đang áp dụng (`cam === 1 && this.cam1Rules()` hoặc `cam === 4 && this.night === 3`) và `this.visOf(cam, a) >= VISIBLE_MIN` (`visOf` đọc `age` đã cộng, giữ công thức hiện tại: `min(1, age)` cho CAM 4 move/swap, ngược lại `anomalyVisibility(age)`)
+    - 19.4: export `PASSER_FIRST = [8, 15]`, `PASSER_EVERY = [20, 40]`, `PASSER_DURATION = 4`, `PASSER_RETRY = 3`, `PASSER_DOOR_T = 2.4`; trạng thái `this.passer = null | { next, active: null | { t, door } }`
+    - `destroyCam1()` đặt `passer = { next: uniform(PASSER_FIRST), active: null }`, gọi `rng()` đúng 1 lần; `resetNightState()` đặt `passer = null`
+    - Thêm `tickPasser(dt)` theo đúng code mẫu ở 19.4, gọi trong `update(dt)` sau `tickRoam`, trước `applyCam1Rule`; phát `passer_start`, `passer_door` (khi `t >= PASSER_DOOR_T`), `passer_end` (khi `t >= PASSER_DURATION`) với `{ cam: 2 }`; hoãn `PASSER_RETRY` khi `anomalies.has(2)` hoặc `roam?.active?.cam === 2`; khi bắt đầu lượt gọi `rng()` 1 lần cho `next = uniform(PASSER_EVERY)`
+    - `feedState(2)` thêm `passer: passer?.active ? { t: passer.active.t } : null`; `report`, `toggleBrain` không đổi
+    - Night không có CAM1_Destroyed: `passer` luôn `null`, không gọi thêm `rng()`, chuỗi `rng()` giữ nguyên như trước đợt 10
+    - _Requirements: 26.25, 15.35, 22.2, 27.1, 27.2, 27.3, 27.4, 27.7, 27.8, 27.9, 27.10, 27.11, 6.8, 7.7, 8.7_
+
+  - [x] 45.2 Sửa test hiện có bị vỡ do 45.1
+    - Không đánh dấu `*` vì test hiện có sẽ fail ngay sau 45.1
+    - `tests/game.test.mjs`: các ví dụ Watch_Time (xem 3 s rồi 2 s) tính lại theo 19.2: xem liên tục từ lúc sinh thì `watchT` đạt 5 lúc `age = 7,0`; đổi thời điểm bắt đầu xem hoặc kỳ vọng
+    - `tests/prop-16-watch-time.test.mjs`, `tests/prop-17-first-of-single.test.mjs` (nếu đã có và tự tính `watchT`): mô hình tham chiếu thêm điều kiện `visOf(cam, a) >= 0.5`
+    - `tests/prop-14-pause.test.mjs`: snapshot thêm `passer`
+    - Chạy `npm test`; ghi lại tên các test đã sửa
+    - _Requirements: 26.25, 15.35, 22.2, 20.1_
+
+  - [ ]* 45.3 Viết property test cho Watch_Time theo Visibility
+    - File `tests/prop-25-watch-visibility.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 25: Watch_Time chỉ tăng khi Visibility ≥ 0,5`, `numRuns ≥ 100`
+    - **Property 25: Watch_Time chỉ tăng khi Visibility ≥ 0,5**
+    - **Validates: Requirements 26.25, 15.35, 22.2, 22.4**
+
+  - [ ]* 45.4 Viết property test cho lịch và tính cô lập của Passing_Shadow
+    - File `tests/prop-26-passing-shadow.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 26: Lịch và tính cô lập của Passing_Shadow`, `numRuns ≥ 100`
+    - **Property 26: Lịch và tính cô lập của Passing_Shadow**
+    - **Validates: Requirements 27.1, 27.2, 27.3, 27.4, 27.7, 27.8, 27.9, 27.10, 27.11, 6.8, 7.7, 8.7, 22.5**
+
+  - [ ]* 45.5 Viết unit test ví dụ trong `tests/game.test.mjs` theo mục 19.8
+    - `passer_start` đầu tiên trong [8, 15] s sau `destroyCam1()`; hoãn 3 s khi CAM 2 có Anomaly; `passer_door` lúc `t` 2,4; pause giữa lượt không đổi `t`; thắng giữa lượt không phát `passer_end` và Night sau có `passer === null`; `spawn` CAM 1 phát đúng một lần mỗi lượt sinh
+    - _Requirements: 27.2, 27.3, 27.4, 27.6, 27.10, 27.11, 22.4, 22.5_
+
+  - [x] 45.6 Cánh tay CAM 1 to và rõ hơn trong `src/world3d.js` (`createCam1`, chỉ Cam1_Mode original)
+    - Theo mục 19.1 của design; Cam1_Mode hidden (Garden_Figure) không đổi
+    - `ARM_K = 1.6` nhân mọi kích thước và offset của cánh tay (bảng ở 19.1); `armMat` thêm `emissive: 0x3a3a36`, mỗi frame `armMat.emissiveIntensity = e`; `reachMat` trong Cam1_Smash đặt `emissiveIntensity = 1`
+    - `grassTop(b)`, `shoulderY(b) = grassTop(b) + 0.12`; hướng vươn theo `camRight` (trục X camera chiếu xuống mặt đất), `sgn = b.x >= CAM1_PATH_X ? -1 : 1`, `d = camRight * sgn`; `placeArm` đặt `armBase` và `arm.rotation.y = Math.atan2(d.z, -d.x)`; trong `render` dùng `arm.position.copy(armBase).addScaledVector(d, lerp(0.2, 0.75, e) * s)`; góc khớp giữ như cũ
+    - Glowing_Eyes nằm sau vai: `smEyes.position = shoulder − d·0.15s + (0, 0.1, 0)`, rồi kéo 0,15s về phía camera và `lookAt(camera)` như hiện tại
+    - Kiểm bằng script Node tạm (bắt buộc): camera thật pos (−6,5; 5,2; 5,5), lookAt (2,5; 1,8; −6), fov 52; dựng `arm` cho cả 8 bụi cây ở `e = 1`, `updateMatrixWorld`, chiếu vai và đầu ngón tay; mỗi bụi cây phải đạt độ dài ≥ 12 px trên 384×216 và ≥ 40 px trên 1280×720, góc với phương ngang màn hình ≤ 30°, góc giữa trục tay và vector vai → ống kính ≥ 60°; bụi nào trượt thì chỉnh `ARM_K`, độ cao vai hoặc `rotation.x` riêng rồi chạy lại; đạt xong xóa script
+    - _Requirements: 9.5, 9.6, 9.7, 26.4, 26.5_
+
+  - [x] 45.7 Passing_Shadow trên CAM 2 trong `src/world3d.js` (`createCam2`)
+    - Theo mục 19.5 của design; cần `feedState(2).passer` từ 45.1 và chạy sau 45.6 (cùng file)
+    - Cửa phải `door(1, −7.5, false)` đổi sang nhóm bản lề `rightHinge` tại (2,15; 0; −6,5), cánh, panel, tay nắm là con và dịch `z −0.5`; góc mở tối đa 70°, mép tự do đi về −x (đối chiếu dấu với cửa trái đang hé 25°); mặt `voidMat` sau khung cửa (x ≈ 2,22, z −7,5..−6,5, cao 2,36) chỉ `visible` khi góc > 0
+    - Nhân vật: nạp `rigged/creepy_mannequin.glb` như `createCam5` (fallback `createMannequin()`), clone, scale cao 1,8 m, thay mọi material bằng một `MeshStandardMaterial({ color: 0x0b0b0b, roughness: 1, metalness: 0, emissive: 0x000000 })`; hướng mặt theo tiếp tuyến đường đi; bước đi theo walk-by-distance của `createCam5` (`action.time = (dist / userData.walk_speed) % userData.walk_cycle`, `mixer.update(0)`)
+    - Dòng thời gian theo `t = state.passer.t` (ease in-out) đúng bảng ở 19.5: ra từ khe cửa trái (−2,0; −4,1), qua waypoint (0; −5,4) tới (1,7; −6,8), vào ô cửa (2,3; −7,0) và ẩn khi x > 2,15; cửa mở dần 2,2–2,7, mở 70° tới 3,2, đóng dần 3,2–3,9; `state.passer == null` thì nhân vật ẩn, cửa đóng, void ẩn; cửa trái giữ khép hờ
+    - Kiểm bằng script Node tạm (bắt buộc): camera thật pos (0; 1,6; 2,2), lookAt (0; 1,25; −18), fov 60; lấy mẫu `t` mỗi 0,05 s, chiếu đỉnh đầu và gót chân; trong tổng ≥ 2 s của lượt phải cao ≥ 35 px trên 384×216 và ≥ 115 px trên 1280×720, toàn thân trong khung (|ndc| < 0,95), không bị che hoàn toàn (raycast tới đầu, ngực, chân) bởi tượng hiệp sĩ, Rope_Barrier, tủ trưng bày hay ghế; trượt thì dời waypoint hoặc điểm cuối rồi chạy lại; đạt xong xóa script
+    - _Requirements: 27.5, 27.10, 27.11_
+
+  - [x] 45.8 Sửa `src/main.js`: tiếng cổng, `creak_b` và debug `passer=1`
+    - Theo mục 19.3 và 19.6 của design; import `TRACKS` từ `./audio_tracks.js` (nơi định nghĩa `TRACKS`, `music.js` cũng import từ đây)
+    - Handler `game.emit`: `spawn` với `d.cam === 1 && game.cam1Rules()` → `music.micro.play(TRACKS.gate_rattle ? 'gate_rattle' : 'creak_a', { route: 'spatial', pos: [-3, 1, -6], gain: 0.25 })`; `passer_door` → `music.micro.play('creak_b', { gain: 0.5 })` (không truyền `route`, đi `bus.entity`); `passer_start`, `passer_end` không Toast, không âm riêng
+    - `debugBoot`: sau nhánh `cam1=destroyed`, nếu có `passer=1` và `night <= 2` thì `game.passer.next = 0`; thiếu `cam1=destroyed` hoặc `night=3` thì bỏ qua tham số
+    - _Requirements: 26.26, 27.6, 27.12, 15.36_
+
+- [x] 46. Checkpoint - Chạy `npm test`, build thử và kiểm hình đợt 10
+  - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild46` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild46`
+  - Nhờ người dùng kiểm bằng mắt theo mục 19.8 của design: `#night=1&scene=monitor&cam=1` (cánh tay ở bụi cây phải 3, 4, 5 và bồn cây 7 dễ thấy ở 384×216 và 1280×720; tiếng cổng khi Anomaly sinh, theo thanh Ambience); `#night=1&scene=monitor&cam=2&cam1=destroyed&passer=1` (bóng đi từ cửa trái sang cửa phải, cửa mở và đóng đúng dấu, `creak_b` theo thanh Effects; báo cáo trong lúc đi bị Paralysis); Pause giữa lượt
+  - Không commit hay push
+  - Ensure all tests pass, ask the user if questions arise.
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP
@@ -822,6 +883,7 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
 - Task 36.5, 39.2, 41.1 cùng sửa `main.js`; 36.4, 40.1, 40.2, 40.3 cùng sửa `world3d.js`; mỗi nhóm chạy tuần tự ở các wave khác nhau
 - Hai file `guards_photo_v2.jpg`, `guards_photo_v3.jpg` do người dùng cung cấp; code phải chạy đúng khi thiếu file (fallback ảnh 5 → ảnh 4 → chân dung vẽ bằng code; (cập nhật – đợt 7b) task 43 chèn ảnh gốc `guards_photo.jpg` (Staff_Photo_Legacy) trước bước chân dung vẽ bằng code)
 - Giữ nguyên phần Quân đã làm trên `ai-game2`, tượng sáp và cách quay đầu chỉ-đầu ở CAM 4; Garden_Figure và mọi tượng là sáp, không khỏa thân; mọi chớp sáng tôn trọng Reduced_Flash_Mode; chuỗi hiển thị bằng tiếng Anh đúng từng ký tự (Req 24.3); không commit hay push
+- Task 45–46 thực hiện mục 19 của design (đợt 10). Task 45.2 không đánh dấu `*` vì ví dụ Watch_Time trong `game.test.mjs`, mô hình tham chiếu của prop-16, prop-17 và snapshot prop-14 sẽ fail ngay sau 45.1. Task 45.2 và 45.5 cùng sửa `tests/game.test.mjs`; 45.6 và 45.7 cùng sửa `world3d.js`; mỗi cặp nằm ở hai wave khác nhau. 45.7 cần `feedState(2).passer` từ 45.1; 45.8 cần `game.passer` từ 45.1 cho debug `passer=1`
 
 ## Task Dependency Graph
 
@@ -877,7 +939,11 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     { "id": 46, "tasks": ["40.3"] },
     { "id": 47, "tasks": ["43.1"] },
     { "id": 48, "tasks": ["44.1"] },
-    { "id": 49, "tasks": ["44.2"] }
+    { "id": 49, "tasks": ["44.2"] },
+    { "id": 50, "tasks": ["45.1", "45.6"] },
+    { "id": 51, "tasks": ["45.2", "45.8"] },
+    { "id": 52, "tasks": ["45.3", "45.4", "45.7"] },
+    { "id": 53, "tasks": ["45.5"] }
   ]
 }
 ```

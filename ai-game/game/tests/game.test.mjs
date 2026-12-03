@@ -570,7 +570,7 @@ test('feedState: v, variant, stage, roam, paintingGone; CAM 1 thêm mode, smashT
     v: 0, variant: null, stage: null, stageT: 0, roam: null, paintingGone: null,
   });
   // Trường CAM 1 chỉ có trên feed CAM 1.
-  assert.deepEqual(g.feedState(2), { v: 0, variant: null, stage: null, stageT: 0, roam: null, paintingGone: null });
+  assert.deepEqual(g.feedState(2), { passer: null, v: 0, variant: null, stage: null, stageT: 0, roam: null, paintingGone: null });
   run(g, 7.5); // Anomaly CAM 1 tuổi ~1,5, chưa tới hạn chót 15 giây
   const s = g.feedState(1);
   assert.equal(s.v, 1); assert.deepEqual(s.variant, g.anomalies.get(1).variant);

@@ -17,6 +17,7 @@ function snapshot(g) {
     cam4: g.cam4,
     turnT: g.turnT,
     roam: g.roam,
+    passer: g.passer,
     painting: g.painting,
     reported: g.reported,
     brainLeft: g.brainLeft,

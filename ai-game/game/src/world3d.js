@@ -3331,32 +3331,47 @@ export function createCam1(renderer) {
   const moon = new THREE.DirectionalLight(0x8494b0, 0.8); moon.position.set(-6, 10, 6); scene.add(moon);
 
   // ---- cánh tay ma-nơ-canh thò ra từ bụi `variant.bush` ----
-  const armMat = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.5 });
+  // Mục 19.1 (Req 9.5–9.7): tay to ×ARM_K, tự sáng nhẹ theo Visibility, vươn theo trục X của camera (ngang màn hình).
+  const ARM_K = 1.6;
+  const armMat = new THREE.MeshStandardMaterial({ color: 0xd8d6cf, roughness: 0.5, emissive: 0x3a3a36, emissiveIntensity: 0 });
   const arm = new THREE.Group(); scene.add(arm);
-  const upper = new THREE.Mesh(limbGeo(0.55, 0.05), armMat); arm.add(upper);
-  const fore = new THREE.Group(); fore.position.y = -0.55; upper.add(fore);
-  fore.add(new THREE.Mesh(limbGeo(0.5, 0.043), armMat));
-  const hand = new THREE.Group(); hand.position.y = -0.5; fore.add(hand);
-  hand.add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), armMat));
-  for (let i = -1; i <= 2; i++) { const f = new THREE.Mesh(limbGeo(0.1, 0.014), armMat); f.position.set((i - 0.5) * 0.028, -0.04, 0); f.rotation.z = (i - 0.5) * 0.12; hand.add(f); }
+  const upper = new THREE.Mesh(limbGeo(0.55 * ARM_K, 0.05 * ARM_K), armMat); arm.add(upper);
+  const fore = new THREE.Group(); fore.position.y = -0.55 * ARM_K; upper.add(fore);
+  fore.add(new THREE.Mesh(limbGeo(0.5 * ARM_K, 0.043 * ARM_K), armMat));
+  const hand = new THREE.Group(); hand.position.y = -0.5 * ARM_K; fore.add(hand);
+  hand.add(new THREE.Mesh(new THREE.SphereGeometry(0.06 * ARM_K, 10, 8), armMat));
+  for (let i = -1; i <= 2; i++) {
+    const f = new THREE.Mesh(limbGeo(0.1 * ARM_K, 0.014 * ARM_K), armMat);
+    f.position.set((i - 0.5) * 0.028 * ARM_K, -0.04 * ARM_K, 0); f.rotation.z = (i - 0.5) * 0.12; hand.add(f);
+  }
   arm.visible = false;
 
-  // Req 9.1–9.4: tay gắn vào bụi `variant.bush`, tính lại khi variant đổi. Không có variant → bụi 3 (mặc định cũ: bên phải).
-  // dir = hướng thò ra (về phía tâm lối đi).
-  let armBase = null, armBush;
+  // Req 9.1–9.7: tay gắn vào bụi `variant.bush`, tính lại khi variant đổi. Không có variant → bụi 3 (mặc định cũ: bên phải).
+  // Vai ngay trên đỉnh tán; hướng vươn d = trục X camera chiếu xuống mặt đất, đổi dấu để chĩa về phía lối đi.
+  const grassTop = (b) => (b.y > 0 ? b.y + 0.95 * b.s : 1.07 * b.s);
+  const shoulderY = (b) => grassTop(b) + 0.12;
+  const ARM_TILT = { 3: -0.4 }; // rotation.x riêng theo bụi (đo bằng script chiếu, mục 19.1)
+  camera.updateMatrixWorld(true);
+  const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  camRight.y = 0; camRight.normalize();
+  const armDir = new THREE.Vector3();
+  let armBase = null, armBush, armS = 1;
   function placeArm(bushIdx) {
     if (bushIdx === armBush && armBase) return;
     armBush = bushIdx;
     const b = (Number.isInteger(bushIdx) ? bushes[bushIdx] : null) ?? bushes[3];
-    const dir = b.x >= CAM1_PATH_X ? -1 : 1;
-    armBase = { x: b.x, s: b.s, dir };
-    arm.position.set(b.x + dir * 0.2 * b.s, b.y + 0.9 * b.s, b.z + 0.1 * b.s);
-    // tay mặc định duỗi về -x; bụi bên trái xoay 180° để duỗi về +x, cộng một góc nhỏ hướng về camera (+z)
-    arm.rotation.y = dir < 0 ? 0.35 : Math.PI - 0.35;
-    // Glowing_Eyes: trong bụi, lùi ra sau chỗ cánh tay (xa camera hơn), cao hơn vai một chút, quay về ống kính
-    _smA.set(b.x, b.y + 1.0 * b.s, b.z);
+    const sgn = b.x >= CAM1_PATH_X ? -1 : 1;
+    armDir.copy(camRight).multiplyScalar(sgn);
+    armS = b.s;
+    // armBase = vai trên đỉnh tán, lệch 0,2s theo d; render cộng thêm d·lerp(0,2; 0,75; e)·s
+    armBase = new THREE.Vector3(b.x + armDir.x * 0.2 * b.s, shoulderY(b), b.z + armDir.z * 0.2 * b.s);
+    arm.position.copy(armBase);
+    arm.rotation.y = Math.atan2(armDir.z, -armDir.x); // trục −x cục bộ (trục vươn) trùng d
+    arm.rotation.x = ARM_TILT[b.i] ?? 0; // nghiêng riêng: bụi 3 gần ống kính, không nghiêng thì trục tay chỉ 57° so với hướng vai → ống kính
+    // Glowing_Eyes: sau vai (ngược d), cao hơn vai 0,1; kéo 0,15s về phía camera rồi quay về ống kính
+    _smA.copy(armBase).addScaledVector(armDir, -0.15 * b.s); _smA.y += 0.1;
     _smB.subVectors(camera.position, _smA).setY(0).normalize();
-    smEyes.position.copy(_smA).addScaledVector(_smB, -0.15 * b.s);
+    smEyes.position.copy(_smA).addScaledVector(_smB, 0.15 * b.s);
     smEyes.lookAt(camera.position);
   }
 
@@ -3375,7 +3390,7 @@ export function createCam1(renderer) {
   const reach = new THREE.Group(); reach.visible = false; camera.add(reach);
   const reachGeo = new THREE.CylinderGeometry(0.04, 0.05, 1, 10); reachGeo.translate(0, 0.5, 0);
   // vật liệu sáp riêng, transparent (opacity 1) + renderOrder 5 để vẽ sau Glowing_Eyes (depthTest:false) và che được mắt
-  const reachMat = armMat.clone(); reachMat.transparent = true;
+  const reachMat = armMat.clone(); reachMat.transparent = true; reachMat.emissiveIntensity = 1;
   const reachArm = new THREE.Mesh(reachGeo, reachMat); reachArm.frustumCulled = false; reach.add(reachArm);
   const bigHand = new THREE.Group(); reach.add(bigHand); // lòng bàn tay quay về ống kính (+z), ngón chỉ lên (+y)
   const palm = new THREE.Mesh(ball, armMat); palm.scale.set(0.05, 0.058, 0.022); bigHand.add(palm);
@@ -3574,7 +3589,8 @@ export function createCam1(renderer) {
       rgeo.attributes.position.needsUpdate = true;
       const e = ease(v);
       arm.visible = !hidden && v > 0.01;
-      arm.position.x = armBase.x + armBase.dir * lerp(0.2, 0.75, e) * armBase.s;
+      arm.position.copy(armBase).addScaledVector(armDir, lerp(0.2, 0.75, e) * armS);
+      armMat.emissiveIntensity = e;
       upper.rotation.z = lerp(-0.1, -1.55, e);
       fore.rotation.z = lerp(0, -0.35, e);
       hand.rotation.z = lerp(0, 0.4, e);
@@ -3707,10 +3723,19 @@ export function createCam2(renderer) {
 
   // cửa gỗ hai bên tường: ô cửa rộng 1 m từ z0 tới z0 + 1; cửa khép hờ xoay 25° lộ hốc tối
   const leafGeo = box(0.05, 2.36, 0.96), knobGeo = new THREE.SphereGeometry(0.035, 8, 6);
-  function door(s, z0, ajar) {
+  // hinged: cánh đóng nhưng nằm trong nhóm bản lề (mép gần camera, z0 + 1) để mở được; trả về nhóm bản lề.
+  function door(s, z0, ajar, hinged = false) {
     const wx = s * HW, zc = z0 + 0.5;
     for (const dz of [-0.05, 1.05]) add(box(0.12, 2.5, 0.1), frameMat, wx - s * 0.04, 1.25, z0 + dz);
     add(box(0.12, 0.12, 1.2), frameMat, wx - s * 0.04, 2.5, zc);
+    if (hinged) {
+      // tọa độ cục bộ = vị trí cánh tĩnh cũ trừ gốc bản lề (wx − s·0,05; z0 + 1); tay nắm ở mép tự do như cửa trái
+      const hinge = new THREE.Group(); hinge.position.set(wx - s * 0.05, 0, z0 + 1); scene.add(hinge);
+      add(leafGeo, doorMat, s * 0.02, 1.2, -0.5, hinge);
+      for (const dy of [0.62, 1.72]) add(box(0.02, 0.8, 0.7), darkWood, -s * 0.01, dy, -0.5, hinge); // pa-nô cánh cửa
+      add(knobGeo, brassMat, -s * 0.03, 1.05, -0.86, hinge);
+      return hinge;
+    }
     if (ajar) {
       const hole = add(new THREE.PlaneGeometry(1.0, 2.44), voidMat, wx - s * 0.006, 1.22, zc); hole.rotation.y = -s * Math.PI / 2;
       // bản lề ở mép gần camera, cánh mở về phía xa để camera nhìn thấy hốc tối
@@ -3723,7 +3748,13 @@ export function createCam2(renderer) {
       add(knobGeo, brassMat, wx - s * 0.08, 1.05, z0 + 0.86);
     }
   }
-  door(-1, -4.6, true); door(1, -7.5, false); door(-1, -11.5, false); door(1, -13.2, true);
+  door(-1, -4.6, true); door(-1, -11.5, false); door(1, -13.2, true);
+  // Cửa phải z −7,5..−6,5 mở được cho Passing_Shadow (design 19.5): rotation.y = +θ đưa mép tự do về −x (vào hành lang),
+  // cùng quy ước s·θ với cửa trái đang hé (s = −1, −25°). Hốc tối chỉ hiện khi cửa hé; đặt trước mặt tường (x = HW − 0,006)
+  // như hốc cửa trái vì tường hành lang là một mặt phẳng liền, đặt sau x = HW sẽ bị tường che.
+  const rightHinge = door(1, -7.5, false, true);
+  const rightVoid = add(new THREE.PlaneGeometry(1.0, 2.36), voidMat, HW - 0.006, 1.18, -7.0);
+  rightVoid.rotation.y = -Math.PI / 2; rightVoid.visible = false;
 
   // tranh lớn có khung
   const artTex = [
@@ -3889,9 +3920,79 @@ export function createCam2(renderer) {
 
   const roamFigure = makeRoamFigure(scene, camera, [0.3, -4.5], 22, renderer, 'mandelaL'); // giữa hành lang
 
+  // ---- Passing_Shadow (Req 27.5, design 19.5): bóng đen đi từ khe cửa trái hé sang cửa phải ----
+  // Không phải Anomaly: không có Visibility, không nhấp nháy (an toàn với Reduced_Flash_Mode), chỉ theo state.passer.t (0–4 s).
+  // Đường đi so với bảng 19.5 đã dời nhẹ để không xuyên vật: P1 bước ra phía lối đi, tránh đầu Rope_Barrier (x −1,81..−1,59;
+  // z −7,1..−4,5). Điểm chờ (1,1; −7,2) cách bản lề phải 1,26 m, ngoài cung quét của cánh (0,96 m) nên cánh mở không xuyên
+  // qua người; từ đó đi sau cánh đang mở 70° vào ô cửa (2,3; −7,2).
+  const PS_H = 1.8;
+  const PS_PATH = [[-2.0, -4.1], [-1.25, -4.2], [0, -5.4], [1.1, -7.2], [2.3, -7.2]].map(([x, z]) => new THREE.Vector2(x, z));
+  const PS_ARC = [0]; for (let i = 1; i < PS_PATH.length; i++) PS_ARC.push(PS_ARC[i - 1] + PS_PATH[i].distanceTo(PS_PATH[i - 1]));
+  const PS_KNOT = [[0, 0.4, 0, 1], [0.4, 2.6, 1, 3], [2.6, 3.2, 3, 4]]; // [t0, t1, điểm đầu, điểm cuối]: mỗi đoạn ease in-out
+  const PS_DOOR = rad(70);
+  const psMat = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: 1, metalness: 0, emissive: 0x000000 });
+  const blacken = (root) => root.traverse((o) => { if (o.isMesh) { o.material = psMat; o.castShadow = false; } });
+  const ps = new THREE.Group(); ps.visible = false; scene.add(ps);
+  const psFallback = createMannequin();
+  psFallback.group.scale.setScalar(PS_H / Math.max(0.01, new THREE.Box3().setFromObject(psFallback.group).max.y));
+  blacken(psFallback.group); ps.add(psFallback.group);
+  let psWalk = null; // (dist) => đặt dáng Walk theo quãng đường
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/rigged/creepy_mannequin.glb')
+    .then((r) => r || tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/creepy_mannequin.glb')).then((src) => {
+    if (!src) return;
+    const g = cloneSkinned(src);
+    const b = new THREE.Box3().setFromObject(g);
+    const s = PS_H / Math.max(0.01, b.max.y - b.min.y);
+    g.scale.setScalar(s);
+    g.position.set(-(b.min.x + b.max.x) / 2 * s, -b.min.y * s, -(b.min.z + b.max.z) / 2 * s);
+    g.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    blacken(g);
+    ps.clear(); ps.add(g);
+    const wc = (src.animations || []).find((c) => c.name === 'Walk');
+    if (!wc) return;
+    let rig = null; g.traverse((o) => { if (o.userData?.walk_speed && !rig) rig = o; });
+    const mixer = new THREE.AnimationMixer(g), act = mixer.clipAction(wc); act.play();
+    const speed = (rig?.userData.walk_speed ?? 0.8) * s, cycle = rig?.userData.walk_cycle ?? wc.duration; // walk-by-distance như createCam5
+    psWalk = (dist) => { act.time = (dist / speed) % cycle; mixer.update(0); };
+  });
+  const _psA = new THREE.Vector2(), _psB = new THREE.Vector2();
+  function psPoint(d, out) { // điểm trên đường gấp khúc ở quãng đường d
+    d = Math.max(0, Math.min(PS_ARC[PS_ARC.length - 1], d));
+    let i = 1; while (i < PS_ARC.length - 1 && PS_ARC[i] < d) i++;
+    const k = (d - PS_ARC[i - 1]) / Math.max(1e-6, PS_ARC[i] - PS_ARC[i - 1]);
+    return out.lerpVectors(PS_PATH[i - 1], PS_PATH[i], k);
+  }
+  function psDist(t) { // quãng đường đã đi tại t
+    for (const [t0, t1, a, b] of PS_KNOT) if (t < t1) return PS_ARC[a] + (PS_ARC[b] - PS_ARC[a]) * ease(Math.max(0, (t - t0) / (t1 - t0)));
+    return PS_ARC[PS_ARC.length - 1];
+  }
+  function psDoor(t) { // 0..1 độ mở cửa phải
+    if (t < 2.2) return 0;
+    if (t < 2.7) return ease((t - 2.2) / 0.5);
+    if (t < 3.2) return 1;
+    if (t < 3.9) return 1 - ease((t - 3.2) / 0.7);
+    return 0;
+  }
+  function updatePasser(p) {
+    const t = p ? p.t : -1;
+    const k = p ? psDoor(t) : 0;
+    rightHinge.rotation.y = PS_DOOR * k;
+    rightVoid.visible = k > 0;
+    const d = p ? psDist(t) : 0;
+    psPoint(d, _psA);
+    ps.visible = !!p && t < 3.2 && _psA.x <= 2.15;
+    if (!ps.visible) return;
+    ps.position.set(_psA.x, 0, _psA.y);
+    // hướng mặt theo tiếp tuyến (lấy hai điểm cách ±0,2 m cho mượt ở góc gấp)
+    psPoint(d + 0.2, _psB); psPoint(d - 0.2, _psA);
+    ps.rotation.y = Math.atan2(_psB.x - _psA.x, _psB.y - _psA.y);
+    psWalk?.(d);
+  }
+
   const cctv = makeCctv(renderer, scene, camera);
   function render(v, t, active, state) {
     setVariant(state === undefined ? (v > 0.01 ? CAM2_DEFAULT_VARIANT : null) : (state?.variant ?? null));
+    updatePasser(state?.passer ?? null);
     const roamFx = roamFigure(state?.roam ?? null);
     if (fig) fig.setOpacity(v);
     if (active) {

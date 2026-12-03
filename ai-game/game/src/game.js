@@ -29,6 +29,12 @@ export const ROAM_MIN = 10, ROAM_MAX = 20, ROAM_DURATION = 5, ROAM_RETRY = 3;
 export const ROAM_APPROACH = 2; // Approach_Phase (Req 15.12)
 export const LUNGE_HIT = 0.2, LUNGE_HOLD = 0.8; // Lunge tổng 1,0 giây (Req 15.13)
 export const ROAM_CAMS = [1, 2, 3, 5];
+// Passing_Shadow ở CAM 2 sau CAM1_Destroyed (Req 27).
+export const PASSER_FIRST = [8, 15];     // Req 27.2
+export const PASSER_EVERY = [20, 40];    // Req 27.3
+export const PASSER_DURATION = 4;        // Req 27.4
+export const PASSER_RETRY = 3;           // Req 27.7
+export const PASSER_DOOR_T = 2.4;        // lúc cửa phải mở hẳn
 
 // Bảng biến thể Anomaly (Req 9.2, 10.3, 11.3, 12.2). Renderer và test dùng chung.
 // CAM 2: điểm sàn [x, z] trong hành lang gallery (camera y≈1,6 nhìn dọc -z), đều nằm trong khung hình.
@@ -169,6 +175,7 @@ export class Game {
     this.cam1 = { destroyed: false, smashT: 0 }; // CAM1_Destroyed + bộ đếm Cam1_Smash (Req 26.1)
     this.turnT = 0; // thời gian của cảnh Wax_Figure quay đầu ở CAM 4
     this.roam = null;
+    this.passer = null; // Passing_Shadow (Req 27)
     this.painting = null;
     this.endReason = null;
     this.watching = null;
@@ -248,8 +255,10 @@ export class Game {
       a.age += dt;
       if (a.seenAt != null && a.caught) a.seenAt += dt;
       // Watch_Time (Req 26.25, 15.35): chỉ cộng khi đang xem camera này; không xét zoom/pan (Req 4.17).
+      // Chỉ tính khi Visibility ≥ VISIBLE_MIN; visOf đọc age đã cộng nên khung đầu vượt ngưỡng được tính.
       if (!a.caught && a.stage == null && this.watching === cam
-        && ((cam === 1 && this.cam1Rules()) || (cam === 4 && this.night === 3))) {
+        && ((cam === 1 && this.cam1Rules()) || (cam === 4 && this.night === 3))
+        && this.visOf(cam, a) >= VISIBLE_MIN) {
         a.watchT = (a.watchT ?? 0) + dt;
       }
       // Anomaly còn chịu luật hạn chót hoặc đang ở một stage thì không bị Lifetime xóa (Req 6.7).
@@ -301,6 +310,9 @@ export class Game {
       else this.tickRoam(dt);
     }
 
+    // Passing_Shadow ở CAM 2 sau CAM1_Destroyed (Req 27).
+    this.tickPasser(dt);
+
     // Chạy sau Fly_Brain để Anomaly vừa bị bắt trong khung này không bị áp luật (Req 13.5).
     this.applyCam1Rule();
     if (this.applyNight3Deadlines()) return;
@@ -345,7 +357,38 @@ export class Game {
       this.emit('brain_lost', { cam: 1 });
     }
     this.cam1 = { destroyed: true, smashT: 0 };
+    // Passing_Shadow (Req 27.2): gọi rng() đúng một lần cho lượt đầu.
+    this.passer = { next: this.uniform(PASSER_FIRST), active: null };
     this.emit('cam1_destroyed', {});
+  }
+
+  uniform([a, b]) { return a + (b - a) * this.rng(); }
+
+  // Passing_Shadow (Req 27): không phải Anomaly, chỉ chạy sau CAM1_Destroyed.
+  tickPasser(dt) {
+    const p = this.passer;
+    if (!p) return;
+    if (p.active) {
+      p.active.t += dt;
+      if (!p.active.door && p.active.t >= PASSER_DOOR_T) {
+        p.active.door = true;
+        this.emit('passer_door', { cam: 2 });
+      }
+      if (p.active.t >= PASSER_DURATION) {
+        p.active = null;
+        this.emit('passer_end', { cam: 2 });
+      }
+      return;
+    }
+    p.next -= dt;
+    if (p.next > 0) return;
+    if (this.anomalies.has(2) || this.roam?.active?.cam === 2) {
+      p.next = PASSER_RETRY; // Req 27.7
+      return;
+    }
+    p.active = { t: 0, door: false };
+    p.next = this.uniform(PASSER_EVERY); // 1 lần rng()
+    this.emit('passer_start', { cam: 2 });
   }
 
   // Luật hạn chót Đêm 3, theo thứ tự cam 5 → 3 → 4. Trả true nếu Night kết thúc.
@@ -610,8 +653,10 @@ export class Game {
     const a = this.anomalies?.get(cam);
     const r = this.roam?.active;
     const cam1 = cam === 1 ? { mode: this.cam1Mode, smashT: this.cam1?.smashT ?? 0, destroyed: !!this.cam1?.destroyed } : {};
+    const cam2 = cam === 2 ? { passer: this.passer?.active ? { t: this.passer.active.t } : null } : {};
     return {
       ...cam1,
+      ...cam2,
       v: a ? (a.stage ? 1 : this.visOf(cam, a)) : 0,
       variant: a?.variant ?? null,
       stage: a?.stage ?? null,

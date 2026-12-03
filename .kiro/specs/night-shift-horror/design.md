@@ -1802,7 +1802,7 @@ Luật CAM 1 gốc áp dụng khi `cam1Rules() = night <= 2 && cam1Mode === 'ori
 #### 15.2 Chèn vào `update(dt)`
 
 1. Bước (3), cạnh `cam4turn`: nếu Anomaly CAM 1 có `stage === 'cam1smash'` thì `cam1.smashT += dt`; khi `smashT >= CAM1_SMASH` gọi `destroyCam1()`.
-2. Bước (4), vòng tuổi: với Anomaly `!caught && stage == null` và `watching === cam`, cộng `a.watchT += dt` khi `(cam === 1 && cam1Rules()) || (cam === 4 && night === 3)`. Không xét zoom/pan (Req 4.17). Đổi camera hoặc rời Monitor_View chỉ làm `watching` khác, `watchT` giữ nguyên.
+2. (thay bởi 19.2: thêm điều kiện Visibility ≥ 0,5) Bước (4), vòng tuổi: với Anomaly `!caught && stage == null` và `watching === cam`, cộng `a.watchT += dt` khi `(cam === 1 && cam1Rules()) || (cam === 4 && night === 3)`. Không xét zoom/pan (Req 4.17). Đổi camera hoặc rời Monitor_View chỉ làm `watching` khác, `watchT` giữ nguyên.
 3. Miễn Lifetime: thay `night3Deadline(cam)` bằng `deadlineOf(cam, a)`: trả hạn của luật Đêm 3 như cũ, hoặc `CAM1_DEADLINE` khi `cam === 1 && cam1Rules() && !a.caught`. Anomaly có hạn không bị xóa theo Lifetime (Req 6.7).
 4. Bước (8): thêm `applyCam1Rule()` ngay trước `applyNight3Deadlines()`: nếu `cam1Rules()`, Anomaly CAM 1 `!caught && stage == null` và `(a.age >= CAM1_DEADLINE || a.watchT >= WATCH_DEADLINE)` → `stage='cam1smash'`, `cam1.smashT = 0`, emit `cam1_smash {cam:1}`. Vì `stage` khác `null` sau lần đầu, Anomaly vào stage tối đa một lần.
 5. Trong `applyNight3Deadlines`, điều kiện CAM 4 đổi thành `a.age >= CAM4_DEADLINE || a.watchT >= WATCH_DEADLINE` (Req 15.35).
@@ -1961,3 +1961,226 @@ Các test Đêm 3 đặt `spawnTimer = 1e9` (`prop-08`–`prop-13`, helper `nigh
 *For any* `night ∈ {1,2,3}`, mọi seed của `mulberry32` và mọi chuỗi `tick(dt)` ngắn (dt ≤ 0,1), ngay sau mỗi sự kiện `spawn` (lượt sinh thành công) trong khung đó, `spawnTimer` nằm trong `[5, 10]` khi `night = 3` và trong `[0,8 × interval, 1,2 × interval]` khi `night ∈ {1,2}` (`interval` 30 hoặc 22). Khi lượt sinh bị hoãn (không có sự kiện `spawn` trong khung mà `spawnTimer` vừa ≤ 0), `spawnTimer = 3`.
 
 **Validates: Requirements 6.2, 6.3, 22.2**
+
+### 19. (mới – đợt 10) Cánh tay CAM 1 rõ hơn, Watch_Time theo Visibility, tiếng cổng, Passing_Shadow CAM 2
+
+Thực hiện Req 9.5–9.7, 15.35, 15.36, 19.11, 20.1, 22.2, 22.4, 22.5, 26.2, 26.7, 26.25, 26.26, Req 27, Req 6.8, 6.10, 7.7, 8.7. Khi mâu thuẫn với mục 15, mục này là bản hiện hành. File sửa: `src/game.js` (19.2, 19.4), `src/world3d.js` (19.1, 19.5), `src/main.js` (19.3, 19.6), `src/music.js` không đổi.
+
+#### 19.1 Cánh tay CAM 1 to và rõ hơn (`world3d.js`, chỉ Cam1_Mode original)
+
+Đo đạc ở đợt nghiên cứu: với bụi cây phải 3, 4, 5 và bồn cây 7, cánh tay hiện tại chỉ dài 4–6 px trên khung 384×216 vì nó chĩa gần như thẳng vào ống kính. Sửa ba điểm: kích thước, độ sáng và hướng vươn.
+
+**Kích thước.** Thêm `const ARM_K = 1.6` trong `createCam1`, nhân mọi kích thước và offset của cánh tay:
+
+| Phần | Hiện tại | Mới (×1,6) |
+|---|---|---|
+| Cánh tay trên | `limbGeo(0.55, 0.05)` | `limbGeo(0.88, 0.08)` |
+| Cẳng tay | `limbGeo(0.5, 0.043)` tại y −0,55 | `limbGeo(0.8, 0.069)` tại y −0,88 |
+| Bàn tay | cầu r 0,06 tại y −0,5 | cầu r 0,096 tại y −0,8 |
+| 4 ngón | `limbGeo(0.1, 0.014)` | `limbGeo(0.16, 0.022)`, offset ×1,6 |
+
+**Độ sáng.** `armMat` giữ màu `0xd8d6cf`, roughness 0,5, thêm `emissive: 0x3a3a36` và mỗi frame đặt `armMat.emissiveIntensity = e` (`e` là Visibility đã ease như hiện tại). Khi V = 0 tay vẫn vô hình vì `arm.visible = false` ở `v <= 0.01`. Trong Cam1_Smash, `reachMat`
+(clone của `armMat`) đặt `emissiveIntensity = 1`.
+
+**Độ cao vai theo bụi cây.** Vai đặt ngay trên đỉnh tán để cánh tay không chìm trong cỏ:
+
+```js
+const grassTop = (b) => b.y > 0
+  ? b.y + 0.95 * b.s      // bồn cây: đáy 0,6, s 0,8 → đỉnh ≈ 1,36
+  : 1.07 * b.s;           // bụi rào: đáy 0, cao ≈ 1,07 m × s
+const shoulderY = (b) => grassTop(b) + 0.12;
+```
+
+**Hướng vươn theo không gian màn hình.** Bỏ cách chọn hướng theo trục X thế giới. Một lần sau khi tạo camera:
+
+```js
+const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+camRight.y = 0; camRight.normalize();           // trục X camera chiếu xuống mặt đất
+```
+
+Với mỗi bụi cây: `sgn = b.x >= CAM1_PATH_X ? -1 : 1` (vươn về phía lối đi), `d = camRight.clone().multiplyScalar(sgn)`. `placeArm` đặt `armBase = (b.x + d.x·0.2s, shoulderY(b), b.z + d.z·0.2s)` và `arm.rotation.y = Math.atan2(d.z, -d.x)` để trục −x cục bộ của `arm` (trục vươn hiện tại) trùng `d`. Trong `render`, thay dòng `arm.position.x = armBase.x + dir*lerp(...)` bằng `arm.position.copy(armBase).addScaledVector(d, lerp(0.2, 0.75, e) * s)`. Các góc khớp giữ như cũ: `upper.rotation.z` −0,1 → −1,55, `fore` 0 → −0,35, `hand` 0 → 0,4. `updateSmash` vẫn đọc vị trí thế giới của vai từ `arm` và bàn tay từ `hand`, nên Cam1_Smash không cần sửa.
+
+**Glowing_Eyes.** Vẫn gắn với bụi cây đang chọn nhưng phải nằm sau vai: `smEyes.position = shoulder − d·0.15s + (0, 0.1, 0)`, sau đó kéo 0,15s về phía camera và `lookAt(camera)` như hiện tại.
+
+**Kiểm bằng script Node tạm (bắt buộc).** Dựng camera thật (pos (−6,5; 5,2; 5,5), lookAt (2,5; 1,8; −6), fov 52), dựng `arm` cho cả 8 bụi cây ở `e = 1`, `updateMatrixWorld`, chiếu vai và đầu ngón tay ra màn hình. Yêu cầu với từng bụi cây:
+
+| Tiêu chí | Ngưỡng |
+|---|---|
+| Độ dài vai → đầu ngón, khung 384×216 | ≥ 12 px |
+| Như trên, khung 1280×720 | ≥ 40 px |
+| Góc giữa đoạn chiếu và phương ngang màn hình | ≤ 30° |
+| Góc giữa trục tay và vector vai → ống kính | ≥ 60° |
+
+Bụi cây nào trượt thì chỉnh `ARM_K`, độ cao vai hoặc thêm độ nghiêng `rotation.x` riêng cho bụi đó rồi chạy lại. Đạt xong xóa script. Cam1_Mode hidden (Garden_Figure) không đổi.
+
+#### 19.2 Watch_Time chỉ tính khi Anomaly đủ rõ (`game.js`)
+
+Trong vòng tuổi của `update(dt)`, sau `a.age += dt`, thêm điều kiện Visibility vào nhánh cộng `watchT`:
+
+```js
+a.age += dt;
+if (!a.caught && a.stage == null && this.watching === cam
+    && ((cam === 1 && this.cam1Rules()) || (cam === 4 && this.night === 3))
+    && this.visOf(cam, a) >= VISIBLE_MIN) {
+  a.watchT += dt;
+}
+```
+
+`visOf(cam, a)` dùng sẵn công thức hiện tại (`min(1, age)` cho CAM 4 move/swap, ngược lại `anomalyVisibility(age)`), `VISIBLE_MIN = 0.5`. Vì `visOf` đọc `age` đã cộng, khung đầu tiên vượt ngưỡng được tính.
+
+Ngưỡng chính xác của `anomalyVisibility` (`c` là `age` trong chu kỳ): `c < 1` → `v = c`, nên `v ≥ 0,5` khi `c ≥ 0,5`; `4,5 ≤ c < 5,5` → `v = 5,5 − c`, nên `v ≥ 0,5` khi `c ≤ 5,0`; giữa hai đoạn `v = 1`.
+
+Ví dụ: người chơi xem liên tục từ lúc sinh. Watch_Time cộng từ `age` 0,5 tới 5,0 (4,5 s), bỏ qua 5,0–6,5 (Visibility < 0,5), cộng tiếp 6,5–7,0. `watchT` đạt 5 lúc `age = 7,0` thay cho 5,0 như trước.
+
+Test bị ảnh hưởng: các ví dụ Watch_Time trong `game.test.mjs` (xem 3 s rồi 2 s) phải tính lại mốc thời gian, và mô hình tham chiếu trong `prop-16`, `prop-17` phải thêm cùng điều kiện Visibility.
+
+#### 19.3 Tiếng cổng khi Anomaly CAM 1 xuất hiện (`main.js`)
+
+Game_Logic không đổi: sự kiện `spawn {cam, variant}` hiện có đã phát đúng một lần mỗi lượt sinh, đáp ứng Req 22.4. Trong handler `game.emit` (~l.613):
+
+```js
+if (ev === 'spawn' && d.cam === 1 && game.cam1Rules()) {
+  music.micro.play(TRACKS.gate_rattle ? 'gate_rattle' : 'creak_a',
+    { route: 'spatial', pos: [-3, 1, -6], gain: 0.25 });
+}
+```
+
+`music.micro.play` không có danh sách fallback và im lặng khi `!TRACKS[id]`, nên chọn id ngay trong `main.js`. Route `'spatial'` đi qua panner vào `bus.spatial`, theo thanh Ambience. Không phát ở Cam1_Mode hidden và ở Đêm 3 (`cam1Rules()` false), cũng không phát sau CAM1_Destroyed (CAM 1 không hoạt động nên không có `spawn`). Khi Pause hoặc tab ẩn, `micro.play` tự bỏ qua.
+
+#### 19.4 Passing_Shadow: Game_Logic (`game.js`)
+
+Hằng số:
+
+```js
+export const PASSER_FIRST = [8, 15];     // Req 27.2
+export const PASSER_EVERY = [20, 40];    // Req 27.3
+export const PASSER_DURATION = 4;        // Req 27.4
+export const PASSER_RETRY = 3;           // Req 27.7
+export const PASSER_DOOR_T = 2.4;        // lúc cửa phải mở hẳn
+```
+
+Trạng thái `this.passer = null | { next: number, active: null | { t: number, door: boolean } }`.
+
+| Chỗ | Thay đổi |
+|---|---|
+| `destroyCam1()` | `passer = { next: uniform(PASSER_FIRST), active: null }`, gọi `rng()` đúng 1 lần |
+| `resetNightState()` | `passer = null` |
+| `update(dt)` | gọi `tickPasser(dt)` sau `tickRoam`, trước `applyCam1Rule` |
+| `feedState(2)` | thêm `passer: passer?.active ? { t: passer.active.t } : null` |
+| `report`, `toggleBrain` | không đổi |
+
+`uniform([a, b]) = a + (b − a) * this.rng()`.
+
+```js
+tickPasser(dt) {
+  const p = this.passer;
+  if (!p) return;
+  if (p.active) {
+    p.active.t += dt;
+    if (!p.active.door && p.active.t >= PASSER_DOOR_T) {
+      p.active.door = true; this.emit('passer_door', { cam: 2 });
+    }
+    if (p.active.t >= PASSER_DURATION) {
+      p.active = null; this.emit('passer_end', { cam: 2 });
+    }
+    return;
+  }
+  p.next -= dt;
+  if (p.next > 0) return;
+  if (this.anomalies.has(2) || this.roam?.active?.cam === 2) {
+    p.next = PASSER_RETRY;                      // Req 27.7
+    return;
+  }
+  p.active = { t: 0, door: false };
+  p.next = uniform(PASSER_EVERY);               // 1 lần rng()
+  this.emit('passer_start', { cam: 2 });
+}
+```
+
+Hệ quả:
+
+- Passing_Shadow không phải Anomaly: không nằm trong `anomalies`, không chiếm Free_Camera, không tính Max_Concurrent, không có Visibility, Watch_Time hay Lifetime.
+- `report(2)` không có nhánh cho Passing_Shadow. Báo cáo CAM 2 trong lúc đi qua mà không có Anomaly báo được thì rơi vào nhánh sẵn có: `false_report`, Paralysis 5 s, `reported` không đổi (Req 27.9).
+- Fly_Brain đã gắn ở CAM 2 vẫn gắn, không phát `brain` vì không có Anomaly để bắt (Req 27.10).
+- `checkEnd` chuyển sang win/lose làm `update` dừng, nên một lượt đang chạy không phát `passer_end`; `startNight` gọi `resetNightState` xóa `passer`.
+- Pause: `update` return sớm, `t` và `next` đứng yên (Req 20.1).
+- Night không có CAM1_Destroyed: `passer` luôn `null`, không gọi thêm `rng()`, nên chuỗi `rng()` và mọi test `seq(...)` hiện có giữ nguyên.
+
+Debug: `#…&cam1=destroyed&passer=1` (chỉ Đêm 1–2): `debugBoot` gọi `destroyCam1()` rồi đặt `game.passer.next = 0`, lượt đầu chạy ở frame kế.
+
+#### 19.5 Passing_Shadow: rendering CAM 2 (`world3d.js`, `createCam2`)
+
+**Cửa phải mở được.** Hiện `door(1, −7.5, false)` là tấm cánh tĩnh `box(0.05, 2.36, 0.96)` tại `(wx − 0.03, 1.2, z0 + 0.5)` kèm 2 panel và tay nắm. Đổi sang cấu trúc bản lề như cửa trái `door(−1, −4.6, true)`:
+
+- Nhóm `rightHinge` tại `(HW − 0.05, 0, z0 + 1) = (2.15, 0, −6.5)`; cánh, panel và tay nắm thành con của nhóm, dịch `z −0.5` (cánh trải từ z −6,5 tới −7,5).
+- Góc mở tối đa 70°, cánh quay vào phía hành lang (−x) để camera thấy rõ khe cửa. Với bản lề ở đầu z −6,5 và cánh nằm ở −z cục bộ, `rotation.y = +θ` đưa mép tự do về −x; khi code, đối chiếu dấu với cửa trái đang hé 25° và chọn dấu cho mép tự do đi về −x.
+- Mặt phẳng `voidMat` phía sau khung cửa (x ≈ 2,22, z −7,5..−6,5, cao 2,36) chỉ `visible` khi góc > 0.
+
+**Dòng thời gian theo `t = state.passer.t`** (mọi đoạn ease in-out):
+
+| `t` (s) | Nhân vật | Cửa phải |
+|---|---|---|
+| 0–0,4 | hiện ở khe cửa trái hé (x −2,0; z −4,1), bước ra | đóng |
+| 0,4–2,6 | đi qua waypoint (0; −5,4) tới (1,7; −6,8) | đóng tới 2,2, mở dần 2,2–2,7 |
+| 2,6–3,2 | đi vào ô cửa (2,3; −7,0); `visible = false` khi x > 2,15 | mở 70° |
+| 3,2–3,9 | ẩn | đóng dần |
+| ≥ 3,9 | ẩn | đóng |
+
+`PASSER_DOOR_T = 2.4` rơi giữa pha mở cửa, nên tiếng `creak_b` (19.6) khớp với lúc cánh đang chuyển động.
+
+**Nhân vật.** Nạp `rigged/creepy_mannequin.glb` như `createCam5` (fallback `createMannequin()`), clone, scale cho cao 1,8 m. Thay mọi material bằng một `MeshStandardMaterial({ color: 0x0b0b0b, roughness: 1, metalness: 0, emissive: 0x000000 })` để thành bóng đen. Hướng mặt theo tiếp tuyến đường đi. Bước đi dùng mẫu walk-by-distance của `createCam5`: `action.time = (dist / userData.walk_speed) % userData.walk_cycle`, rồi `mixer.update(0)`. Khi `state.passer == null`: nhân vật ẩn, cửa đóng, void ẩn.
+
+**Kiểm bằng script Node tạm (bắt buộc).** Camera thật (pos (0; 1,6; 2,2), lookAt (0; 1,25; −18), fov 60). Lấy mẫu `t` mỗi 0,05 s, chiếu đỉnh đầu và gót chân. Yêu cầu: trong tổng ≥ 2 s của lượt đi, chiều cao hình chiếu ≥ 35 px trên 384×216 và ≥ 115 px trên 1280×720, toàn thân trong khung (|ndc| < 0,95), và không bị che hoàn toàn (raycast tới đầu, ngực, chân) bởi tượng hiệp sĩ (x 1,72; z −2,2), Rope_Barrier (1,7; −12,0), (−1,7; −5,8), tủ trưng bày (x ≈ 1,92; z −5,25..−3,95) hay ghế (−1; −7,0). Sương mù 4,2–32,2 không ảnh hưởng ở khoảng cách này. Trượt thì dời waypoint hoặc điểm cuối, chạy lại, đạt xong xóa script. Lưu ý Mandela_L roam ở [0,3; −4,5]: Passing_Shadow không chạy khi Roaming_Scare ở CAM 2 (19.4), nên không chồng hình.
+
+#### 19.6 `main.js`
+
+- Handler `game.emit`: `passer_door` → `music.micro.play('creak_b', { gain: 0.5 })` (không truyền `route`, nên đi `bus.entity` theo thanh Effects). `passer_start` và `passer_end` không có Toast, không âm thanh riêng.
+- `debugBoot` (~l.1173): sau nhánh `cam1=destroyed`, nếu `passer=1` và `night <= 2` thì `game.passer.next = 0`. Thiếu `cam1=destroyed` thì bỏ qua tham số.
+- Pause, tab ẩn: Game_Logic dừng và `micro.play` tự bỏ qua, không cần code riêng.
+
+#### 19.7 Correctness Properties bổ sung
+
+#### Property 25: Watch_Time chỉ tăng khi Visibility ≥ 0,5 (file `tests/prop-25-watch-visibility.test.mjs`)
+
+*For any* seed, Night và chuỗi `setWatching`/`tick(dt)`/pause, mỗi bước mà `watchT` của một Anomaly tăng thì sau `a.age += dt` có `visOf(cam, a) >= 0.5`, `watching === cam`, `stage == null`, `!caught` và luật camera đang áp dụng (CAM 1 với `cam1Rules()`, CAM 4 ở Đêm 3); ngược lại `watchT` giữ nguyên; `watchT` khớp mô hình tham chiếu cộng `dt` đúng ở các bước đó, và Anomaly vào stage phá hủy khi `watchT` đạt 5 hoặc `age` đạt hạn, điều nào trước.
+
+**Validates: Requirements 26.25, 15.35, 22.2, 22.4**
+
+#### Property 26: Lịch và tính cô lập của Passing_Shadow (file `tests/prop-26-passing-shadow.test.mjs`)
+
+*For any* seed, Night 1–2 và chuỗi thao tác (tick, setWatching, report, toggleBrain, pause): `passer` là `null` cho tới khi có `cam1_destroyed`; lượt đầu bắt đầu sau `cam1_destroyed` một khoảng trong [8, 15] s cộng các lần hoãn; khoảng giữa hai `passer_start` liên tiếp nằm trong [20, 40] s cộng các lần hoãn 3 s; mỗi lượt dài đúng 4 s (sai số một `dt`) với đúng một `passer_start`, một `passer_door`, một `passer_end`; không `passer_start` nào xảy ra khi CAM 2 có Anomaly hoặc Roaming_Scare; `report(2)` trong lượt mà CAM 2 không có Anomaly báo được trả `false_report`, đặt Paralysis 5 s và không đổi `reported`; Fly_Brain đã gắn ở CAM 2 vẫn gắn và không có sự kiện `brain` do Passing_Shadow; `anomalies`, `armed` và `spawnTimer` không bị lượt đi ảnh hưởng. *For any* Night không có `cam1_destroyed`, `passer` luôn `null` và chuỗi `rng()` trùng với code trước đợt 10; `startNight` luôn đặt `passer = null`.
+
+**Validates: Requirements 27.1, 27.2, 27.3, 27.4, 27.7, 27.8, 27.9, 27.10, 27.11, 6.8, 7.7, 8.7, 22.5**
+
+#### 19.8 Kế hoạch kiểm thử, file và rủi ro
+
+Property 25–26 dùng fast-check `numRuns: 100`, dòng đầu `// Feature: night-shift-horror, Property N: <tiêu đề>`, mỗi property một test.
+
+Test hiện có phải sửa:
+
+| File | Thay đổi |
+|---|---|
+| `tests/game.test.mjs` các ví dụ Watch_Time (xem 3 s rồi 2 s) | tính lại theo 19.2: mốc 5 s Watch_Time rơi vào `age` 7,0 khi xem từ lúc sinh; đổi thời điểm bắt đầu xem hoặc kỳ vọng |
+| `tests/prop-16-watch-time.test.mjs` | mô hình tham chiếu thêm điều kiện `visOf(cam, a) >= 0.5` |
+| `tests/prop-17-first-of-single.test.mjs` | như trên, nếu mô hình tự tính `watchT` |
+| `tests/prop-14-*` | snapshot thêm `passer` |
+
+Test ví dụ mới (`game.test.mjs`): `passer_start` đầu tiên trong [8, 15] s sau `destroyCam1()`; hoãn 3 s khi CAM 2 có Anomaly; `passer_door` lúc `t` 2,4; pause giữa lượt không đổi `t`; thắng giữa lượt không phát `passer_end`, Night sau `passer === null`; `spawn` CAM 1 phát đúng một lần mỗi lượt sinh.
+
+Kiểm thủ công: `#night=1&scene=monitor&cam=1` (cánh tay ở các bụi cây phải 3, 4, 5 và bồn cây 7 dễ thấy ở 384×216 và 1280×720; tiếng cổng khi Anomaly sinh, theo thanh Ambience); `#night=1&scene=monitor&cam=2&cam1=destroyed&passer=1` (bóng đi từ cửa trái sang cửa phải, cửa mở và đóng, `creak_b` theo thanh Effects; báo cáo trong lúc đi bị Paralysis); Pause giữa lượt.
+
+File sửa:
+
+| File | Mục |
+|---|---|
+| `src/game.js` | 19.2 điều kiện Visibility; 19.4 hằng số `PASSER_*`, `passer`, `tickPasser`, `feedState(2).passer` |
+| `src/world3d.js` | 19.1 `ARM_K`, `armMat` emissive, `grassTop`, hướng `camRight`; 19.5 bản lề cửa phải, void, nhân vật bóng đen |
+| `src/main.js` | 19.3 tiếng cổng; 19.6 `creak_b`, debug `passer=1` |
+| `tests/prop-25-watch-visibility.test.mjs`, `tests/prop-26-passing-shadow.test.mjs` | mới |
+| `tests/game.test.mjs`, `prop-14`, `prop-16`, `prop-17` | sửa như bảng trên |
+
+Rủi ro:
+
+- Bóng `0x0b0b0b` có thể chìm vào nền hành lang tối. Nếu không đọc được hình, tăng nhẹ đèn hành lang gần đường đi hoặc đổi màu sang `0x1a1a1a`; ưu tiên đổi màu vì không ảnh hưởng các Anomaly khác trên CAM 2.
+- Emissive của cánh tay có thể trông như phát sáng. Nếu vậy giảm `emissive` xuống `0x26261f` hoặc giới hạn `emissiveIntensity = 0.7·e`. Kích thước không đổi nên không cần chạy lại script đo 19.1, chỉ kiểm bằng mắt.
+- Dấu góc bản lề cửa phải dễ sai. Kiểm bằng `#…&passer=1` và đối chiếu với cửa trái; sai dấu thì cánh xuyên tường phải.

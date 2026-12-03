@@ -13,6 +13,7 @@ import {
 } from './game.js';
 import { Sfx } from './audio.js';
 import { AudioDirector, NIGHT_BED } from './music.js';
+import { TRACKS } from './audio_tracks.js';
 import { ENDINGS, drawEnding } from './endings.js';
 import { NOTEBOOK_PAGES } from './notebook.js';
 import { STAFF_PHOTOS, resolveStaffPhoto, nightReveal } from './story.js';
@@ -633,6 +634,12 @@ game.emit = (type, d) => {
   } else if (type === 'reported') { sfx.report(); toast(`Report logged (${game.reported}/${game.cfg.need})`); }
   else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6 * flashScale(); toast('Nothing there! System frozen for 5 seconds'); } // cả khi d.roam
   else if (type === 'brain_lost') { sfx.error(); toast(`Fly brain lost on CAM ${d.cam}`, 3000); if (d.cam === 1) brainLost1At = elapsed; } // Req 8.12, 8.15
+  else if (type === 'spawn') {
+    // Req 26.26: Anomaly CAM 1 xuất hiện → tiếng cổng/kẽo kẹt xa ngoài sân (không gian, nhỏ), không Toast.
+    if (d.cam === 1 && game.cam1Rules()) music.micro?.play(TRACKS.gate_rattle ? 'gate_rattle' : 'creak_a', { route: 'spatial', pos: [-3, 1, -6], gain: 0.25 });
+  }
+  else if (type === 'passer_door') music.micro?.play('creak_b', { gain: 0.5 }); // Req 27.6: cửa sau hành lang CAM 2 (bus entity)
+  // passer_start / passer_end: không Toast, không âm thanh (Req 27.12).
   else if (type === 'cam1_smash') { if (game.watching === 1) sfx.lensHit(); } // Req 26.8: tiếng va vào ống kính khi đang xem CAM 1
   else if (type === 'cam1_destroyed') {
     // Req 26.8: kính vỡ + impact; fx.noise giảm 3,3/giây nên về 0 trong ~0,3 giây (≤ 1 giây).
@@ -1179,6 +1186,11 @@ function debugBoot() {
       game.cam1.smashT = 0;
       cam1Smash = true;
     }
+  }
+  // passer=1: Corridor_Passer chạy ngay (chỉ sau cam1=destroyed, Đêm 1–2; destroyCam1 tạo game.passer).
+  if (p.get('passer') === '1') {
+    if (game.passer && game.night <= 2) game.passer.next = 0;
+    else console.warn('[debug] passer=1 cần cam1=destroyed và night=1|2');
   }
   $('#night').textContent = `NIGHT ${game.night}`;
   activeCam = Number(p.get('cam') || 1);
