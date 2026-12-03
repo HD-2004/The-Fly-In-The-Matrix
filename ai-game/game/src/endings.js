@@ -63,8 +63,8 @@ function drawBe1Face(ctx, cx, cy, size) {
   ctx.fillStyle = f; ctx.fillRect(-size, -size, size * 2, size * 2);
   ctx.restore();
 }
-// Video be1_face.webm (đã xóa nền, VP9 có kênh alpha, có tiếng; từ 0,5s để giữ tiếng hét; mép trên mờ dần để giấu chỗ cụt trán) thay cho ảnh mặt: phát từ 0,5s, phình to
-// giống mặt cũ rồi kín màn hình; nhiễu, rung và viền đỏ giữ nguyên. Video lỗi thì quay về ảnh/mặt vẽ, 2,6s.
+// Video be1_face.webm (đã xóa nền, VP9 có kênh alpha, có tiếng; từ 0,5s để giữ tiếng hét; mép trên mờ dần để giấu chỗ cụt trán) thay cho ảnh mặt: phát từ 0,5s, hiện dần
+// trong 0,5s ở kích thước kín màn hình; nhiễu, rung và viền đỏ giữ nguyên. Video lỗi thì quay về ảnh/mặt vẽ, 2,6s.
 const BE1_VIDEO_START = 0.5, BE1_VIDEO_MAX = 11;
 const be1Vid = typeof document !== 'undefined' ? document.createElement('video') : null;
 let be1VidStarted = false;
@@ -98,9 +98,12 @@ function drawBe1(ctx, t) {
   const size = 60 + e * e * e * 430;
   const shake = Math.sin(t * 90) * 6 * e;
   if (be1VidOk() && be1Vid.readyState >= 2) {
-    const k = size / 490; // 1 = kín màn hình
+    // hiện dần (fade in) 0,5s ở kích thước kín màn hình, không phóng to từ xa;
     // hạ video xuống 9%: mép trên (đã làm mờ dần) chìm vào bóng tối, không lộ đường cắt trán
-    ctx.drawImage(be1Vid, W / 2 + shake - (W * k) / 2, H / 2 + 30 * (1 - k) - (H * k) / 2 + H * 0.09 * k, W * k, H * k);
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (t - BE1_VIDEO_START) / 0.5);
+    ctx.drawImage(be1Vid, shake, H * 0.09, W, H);
+    ctx.restore();
   } else if (be1Face.complete && be1Face.naturalWidth) drawBe1Face(ctx, W / 2 + shake, H / 2 + 30, size);
   else drawFace(ctx, W / 2 + shake, H / 2 + 30, size, t);
   const g = ctx.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 800);
