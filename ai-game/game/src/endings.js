@@ -39,7 +39,7 @@ export function drawEnding(ctx, kind, t, assets) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  if (kind === 'be1') return drawBe1(ctx, t);
+  if (kind === 'be1') return drawBe1(ctx, t, assets);
   else if (kind === 'be2') drawBe2(ctx, t, assets);
   else if (kind === 'be3') drawBe3(ctx, t, assets);
   else drawGood(ctx, t);
@@ -80,20 +80,28 @@ if (be1Vid) {
   } else be1Vid.src = url;
 }
 const be1VidOk = () => be1Vid && !be1Vid.failed;
-function drawBe1(ctx, t) {
+// Đỏ chớp nháy thay cho gạch nhiễu trắng: mỗi nhịp (0,1s; Reduced_Flash 0,34s → ≤ 3 lần/giây)
+// lấy một độ đỏ ngẫu nhiên cố định theo nhịp; Reduced_Flash giảm một nửa độ sáng.
+function redFlicker(ctx, t, amount, assets) {
+  const reduced = !!(assets && assets.reducedFlash);
+  const step = Math.floor(t / (reduced ? 0.34 : 0.1));
+  const v = rng(step * 7 + 3)();
+  const a = (v > 0.7 ? 0.45 : v * 0.25) * amount * flashK(assets);
+  ctx.fillStyle = `rgba(170,0,0,${a})`; ctx.fillRect(0, 0, W, H);
+}
+function drawBe1(ctx, t, assets) {
   if (t < BE1_VIDEO_START) {
     if (be1VidStarted) { be1VidStarted = false; be1Vid.pause(); be1Vid.currentTime = 0; } // cảnh mới bắt đầu lại
     // "Look": màn hình gần như bình thường, chỉ tối dần — người chơi vẫn tưởng là màn hình tắt thường
     ctx.fillStyle = `rgba(10,10,10,${Math.min(1, t * 2)})`; ctx.fillRect(0, 0, W, H);
-    staticNoise(ctx, Math.floor(t * 30), 40, 0.08); // nhiễu rất nhẹ, "lời giải thích bình thường có vẻ đủ"
+    redFlicker(ctx, t, 0.25, assets); // đỏ chớp rất nhẹ, "lời giải thích bình thường có vẻ đủ"
     return false;
   }
   if (be1VidOk() && !be1VidStarted) {
     be1VidStarted = true; be1Vid.currentTime = 0; be1Vid.muted = false;
     be1Vid.play().catch(() => { be1Vid.muted = true; be1Vid.play().catch(() => { be1Vid.failed = true; }); });
   }
-  // "Delay -> Reveal": từ 0,5s, nhiễu tăng dần và khuôn mặt xuất hiện — chứng minh lời giải thích bình thường không đủ
-  staticNoise(ctx, Math.floor(t * 30), 200, 0.35);
+  // "Delay -> Reveal": từ 0,5s, khuôn mặt xuất hiện — chứng minh lời giải thích bình thường không đủ
   const e = Math.min(1, (t - 0.5) / 0.7);
   const size = 60 + e * e * e * 430;
   const shake = Math.sin(t * 90) * 6 * e;
@@ -109,6 +117,7 @@ function drawBe1(ctx, t) {
   const g = ctx.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 800);
   g.addColorStop(0, 'rgba(139,0,0,0)'); g.addColorStop(1, 'rgba(139,0,0,0.65)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  redFlicker(ctx, t, 1, assets); // đỏ chớp nháy phủ lên mặt
   if (!be1VidOk()) return t >= ENDINGS.be1.duration;
   return be1Vid.ended || t >= BE1_VIDEO_MAX;
 }
