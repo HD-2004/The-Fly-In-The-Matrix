@@ -63,7 +63,7 @@ function drawBe1Face(ctx, cx, cy, size) {
   ctx.fillStyle = f; ctx.fillRect(-size, -size, size * 2, size * 2);
   ctx.restore();
 }
-// Video be1_face.webm (đã xóa nền, VP9 có kênh alpha, có tiếng) thay cho ảnh mặt: phát từ 0,5s, phình to
+// Video be1_face.webm (đã xóa nền, VP9 có kênh alpha, có tiếng; chỉ giữ đoạn 6,5–10s thấy trọn đầu) thay cho ảnh mặt: phát từ 0,5s, phình to
 // giống mặt cũ rồi kín màn hình; nhiễu, rung và viền đỏ giữ nguyên. Video lỗi thì quay về ảnh/mặt vẽ, 2,6s.
 const BE1_VIDEO_START = 0.5, BE1_VIDEO_MAX = 11;
 const be1Vid = typeof document !== 'undefined' ? document.createElement('video') : null;
@@ -71,7 +71,13 @@ let be1VidStarted = false;
 if (be1Vid) {
   Object.assign(be1Vid, { preload: 'auto', playsInline: true });
   be1Vid.onerror = () => { be1Vid.failed = true; };
-  be1Vid.src = import.meta.env.BASE_URL + 'assets/video/be1_face.webm';
+  // Tải trọn file (~0,8 MB) vào bộ nhớ trước để lúc phát không phải chờ mạng → tiếng không bị khựng.
+  const url = import.meta.env.BASE_URL + 'assets/video/be1_face.webm';
+  if (typeof fetch === 'function' && typeof URL !== 'undefined' && URL.createObjectURL) {
+    fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((b) => { be1Vid.src = URL.createObjectURL(b); be1Vid.load(); })
+      .catch(() => { be1Vid.src = url; });
+  } else be1Vid.src = url;
 }
 const be1VidOk = () => be1Vid && !be1Vid.failed;
 function drawBe1(ctx, t) {
