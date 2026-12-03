@@ -2644,9 +2644,13 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   swapToGlb(tall, 2.4);
   tall.group.visible = false; scene.add(tall.group);
 
-  // ---- Painting_Woman (Req 14.2, 14.3, 14.5): tranh xuất hiện trên tường sau lưng ghế, ẩn mặc định ----
+  // ---- Painting_Woman → Door_Ghost: ma mở cửa phòng bảo vệ và lao vào (Req 14.2, 14.3) ----
+  // Đặt group tại vị trí cửa (z=2.7) thay vì treo trên tường sau.
+  // Khung tranh ẩn đi; ghost lao từ cửa thẳng vào camera.
   const pw = makePaintingWoman();
-  pw.group.position.set(-1.5, 1.6, 2.74); pw.group.rotation.y = Math.PI; // mặt tranh nhìn vào phòng
+  // Ma đứng sau cửa (z=2.7), không phải trên tường; mặt khung tranh ẩn.
+  pw.group.position.set(0, 1.6, 2.72); pw.group.rotation.y = Math.PI;
+  pw.group.visible = false; // ẩn khung tranh — ghost là mesh riêng
   scene.add(pw.group);
   scene.add(pw.fig); // người phụ nữ là mesh riêng để bước ra khỏi khung và lao tới camera
 

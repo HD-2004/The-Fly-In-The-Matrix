@@ -81,7 +81,7 @@ body { display: flex; align-items: center; justify-content: center; }
 #modalBox { width: calc(760 * var(--u)); background: #0e120f; border: 1px solid #3a4a3d; padding: calc(20 * var(--u)); box-shadow: 0 0 calc(40 * var(--u)) #000; }
 #modalTitle { font-size: calc(22 * var(--u)); color: #d9e2d8; margin-bottom: calc(12 * var(--u)); letter-spacing: 2px; }
 #modalBody { min-height: calc(360 * var(--u)); font-size: calc(19 * var(--u)); line-height: 1.55; white-space: pre-wrap; }
-#modalBody.hand { font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; color: #1a1410; background: #d8cfb4; padding: calc(18 * var(--u)); }
+#modalBody.hand { font-family: "Caveat", "Segoe Print", "Bradley Hand", cursive; color: #1a1410; background: #d8cfb4; padding: calc(18 * var(--u)); font-size: calc(22 * var(--u)); }
 #modalBody canvas { position: static; width: 100%; height: auto; display: block; }
 #modalNav { display: flex; align-items: center; gap: calc(14 * var(--u)); margin-top: calc(12 * var(--u)); }
 #modalNav .close { margin-left: auto; }
