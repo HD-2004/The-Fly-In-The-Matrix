@@ -786,8 +786,8 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     - _Requirements: 25.3, 25.4, 25.5_
     - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 44. (cập nhật – đợt 9) Nhịp sinh Anomaly Đêm 3 từ 5 đến 10 giây
-  - [ ] 44.1 Sửa `src/game.js` cho khoảng sinh Đêm 3
+- [x] 44. (cập nhật – đợt 9) Nhịp sinh Anomaly Đêm 3 từ 5 đến 10 giây
+  - [x] 44.1 Sửa `src/game.js` cho khoảng sinh Đêm 3
     - Theo mục 18 của design (mới – đợt 9); chỉ sửa `src/game.js` trong mã nguồn
     - `NIGHTS[2]` thêm `spawn: [5, 10]`, giữ `interval: 17`; Đêm 1, 2 không có `spawn`
     - Trong `update(dt)`, sau lần sinh thành công: gọi `rng()` đúng một lần, `spawnTimer = spawn[0] + (spawn[1] - spawn[0]) * r` khi `cfg.spawn` có, ngược lại `cfg.interval * (0.8 + 0.4 * r)`
@@ -800,7 +800,7 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     - **Property 24: Khoảng sinh Anomaly kế tiếp**
     - **Validates: Requirements 6.2, 6.3, 22.2**
 
-  - [ ] 44.3 Checkpoint - Chạy `npm test` và build thử
+  - [x] 44.3 Checkpoint - Chạy `npm test` và build thử
     - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild44` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild44`
     - Không commit hay push
     - _Requirements: 6.2, 22.2_
