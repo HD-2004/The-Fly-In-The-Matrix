@@ -49,6 +49,20 @@ export function drawEnding(ctx, kind, t, assets) {
 // Phase 12.1 be1 (New GAME Fix.md): cấu trúc "look, delay, reveal" (tham khảo nguyên tắc chung về timing
 // jumpscare, không chép tài sản cụ thể) — cho một khoảnh khắc trông như bình thường trước khi lộ ra vấn đề,
 // thay vì glitch + mặt phình to ngay từ đầu. Vẫn giữ nguyên ENDINGS.be1.duration = 2,6s (không đổi gameplay).
+// Mặt be1: ảnh be1_face.jpg cùng khung bầu dục với drawFace (rộng 1,44·size, cao 2·size), mép mờ dần vào nhiễu.
+// Chưa tải xong (hoặc chạy trong test không có DOM) thì dùng mặt vẽ bằng code.
+const be1Face = typeof Image !== 'undefined' ? new Image() : { complete: false };
+if (typeof Image !== 'undefined') be1Face.src = import.meta.env.BASE_URL + 'assets/textures/be1_face.jpg';
+function drawBe1Face(ctx, cx, cy, size) {
+  ctx.save(); ctx.translate(cx, cy);
+  ctx.beginPath(); ctx.ellipse(0, 0, size * 0.72, size, 0, 0, 7); ctx.clip();
+  ctx.drawImage(be1Face, -size * 0.72, -size, size * 1.44, size * 2);
+  ctx.scale(0.72, 1);
+  const f = ctx.createRadialGradient(0, 0, size * 0.6, 0, 0, size);
+  f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, 'rgba(0,0,0,0.95)');
+  ctx.fillStyle = f; ctx.fillRect(-size, -size, size * 2, size * 2);
+  ctx.restore();
+}
 function drawBe1(ctx, t) {
   if (t < 0.5) {
     // "Look": màn hình gần như bình thường, chỉ tối dần — người chơi vẫn tưởng là màn hình tắt thường
@@ -61,7 +75,8 @@ function drawBe1(ctx, t) {
   const e = Math.min(1, (t - 0.5) / 0.7);
   const size = 60 + e * e * e * 430;
   const shake = Math.sin(t * 90) * 6 * e;
-  drawFace(ctx, W / 2 + shake, H / 2 + 30, size, t);
+  if (be1Face.complete && be1Face.naturalWidth) drawBe1Face(ctx, W / 2 + shake, H / 2 + 30, size);
+  else drawFace(ctx, W / 2 + shake, H / 2 + 30, size, t);
   const g = ctx.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 800);
   g.addColorStop(0, 'rgba(139,0,0,0)'); g.addColorStop(1, 'rgba(139,0,0,0.65)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
