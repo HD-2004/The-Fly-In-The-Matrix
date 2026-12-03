@@ -2,13 +2,12 @@
 // Module thuần: không dùng DOM hay Three.js, test được trong Node.
 
 export const STAFF_PHOTOS = {
-  4: 'assets/textures/guards_photo_v2.jpg', // Staff_Photo_4: đêm 1 (mặt xóa thành tượng)
-  5: 'assets/textures/guards_photo_v2.jpg', // Staff_Photo_5: đêm 2 (cùng ảnh; đêm 3 dùng guards_photo_wax.jpg khi có)
-  legacy: 'assets/textures/guards_photo.jpg', // ảnh cũ: bước dự phòng trước chân dung vẽ bằng code
+  4: 'assets/textures/guards_photo.jpg',      // Staff_Photo_4: đêm 1–2 (ảnh nhóm bảo vệ gốc)
+  legacy: 'assets/textures/guards_photo.jpg', // dự phòng
   wax: 'assets/textures/guards_photo_wax.jpg', // đêm 3: nhân viên hóa tượng sáp kinh dị
 };
 
-// Req 25.1, 25.14: đêm 1 → ảnh mặt xóa (v2); đêm 2 → cùng ảnh; đêm 3 → ảnh tượng sáp.
+// Req 25.1, 25.14: đêm 1–2 → ảnh gốc (key 4); đêm 3 → ảnh tượng sáp kinh dị.
 export function staffPhotoVersion(night) {
   return night === 3 ? 'wax' : 4;
 }
