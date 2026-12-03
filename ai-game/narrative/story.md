@@ -16,7 +16,9 @@
 - **Các đồ vật tương tác trong phòng:**
   - **Bàn điều khiển (5 màn hình CRT):** Trung tâm điều khiển hệ thống camera và chế độ giám sát tự động.
   - **Cuốn sổ trực (trên bàn làm việc):** 8 trang ghi chép của Tuấn, người bảo vệ tiền nhiệm (xem mục IV), về các hiện tượng bất thường trong bảo tàng và lời cảnh báo hãy quan sát kỹ vì _"chúng đang theo dõi bạn"_.
-  - **Bức tranh (trên tường):** Khi bấm vào sẽ phóng to. Hiển thị 6 người mặc đồng phục bảo vệ đứng trước bảo tàng nhưng không thấy mặt, ngụ ý các nhân viên tiền nhiệm đã mất tích và là điềm báo nguy hiểm cho nhân vật chính.
+  - **Bức tranh (trên tường):** Khi bấm vào sẽ phóng to. Hiển thị 4 người bảo vệ mặc đồng phục đen, đội mũ, mặt bị làm mờ, đứng trong sảnh bảo tàng có tượng sáp, tượng bán thân và tủ kính, ngụ ý các nhân viên tiền nhiệm đã mất tích và là điềm báo nguy hiểm cho nhân vật chính.
+    - Từ Đêm 2, trong ảnh có thêm **người thứ 5** không thấy mặt đứng ở hàng sau. Game không nói đó là ai; người chơi tự suy ra là Tuấn.
+  - **Cuối mỗi đêm (Đêm 1, Đêm 2):** Màn hình kết quả hé thêm một mảnh sự thật. Sau Đêm 1 là một mẩu nhật ký cháy dở của người bảo vệ trước ("...three nights... don't press the red button unless... they learn from you... count the guards in the pho..."). Sau Đêm 2 là tờ phiếu lương kẹp trong sổ phân ca: "SUBJECT – MINH – NIGHT 2/3 – PAYMENT PENDING", cho thấy Minh cũng chỉ là một "đối tượng" (xem mục IV.3).
   - **Bảng tin (trên tường):** Khi bấm vào sẽ phóng to. Hiển thị hướng dẫn sử dụng hệ thống não ruồi và cảnh báo giới hạn năng lượng của hệ thống.
   - **Quay đầu nhìn phía sau:** Cho phép người chơi quay đầu quan sát không gian phía sau lưng trong phòng bảo vệ.
 
@@ -48,6 +50,8 @@
 - **Góc máy:** High-angle, góc cao từ trần nhà nhìn xuống.
 - **Bối cảnh:** Cửa ra vào chính của bảo tàng. Đèn tuýp treo trần nhấp nháy liên tục, phát ra tiếng rè. Phía xa ngoài khoảng sân tối là các bụi cây bị gió thổi đung đưa mạnh.
 - **Hiện tượng:** Giữa bụi cây tối đen, một cánh tay ma-nơ-canh trắng bệch với các khớp nối cơ học lộ rõ từ từ thò ra ngoài, xòe rộng các ngón tay cứng đờ rồi rút tọt vào bóng tối.
+- **Leo thang (Đêm 1, 2):** Nếu cánh tay bị bỏ sót 15 giây (không báo cáo, não ruồi không bắt), một đôi mắt trắng sáng hiện ra trong bóng tối của bụi cây, rồi cánh tay vươn tới ống kính và đập vỡ camera trong 1,5 giây; CAM 1 mất tín hiệu đến hết đêm (không tự khôi phục, không có tượng sáp lảng vảng như CAM 4 ở Đêm 3). Đêm sau, ô CAM 1 chuyển sang camera dự phòng ẩn **CAM 1.1 - HIDDEN** nhìn sân từ góc khác, không bao giờ bị phá, và lần này thấy được toàn thân ma-nơ-canh đứng giữa vườn giơ tay lên.
+- **Đừng nhìn chằm chằm (mới – đợt 8c: phá sau 5 giây khi đang xem):** Nếu Minh nhìn cánh tay trên màn hình lớn tổng cộng 5 giây mà không báo cáo, nó biết mình đang bị nhìn và đập vỡ camera ngay, không chờ đủ 15 giây. Chuyển camera hay rời bàn chỉ làm thời gian dừng lại chứ không xóa. Không có đồng hồ đếm ngược nào hiện ra. CAM 1.1 không bị ảnh hưởng.
 
 ### 2. CAM 2: HÀNH LANG DẪN VÀO CÁC PHÒNG TRƯNG BÀY
 
@@ -66,6 +70,7 @@
 - **Góc máy:** Medium shot, chiếu vào căn phòng đầy ma-nơ-canh với các dáng đứng ngẫu nhiên.
 - **Bối cảnh:** Một phòng trưng bày lớn có 8 bức tượng sáp đang mặc đồ cổ điển với các tạo dáng khác nhau.
 - **Hiện tượng:** Một bức tượng sáp ở góc tối di chuyển cây rìu từ động tác cầm một tay thành cầm hai tay tạo tư thế đang bổ xuống.
+- **Đêm 3 (mới – đợt 8c: phá sau 5 giây khi đang xem):** Bất thường ở CAM 4 bị bỏ sót 15 giây thì các tượng quay đầu nhìn vào camera rồi phá CAM 4. Nay thêm một luật: nếu Minh nhìn bất thường đó trên màn hình lớn tổng cộng 5 giây mà không báo cáo, các tượng biết mình đang bị nhìn và phá camera ngay. Thời gian chỉ tạm dừng khi rời mắt, không xóa, và không có đồng hồ đếm ngược nào hiện ra.
 
 ### 5. CAM 5: PHÒNG BẢO VỆ
 
@@ -117,7 +122,7 @@
 
 ### 2. Dấu vết dự án ở từng camera
 
-- **CAM 1 (Cổng vào):** Cánh tay thò ra từ bụi cây là tay của một đối tượng thí nghiệm bị chôn ở khu vườn trước cổng.
+- **CAM 1 (Cổng vào):** Cánh tay thò ra từ bụi cây là tay của một đối tượng thí nghiệm bị chôn ở khu vườn trước cổng. Chỉ cần bị lơ là 15 giây, nó mở mắt nhìn thẳng vào ống kính từ trong bụi cây rồi vươn tay đập vỡ camera. Camera ẩn CAM 1.1 cho thấy nó không chỉ là một cánh tay: cả một hình người sáp đã đứng dậy giữa vườn.
 - **CAM 2 (Hành lang):** Những chiếc đầu và bộ phận người rời rạc là phần còn lại của các đối tượng.
 - **CAM 3 (Phòng tranh):** Người trong tranh là oan hồn, chết trong uất ức nên cứ mấp máy môi mà không nói ra tiếng. Họ tìm người thế chân để được đầu thai, nhưng là oán linh không rời được bảo tàng, nên ai bị kéo vào cũng chỉ thành thêm một bức tranh.
 - **CAM 4 (Phòng tượng sáp):** Các tượng sáp là những đối tượng hỏng: da cứng lại, bóng như sáp. **Đối tượng số 9** chính là pho tượng cầm rìu.

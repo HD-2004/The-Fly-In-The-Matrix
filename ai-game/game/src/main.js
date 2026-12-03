@@ -15,10 +15,19 @@ import { Sfx } from './audio.js';
 import { AudioDirector, NIGHT_BED } from './music.js';
 import { ENDINGS, drawEnding } from './endings.js';
 import { NOTEBOOK_PAGES } from './notebook.js';
+import { STAFF_PHOTOS, resolveStaffPhoto, nightReveal } from './story.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
-const guardsPhoto = new Image(); guardsPhoto.src = import.meta.env.BASE_URL + 'assets/textures/guards_photo.jpg';
+// Staff_Photo (Req 25.1, 25.4, 25.5): nạp sớm cả ba bản (4, 5, legacy); lỗi tải thì im lặng giữ false (file có thể thiếu).
+const staffImgs = { 4: new Image(), 5: new Image(), legacy: new Image() };
+const staffLoaded = { 4: false, 5: false, legacy: false };
+for (const v of [4, 5, 'legacy']) {
+  staffImgs[v].onload = () => { staffLoaded[v] = true; };
+  staffImgs[v].onerror = () => { staffLoaded[v] = false; };
+  staffImgs[v].src = import.meta.env.BASE_URL + STAFF_PHOTOS[v];
+}
+let nightPhoto = null; // 4 | 5 | 'legacy' | null (chân dung vẽ bằng code); chỉ gán trong enterNight (Req 25.3)
 const W = 1280, H = 720;
 
 // ---------- Co giãn khung theo cửa sổ ----------
@@ -59,8 +68,10 @@ function unlockAudio() {
   music.unlock?.();
   // vào thẳng một đêm bằng hash debug (không qua menu): bật nhạc đêm đó ở cú chạm đầu tiên
   if (music.ready && music.mode === 'off' && mode === 'ending' && endAnim) music.ending(endAnim.kind);
-  if (music.ready && music.mode === 'off' && game.status === 'playing') { music.night(game.night); if (mode === 'monitor') music.setCamera(activeCam, game.cam4?.destroyed); }
+  if (music.ready && music.mode === 'off' && game.status === 'playing') { music.night(game.night); if (mode === 'monitor') camMusic(activeCam); }
 }
+// Lớp âm camera theo trạng thái phá: 'dead4' khi CAM4_Destroyed, 'dead1' khi CAM1_Destroyed (Req 26.9).
+function camMusic(cam) { music.setCamera(cam, !!game.cam4?.destroyed, !!game.cam1?.destroyed); }
 // Màn cảnh báo nội dung hứa chưa có âm thanh: chỉ mở khóa khi đã qua màn đó.
 ['pointerdown', 'keydown', 'touchend'].forEach((ev) => window.addEventListener(ev, () => { if (sfx.ctx || mode !== 'warning') unlockAudio(); }, { passive: true }));
 const game = new Game();
@@ -296,7 +307,7 @@ function activate(id) {
   else if (id === 'board') openModal('NOTICE BOARD', [BOARD_TEXT]);
   else if (id === 'painting') {
     let c;
-    if (guardsPhoto.complete && guardsPhoto.naturalWidth) { c = mkCanvas(440, 552); c.getContext('2d').drawImage(guardsPhoto, 0, 0, 440, 552); }
+    if (nightPhoto) { c = mkCanvas(440, 552); c.getContext('2d').drawImage(staffImgs[nightPhoto], 0, 0, 440, 552); }
     else { c = mkCanvas(700, 460); c.getContext('2d').drawImage(art.painting_zoom, 0, 0, 700, 460); }
     openModal('PHOTO: THE GUARDS', [c]);
   }
@@ -366,7 +377,7 @@ function selectCam(cam) {
   if (!use3d) mainFeedMat.map = feedTex[cam];
   fx.noise = 1;
   sfx.switchCam();
-  sfx.setCameraAmbience?.(cam); if (mode === 'monitor') music.setCamera(cam, game.cam4?.destroyed); // Phase 7.2: mỗi camera có lớp âm nền riêng (presentation, không đổi gameplay)
+  sfx.setCameraAmbience?.(cam); if (mode === 'monitor') camMusic(cam); // Phase 7.2: mỗi camera có lớp âm nền riêng (presentation, không đổi gameplay)
   game.viewCam(cam);
   game.setWatching(mode === 'monitor' ? activeCam : null);
 }
@@ -396,7 +407,7 @@ function enterMonitor() {
   if (!use3d) mainFeedMat.map = feedTex[activeCam];
   fx.noise = 0.8;
   sfx.switchCam();
-  sfx.setCameraAmbience?.(activeCam); music.setCamera(activeCam, game.cam4?.destroyed);
+  sfx.setCameraAmbience?.(activeCam); camMusic(activeCam);
   game.viewCam(activeCam);
   game.setWatching(mode === 'monitor' ? activeCam : null);
 }
@@ -422,21 +433,33 @@ function fmtDur(secs) {
   return s ? `${pl(m, 'minute')} ${pl(s, 'second')}` : pl(m, 'minute');
 }
 
-function beginNight(n) {
+// retry = true khi vào từ "RETRY NIGHT N": Cam1_Mode sẽ được khôi phục về giá trị lúc Night N bắt đầu (Req 26.14).
+function beginNight(n, retry = false) {
   setMode('screen');
   music.screen(); music.prefetch(NIGHT_BED[n]); // màn giới thiệu đêm: nhạc lặng dần, tải trước nhạc đêm này
   const cfg = NIGHTS[n - 1];
+  const cam1Mode = retry ? game.cam1ModeAtStart : game.cam1Mode;
+  // Req 26.15: dòng camera ẩn chỉ ở Night đầu tiên dùng Hidden_Camera (kể cả khi thử lại Night đó).
+  const hiddenLine = cam1Mode === 'hidden' && n === game.hiddenSinceNight
+    ? '\nCAM 1 was destroyed. A hidden backup camera now covers the courtyard.' : '';
   showScreen({
     title: `NIGHT ${n}`,
     text: `Find and report ${cfg.need} anomalies within ${fmtDur(cfg.duration)}.\n` +
-      (n === 3 ? 'CAM 5 is now online. Look very closely.' : 'CAM 5 is not online yet.') +
+      (n === 3 ? 'CAM 5 is now online. Look very closely.' : 'CAM 5 is not online yet.') + hiddenLine +
       `\nFly brain charges left: ${game.brainLeft}/${BRAIN_TOTAL}.`,
-    buttons: [{ label: 'START SHIFT', onClick: () => fadeOutIn(() => { hideScreen(); enterNight(n); }) }],
+    buttons: [{ label: 'START SHIFT', onClick: () => fadeOutIn(() => { hideScreen(); enterNight(n, retry); }) }],
   });
 }
 
-function enterNight(n) {
-  game.startNight(n);
+// Chốt Staff_Photo cho cả Night trước khung hình Room đầu tiên (Req 25.2–25.5); debugBoot dùng chung.
+function lockStaffPhoto(n) {
+  nightPhoto = resolveStaffPhoto(n, staffLoaded);
+  room3d?.setStaffPhoto(nightPhoto, nightPhoto ? staffImgs[nightPhoto] : null);
+}
+
+function enterNight(n, retry = false) {
+  lockStaffPhoto(n);
+  if (retry) game.retryNight(n); else game.startNight(n);
   music.night(n);
   resetView(); // Req 4.15
   activeCam = 1; camX = camXTarget = 0;
@@ -561,13 +584,14 @@ function finishEnding() {
   const e = ENDINGS[kind];
   const buttons = kind === 'good'
     ? [{ label: 'PLAY AGAIN FROM NIGHT 1', onClick: startGame }, { label: 'MAIN MENU', onClick: () => { endAnim = null; showMainMenu(); } }]
-    : [{ label: `RETRY NIGHT ${retry}`, onClick: () => { endAnim = null; beginNight(retry); } }, { label: 'MAIN MENU', onClick: () => { endAnim = null; showMainMenu(); } }];
+    : [{ label: `RETRY NIGHT ${retry}`, onClick: () => { endAnim = null; beginNight(retry, true); } }, { label: 'MAIN MENU', onClick: () => { endAnim = null; showMainMenu(); } }];
   showScreen({ title: e.title, text: e.text, buttons, glitch: e.glitch, overlay: true });
 }
 
 // Painting_Woman ở Rear_View (Req 14.2, 14.5). Thời gian hoạt cảnh lấy từ game.painting.t,
 // nên tự đứng yên khi game.update không chạy.
 let paintingPrevMode = null;
+let brainLost1At = -1; // thời điểm (elapsed) Toast "Fly brain lost on CAM 1" gần nhất, xem cam1_destroyed
 function stopPainting() {
   paintingPrevMode = null;
   room3d?.showPainting(false);
@@ -595,12 +619,26 @@ game.emit = (type, d) => {
     }
   } else if (type === 'reported') { sfx.report(); toast(`Report logged (${game.reported}/${game.cfg.need})`); }
   else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6 * flashScale(); toast('Nothing there! System frozen for 5 seconds'); } // cả khi d.roam
-  else if (type === 'brain_lost') { sfx.error(); toast('Fly brain lost on CAM 4', 3000); }
+  else if (type === 'brain_lost') { sfx.error(); toast(`Fly brain lost on CAM ${d.cam}`, 3000); if (d.cam === 1) brainLost1At = elapsed; } // Req 8.12, 8.15
+  else if (type === 'cam1_smash') { if (game.watching === 1) sfx.lensHit(); } // Req 26.8: tiếng va vào ống kính khi đang xem CAM 1
+  else if (type === 'cam1_destroyed') {
+    // Req 26.8: kính vỡ + impact; fx.noise giảm 3,3/giây nên về 0 trong ~0,3 giây (≤ 1 giây).
+    sfx.smash(); fx.noise = 1; music.event('impact');
+    toast('CAM 1 destroyed', 3000);
+    // destroyCam1 phát brain_lost ngay trước sự kiện này; Toast chỉ có một ô nên hiện lại
+    // "Fly brain lost on CAM 1" sau khi "CAM 1 destroyed" đủ 3 giây (Req 8.15 và 26.8 cùng thấy được).
+    if (brainLost1At === elapsed) {
+      const night = game.night;
+      setTimeout(() => { if (game.status === 'playing' && game.night === night) toast('Fly brain lost on CAM 1', 3000); }, 3000);
+    }
+    brainLost1At = -1;
+    if (mode === 'monitor') camMusic(activeCam); // Req 26.9: đang xem CAM 1 → lớp nhiễu 'dead1'
+  }
   else if (type === 'cam4_destroyed') {
     sfx.smash(); fx.noise = 1; sfx.duckAmbience?.(1.0, 2000); music.event('impact');
-    if (mode === 'monitor') music.setCamera(activeCam, true); // CAM 4: dư âm mất tín hiệu
+    if (mode === 'monitor') music.setCamera(activeCam, true, !!game.cam1?.destroyed); // CAM 4: dư âm mất tín hiệu
   }
-  else if (type === 'cam4_restored') { if (mode === 'monitor') music.setCamera(activeCam, false); toast('CAM 4 signal restored', 3000); }
+  else if (type === 'cam4_restored') { if (mode === 'monitor') music.setCamera(activeCam, false, !!game.cam1?.destroyed); toast('CAM 4 signal restored', 3000); }
   else if (type === 'roam_lunge') { sfx.scream(); fx.noise = 1; music.event('impact'); roamNoiseUntil = elapsed + LUNGE_HIT + LUNGE_HOLD; sfx.duckAmbience?.(1.0, 2200); } // Req 15.13
   else if (type === 'brain') {
     sfx.brainAlert();
@@ -615,9 +653,19 @@ game.emit = (type, d) => {
         music.screen();
         showScreen({
           title: `END OF NIGHT ${d.night}`,
-          text: 'Dawn breaks. Minh survived one more night.\nBut tomorrow night there will be more.\n' + `Fly brain charges left: ${game.brainLeft}/${BRAIN_TOTAL}.`,
+          text: 'Dawn breaks. Minh survived one more night.\nBut tomorrow night there will be more.',
           buttons: [{ label: `GO TO NIGHT ${d.night + 1}`, onClick: () => beginNight(d.night + 1) }],
         });
+        // Night_Reveal (Req 25.7–25.9): Burnt_Notes giữa hai dòng mở đầu và dòng Brain_Charges, hiện ngay.
+        const st = $('#screenText');
+        const lines = nightReveal(d.night, true);
+        if (lines) {
+          const box = document.createElement('div');
+          box.className = 'reveal';
+          for (const line of lines) { const p = document.createElement('p'); p.textContent = line; box.appendChild(p); }
+          st.appendChild(box);
+        } else st.appendChild(document.createTextNode('\n'));
+        st.appendChild(document.createTextNode(`Fly brain charges left: ${game.brainLeft}/${BRAIN_TOTAL}.`));
       }
     }, 900);
   } else if (type === 'lost') {
@@ -745,11 +793,12 @@ function frame(now) {
       const isRec = cam === activeCam;
       const octx = sc.overlayCanvas.getContext('2d');
       octx.clearRect(0, 0, FW, FH);
-      if (active) overlay(octx, cam, clock, isRec);
+      const mode1 = cam === 1 ? game.cam1Mode : undefined; // nhãn ô CAM 1: "CAM 01 - OUTDOOR" hoặc "CAM 1.1 - HIDDEN" (Req 26.16)
+      if (active) overlay(octx, cam, clock, isRec, mode1);
       else {
         // CAM 4 luôn vẽ cảnh 3D nên cần lớp phủ đen che khi bị phá
         if (cam === 4) { octx.fillStyle = '#000'; octx.fillRect(0, 0, FW, FH); }
-        drawNoSignal(octx, cam, elapsed);
+        drawNoSignal(octx, cam, elapsed, mode1);
       }
       sc.overlayTex.needsUpdate = true;
       sc.resetView(); // ô nhỏ luôn ở Default_View (Req 4.16)
@@ -766,7 +815,7 @@ function frame(now) {
       mctx.clearRect(0, 0, mainCctv.width, mainCctv.height);
       if (active) {
         mctx.setTransform(mainCctv.width / FW, 0, 0, mainCctv.height / FH, 0, 0);
-        overlay(mctx, cam, clock, true);
+        overlay(mctx, cam, clock, true, mode1);
         mctx.setTransform(1, 0, 0, 1, 0, 0);
         sc.setView(view.zoom, cam === 3 ? view.pan : 0);
         mainCctv.render(sc.scene, sc.camera, mainCctv.overlayCanvas, v, dark);
@@ -776,7 +825,7 @@ function frame(now) {
         mctx.imageSmoothingEnabled = false;
         mctx.drawImage(noiseCanvas, 0, 0, mainCctv.width, mainCctv.height);
         mctx.setTransform(mainCctv.width / FW, 0, 0, mainCctv.height / FH, 0, 0);
-        drawNoSignal(mctx, cam, elapsed);
+        drawNoSignal(mctx, cam, elapsed, mode1);
         mctx.setTransform(1, 0, 0, 1, 0, 0);
         mainCctv.render(null, null, mainCctv.overlayCanvas, false, 0);
       }
@@ -794,7 +843,7 @@ function frame(now) {
       feedLast[cam] = elapsed;
       const active = game.status === 'playing' && game.isActive(cam);
       const v = active ? game.visibility(cam) : 0;
-      drawFeed(feedCanvas[cam].getContext('2d'), cam, feedBg[cam], elapsed, v, mouse.nx, mouse.ny, active, clock, cam === activeCam, game.night);
+      drawFeed(feedCanvas[cam].getContext('2d'), cam, feedBg[cam], elapsed, v, mouse.nx, mouse.ny, active, clock, cam === activeCam, game.night, cam === 1 ? game.cam1Mode : undefined);
       feedTex[cam].needsUpdate = true;
     }
   }
@@ -1016,17 +1065,23 @@ window.addEventListener('keydown', (e) => {
 // ---------- Chế độ thử nhanh: mở bằng #night=2&scene=monitor&cam=1&anom=1,3 ----------
 // Thêm: v2=age,sex,form,pos (biến thể CAM 2), v3=eyes|body|pose|intrude,N hoặc v3=swap,a,b (CAM 3),
 // v4=axe|swap|move[,a,b,spot] (CAM 4), cam4=destroyed, roam=N (1|2|3|5),
+// cam1=smash (Anomaly CAM 1 gốc vào thẳng Cam1_Smash, smashT = 0) | cam1=destroyed (CAM1_Destroyed ngay đầu Night);
+// cả hai chỉ chạy ở night=1|2 với CAM 1 gốc. cam1mode=hidden: Night dùng Hidden_Camera (CAM 1.1).
 // painting=1 (cần night=3), end=be1|be2|be3|good[&t=giây].
 function debugBoot() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (![...p.keys()].length) return false;
   const night = Number(p.get('night') || 1);
   if (p.get('end')) { startEnding(p.get('end'), night); endAnim.t = Number(p.get('t') || 0); endAnim.hold = p.get('hold') === '1'; return true; }
-  game.newGame(); game.startNight(night);
+  game.newGame();
+  // cam1mode=hidden: đặt trước startNight để cam1ModeAtStart (RETRY) cũng là 'hidden' (Req 26.14).
+  if (p.get('cam1mode') === 'hidden') { game.cam1Mode = 'hidden'; game.cam1ModeAtStart = 'hidden'; game.hiddenSinceNight = night; }
+  lockStaffPhoto(night); // cùng bước chốt Staff_Photo như enterNight (Req 25.2–25.5)
+  game.startNight(night);
   game.spawnTimer = 9999;
   // Cùng dạng Anomaly mà Game.update sinh ra (variant chọn bằng pickVariant).
   const debugAnom = (cam) => {
-    const a = { age: 2, caught: false, seenAt: null, variant: game.pickVariant(cam), stage: null };
+    const a = { age: 2, caught: false, seenAt: null, variant: game.pickVariant(cam), stage: null, watchT: 0 };
     game.anomalies.set(cam, a);
     return a;
   };
@@ -1093,10 +1148,26 @@ function debugBoot() {
     if (ROAM_CAMS.includes(roamCam) && game.isFree(roamCam)) game.show(roamCam, 'main');
     else console.warn(`[debug] roam=${roamCam}: không phải Free_Camera trong ${ROAM_CAMS}`);
   }
+  // cam1=smash|destroyed: luật CAM 1 gốc chỉ có ở Đêm 1–2 với Cam1_Mode gốc (Req 26.2, 26.23).
+  const cam1Param = p.get('cam1');
+  let cam1Smash = false;
+  if (cam1Param === 'smash' || cam1Param === 'destroyed') {
+    if (!game.cam1Rules()) console.warn(`[debug] cam1=${cam1Param} chỉ chạy ở night=1|2 với CAM 1 gốc`);
+    else if (cam1Param === 'destroyed') game.destroyCam1();
+    else {
+      // Không chờ CAM1_DEADLINE: Anomaly CAM 1 (tạo mới nếu chưa có) vào thẳng Cam1_Smash.
+      const a = game.anomalies.get(1) ?? debugAnom(1);
+      Object.assign(a, { caught: false, stage: 'cam1smash' });
+      game.cam1.smashT = 0;
+      cam1Smash = true;
+    }
+  }
   $('#night').textContent = `NIGHT ${game.night}`;
   activeCam = Number(p.get('cam') || 1);
   const scene = p.get('scene') || 'room';
   if (scene === 'monitor') enterMonitor(); else setMode(scene);
+  // Phát sau khi vào cảnh để game.watching đúng: đang xem CAM 1 thì nghe tiếng va ống kính (Req 26.8).
+  if (cam1Smash) game.emit('cam1_smash', { cam: 1 });
   if (p.get('modal')) activate(p.get('modal'));
   // painting=1: CAM 3 chạm hạn chót Đêm 3 → applyNight3Deadlines phát 'painting_start'.
   if (p.get('painting') === '1') {

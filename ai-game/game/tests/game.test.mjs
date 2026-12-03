@@ -12,10 +12,14 @@ test('đêm 1 cần 2, đêm 2 cần 4, đêm 3 cần 6; CAM 5 chỉ có ở đ�
 
 test('hết thời lượng đêm (300/270/300 giây) mà chưa đủ số báo cáo thì thua', () => {
   [300, 270, 300].forEach((dur, i) => {
-    // Đêm 1–2: chọn camera cuối. Đêm 3: seq([0]) luôn chọn Free_Camera đầu tiên nên không bao giờ
-    // sinh ở CAM 5 (tối đa 2 Anomaly cùng lúc), tránh luật hạn chót 10 giây của CAM 5 (Req 13.4).
+    // Đêm 1–2: chọn camera cuối nên không bao giờ sinh ở CAM 1 (tối đa 2 Anomaly cùng lúc), tránh luật
+    // hạn chót 15 giây của CAM 1 gốc (Req 26.2). Đêm 3: seq([0]) luôn chọn Free_Camera đầu tiên nên không
+    // bao giờ sinh ở CAM 5, tránh luật hạn chót 10 giây của CAM 5 (Req 13.4).
     const g = new Game(seq([i === 2 ? 0 : 0.99]));
-    let lost = false; g.emit = (t) => { if (t === 'lost') lost = true; };
+    let lost = false; g.emit = (t) => {
+      if (t === 'lost') lost = true;
+      assert.notEqual(t, 'cam1_smash', 'hết giờ không được đi qua Cam1_Smash');
+    };
     g.startNight(i + 1);
     assert.equal(g.cfg.duration, dur); assert.equal(g.timeLeft, dur);
     run(g, g.cfg.duration - 1);
@@ -173,7 +177,7 @@ test('độ hiện rõ: ẩn, tăng dần, giữ, giảm', () => {
 });
 
 // Req 8.10, 8.13: Fly_Brain đang gắn bị mất khi Night kết thúc, thử lại hoặc bị bỏ.
-const brainSum = (g) => g.brainLeft + g.armed.size + g.brainCaught + g.brainLostCam4 + g.brainLostNight;
+const brainSum = (g) => g.brainLeft + g.armed.size + g.brainCaught + g.brainLostCam4 + g.brainLostCam1 + g.brainLostNight;
 const armTwo = () => {
   const g = new Game(seq([0.99]));
   g.startNight(1);
@@ -558,11 +562,16 @@ test('paused: report và toggleBrain trả reason paused, không đổi trạng 
   assert.equal(g.paused, false);
 });
 
-test('feedState: v, variant, stage, roam, paintingGone', () => {
+test('feedState: v, variant, stage, roam, paintingGone; CAM 1 thêm mode, smashT, destroyed', () => {
   const g = new Game(seq([0]));
   g.startNight(1);
-  assert.deepEqual(g.feedState(1), { v: 0, variant: null, stage: null, stageT: 0, roam: null, paintingGone: null });
-  run(g, 7.5);
+  assert.deepEqual(g.feedState(1), {
+    mode: 'original', smashT: 0, destroyed: false,
+    v: 0, variant: null, stage: null, stageT: 0, roam: null, paintingGone: null,
+  });
+  // Trường CAM 1 chỉ có trên feed CAM 1.
+  assert.deepEqual(g.feedState(2), { v: 0, variant: null, stage: null, stageT: 0, roam: null, paintingGone: null });
+  run(g, 7.5); // Anomaly CAM 1 tuổi ~1,5, chưa tới hạn chót 15 giây
   const s = g.feedState(1);
   assert.equal(s.v, 1); assert.deepEqual(s.variant, g.anomalies.get(1).variant);
   g.anomalies.set(3, { age: 0, caught: false, seenAt: null, variant: { type: 'eyes', a: 4, b: 5 }, stage: 'painting' });

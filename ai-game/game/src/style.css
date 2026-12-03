@@ -94,6 +94,14 @@ body { display: flex; align-items: center; justify-content: center; }
 #screenTitle.glitch { animation: glitch 0.35s steps(2) infinite; }
 #screenText { font-size: calc(21 * var(--u)); line-height: 1.6; max-width: calc(900 * var(--u)); color: #aab8a9; white-space: pre-wrap; }
 #screenButtons { margin-top: calc(34 * var(--u)); display: flex; gap: calc(18 * var(--u)); }
+/* Night_Reveal (Req 25.7–25.9): mẩu Burnt_Notes, hiện ngay (không animation gõ chữ) */
+#screenText .reveal {
+  font-size: 0.9em; line-height: 1.5; font-style: italic; color: #8a7a68; white-space: normal;
+  margin: calc(10 * var(--u)) auto; padding: calc(10 * var(--u)) calc(22 * var(--u)); max-width: calc(820 * var(--u));
+  background: radial-gradient(ellipse at center, #2a2218 0%, #1d1710 60%, #0f0b07 100%);
+  border-radius: calc(3 * var(--u)); box-shadow: inset 0 0 calc(18 * var(--u)) #000;
+}
+#screenText .reveal p { margin: 0; }
 @keyframes glitch { 0% { text-shadow: calc(3 * var(--u)) 0 #0ff, calc(-3 * var(--u)) 0 var(--red-hot); } 50% { text-shadow: calc(-3 * var(--u)) 0 #0ff, calc(3 * var(--u)) 0 var(--red-hot); transform: translateX(calc(2 * var(--u))); } }
 
 #screen.overlay { background: transparent; justify-content: flex-end; padding-bottom: calc(50 * var(--u)); }

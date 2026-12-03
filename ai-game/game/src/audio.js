@@ -8,7 +8,7 @@ export const BUSES = ['music', 'environment', 'tension', 'cctv', 'spatial', 'ent
 const ROUTE = {
   click: 'ui', switchCam: 'ui', pickup: 'ui', report: 'ui', error: 'ui', brainOn: 'ui', brainAlert: 'ui', win: 'ui',
   stinger: 'jumpscare', jumpscare: 'jumpscare', scream: 'jumpscare',
-  smash: 'entity', creak: 'entity', scrape: 'entity', chairFall: 'entity', waxCrack: 'entity', canvasStretch: 'entity',
+  smash: 'entity', lensHit: 'entity', creak: 'entity', scrape: 'entity', chairFall: 'entity', waxCrack: 'entity', canvasStretch: 'entity',
   waxStep: 'cctv', statueGlitch: 'cctv', jointClick: 'entity', thunder: 'environment',
 };
 
@@ -226,6 +226,8 @@ export class Sfx {
     setTimeout(() => { this.noise(0.15, 5200, 0.2, 'highpass'); this.tone(3400, 0.06, 'triangle', 0.08); }, 120);
     setTimeout(() => this.noise(0.12, 4600, 0.15, 'highpass'), 260);
   }
+  // Bàn tay ma-nơ-canh đập vào ống kính CAM 1 (Cam1_Smash): thịch trầm + nhiễu ngắn.
+  lensHit() { this.tone(70, 0.25, 'sine', 0.35, 45); this.noise(0.12, 500, 0.4, 'lowpass'); }
   win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.3, 'triangle', 0.18), i * 150)); }
 
   // ---------- Lớp âm nền theo camera (New GAME Fix.md Phase 7.2) ----------

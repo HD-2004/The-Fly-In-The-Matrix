@@ -1,5 +1,5 @@
 // Feature: night-shift-horror, Property 7: Bất biến Brain_Charges
-// **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.10, 8.12, 8.13**
+// **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.10, 8.12, 8.13, 8.15**
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
@@ -8,7 +8,7 @@ import { mulberry32, opArb, applyOp } from './helpers.mjs';
 
 const STEP = 0.1;
 // Đếm độ phủ khi đặt PROP7_COV=1 (chỉ để kiểm tra generator, không ảnh hưởng kết quả).
-const cov = { caught: 0, lostCam4: 0, lostNight: 0 };
+const cov = { caught: 0, lostCam4: 0, lostCam1: 0, lostNight: 0 };
 
 const snap = (g) => ({
   status: g.status,
@@ -16,23 +16,25 @@ const snap = (g) => ({
   armed: g.armed ? g.armed.size : 0,
   caught: g.brainCaught,
   lostCam4: g.brainLostCam4,
+  lostCam1: g.brainLostCam1,
   lostNight: g.brainLostNight,
 });
 
 function checkInvariant(g, ctx) {
   const s = snap(g);
-  const total = s.brainLeft + s.armed + s.caught + s.lostCam4 + s.lostNight;
+  const total = s.brainLeft + s.armed + s.caught + s.lostCam4 + s.lostCam1 + s.lostNight;
   assert.equal(total, BRAIN_TOTAL, `${ctx}: tổng Brain_Charges = ${total} (${JSON.stringify(s)})`);
   assert.ok(s.brainLeft >= 0 && s.brainLeft <= BRAIN_TOTAL, `${ctx}: brainLeft=${s.brainLeft}`);
 }
 
 // Night kết thúc / thử lại / bị bỏ: armed rỗng, brainLostNight tăng đúng số đang gắn ngay trước đó.
-// Trong cùng một update, Fly_Brain có thể bắt Anomaly (hoặc mất do CAM 4) trước khi Night kết thúc,
-// nên số "đang gắn ngay trước đó" = armed trước bước − số bắt được − số mất do CAM 4 trong bước.
+// Trong cùng một update, Fly_Brain có thể bắt Anomaly (hoặc mất do CAM 4 / CAM 1) trước khi Night kết thúc,
+// nên số "đang gắn ngay trước đó" = armed trước bước − số bắt được − số mất do CAM 4, CAM 1 trong bước.
 function checkEnding(g, before, ctx) {
   const after = snap(g);
   assert.equal(after.armed, 0, `${ctx}: armed.size phải 0, là ${after.armed}`);
-  const armedJustBefore = before.armed - (after.caught - before.caught) - (after.lostCam4 - before.lostCam4);
+  const armedJustBefore = before.armed - (after.caught - before.caught)
+    - (after.lostCam4 - before.lostCam4) - (after.lostCam1 - before.lostCam1);
   assert.equal(after.lostNight - before.lostNight, armedJustBefore,
     `${ctx}: brainLostNight tăng ${after.lostNight - before.lostNight}, mong ${armedJustBefore}`);
   assert.ok(after.brainLeft <= before.brainLeft, `${ctx}: brainLeft tăng ${before.brainLeft} → ${after.brainLeft}`);
@@ -125,7 +127,7 @@ test('Property 7: bất biến Brain_Charges qua nhiều Night', () => {
         checkInvariant(g, 'startNight đầu');
         ops.forEach((op, i) => applyStep(g, op, `bước ${i} ${JSON.stringify(op)}`));
         if (process.env.PROP7_COV) {
-          cov.caught += g.brainCaught; cov.lostCam4 += g.brainLostCam4; cov.lostNight += g.brainLostNight;
+          cov.caught += g.brainCaught; cov.lostCam4 += g.brainLostCam4; cov.lostCam1 += g.brainLostCam1; cov.lostNight += g.brainLostNight;
         }
       },
     ),

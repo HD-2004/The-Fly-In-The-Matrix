@@ -607,6 +607,205 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
   - _Requirements: 12.10, 12.13, 15.1, 15.6, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9_
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 36. Tình tiết E: `src/story.js`, Staff_Photo theo đêm và Night_Reveal
+  - [x] 36.1 Tạo module thuần `src/story.js`
+    - Theo mục 14.1 của design: export `STAFF_PHOTOS` (`4: 'assets/textures/guards_photo_v2.jpg'`, `5: 'assets/textures/guards_photo_v3.jpg'`), `staffPhotoVersion(night)` (1 → 4, khác → 5), `resolveStaffPhoto(night, loaded)` (5 chỉ khi phiên bản là 5 và `loaded[5]`; rồi 4 khi `loaded[4]`; ngược lại `null` = chân dung vẽ bằng code; Đêm 1 không bao giờ trả 5), `NIGHT_REVEALS` và `nightReveal(night, won)`
+    - Hai dòng của Đêm 1 và Đêm 2 chép nguyên văn từ Req 25.7, 25.8 (dấu "–" là U+2013, dấu ba chấm là ba ký tự `.`, giữ dấu ngoặc kép); Đêm 3 không có mục; `won = false` trả `null`
+    - Không import DOM hay Three.js; các hàm chỉ nhận `night` (và `won`, `loaded`), không nhận Brain_Charges, số lần thử lại, Cam1_Mode hay CAM1_Destroyed
+    - _Requirements: 25.1, 25.4, 25.5, 25.7, 25.8, 25.10, 25.11, 25.12, 25.13, 25.14_
+
+  - [ ]* 36.2 Viết property test cho phiên bản Staff_Photo
+    - File `tests/prop-22-staff-photo.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 22: Phiên bản Staff_Photo`, `numRuns ≥ 100`
+    - **Property 22: Phiên bản Staff_Photo**
+    - **Validates: Requirements 25.1, 25.2, 25.4, 25.5, 25.14**
+
+  - [ ]* 36.3 Viết property test cho Night_Reveal
+    - File `tests/prop-23-night-reveal.test.mjs`, so khớp từng ký tự với chuỗi trong Req 25.7, 25.8
+    - **Property 23: Night_Reveal xác định**
+    - **Validates: Requirements 25.7, 25.8, 25.11, 25.12, 25.13**
+
+  - [x] 36.4 `room3d.setStaffPhoto` trong `createRoom` của `world3d.js`
+    - Bỏ `TextureLoader` nạp `guards_photo.jpg` (~l.2578); giữ `CanvasTexture` chân dung vẽ bằng code hiện có làm bản dự phòng
+    - Thêm vào API `room3d` (~l.2691) `setStaffPhoto(version, img)`: `version` 4 hoặc 5 → dựng `new THREE.Texture(img)` (`needsUpdate = true`, colorSpace như texture cũ, cache theo version) từ chính `Image` mà main.js dùng cho Zoom_Modal; `null` → canvas code; gán `pMat.map` rồi `pMat.needsUpdate = true`
+    - Không đổi vị trí, kích thước khung ảnh hay vật thể Room khác
+    - _Requirements: 25.2, 25.3, 25.4, 25.5, 21.4_
+
+  - [x] 36.5 Nạp ảnh, chốt `nightPhoto` và Night_Reveal trong `main.js`
+    - Thay `guardsPhoto` cố định (l.21) bằng `staffImgs = {4: new Image(), 5: new Image()}` nạp sớm theo `STAFF_PHOTOS`; `staffLoaded = {4:false, 5:false}` đặt `true` trong `onload`, giữ `false` khi `onerror`, không Toast và không hiện lỗi cho Player (người dùng tự cung cấp hai file ảnh; code phải chạy đúng khi file thiếu)
+    - `enterNight(n)`: trước `game.startNight(n)` và trước khung hình Room đầu tiên, `nightPhoto = resolveStaffPhoto(n, staffLoaded)` rồi `room3d?.setStaffPhoto(nightPhoto, nightPhoto ? staffImgs[nightPhoto] : null)`; `nightPhoto` chỉ được gán ở đây
+    - `activate('painting')` (l.292–301): vẽ `staffImgs[nightPhoto]` khi khác `null`, ngược lại `art.painting_zoom`; giữ tiêu đề "PHOTO: THE GUARDS", không thêm chú thích
+    - Handler `won` (~l.604): thứ tự "Dawn breaks. Minh survived one more night.", "But tomorrow night there will be more.", khối `<div class="reveal">` (mỗi dòng một `<p>` gán bằng `textContent`, không `innerHTML`) khi `nightReveal(night, true)` khác `null`, "Fly brain charges left: X/5.", nút "GO TO NIGHT N+1" bật ngay
+    - CSS `.reveal` kiểu Burnt_Notes: chữ nghiêng, màu nâu xám, nền giấy cháy (gradient), `font-size` ~0,9em, margin dọc ≤ 12 px, không animation gõ chữ; `#screenText` giữ `max-height` để màn hình 1280×720 không cuộn
+    - Màn hình thua không gọi `nightReveal`; bản `?2d` không có `room3d` vẫn chạy (gọi `room3d?.`)
+    - _Requirements: 2.1, 3.4, 5.10, 25.2, 25.3, 25.4, 25.5, 25.6, 25.7, 25.8, 25.9, 25.12, 25.13, 24.1, 24.5_
+
+- [x] 37. Game_Logic: CAM 1 bị phá, Watch_Deadline và Cam1_Mode
+  - [x] 37.1 Hằng số, trạng thái và vòng đời Cam1_Mode trong `game.js`
+    - Export `CAM1_DEADLINE = 15`, `CAM1_SMASH = 1.5`, `WATCH_DEADLINE = 5` và `GARDEN_SPOTS = [[-1.0,0.2],[0.8,-1.8],[2.6,0.6],[4.2,-2.4],[5.6,0.0],[3.0,-4.8],[7.6,-3.6],[-0.4,-4.0]]` (renderer import từ đây, giá trị có thể được chỉnh ở task 40.1)
+    - Trạng thái theo bảng mục 15.1: `cam1 = {destroyed:false, smashT:0}` đặt lại trong `resetNightState`; `cam1Mode`, `cam1ModeAtStart`, `hiddenSinceNight`, `brainLostCam1`; `newGame` đặt `cam1Mode='original'`, `hiddenSinceNight=null`, `brainLostCam1=0`
+    - `startNight(n)` lưu `cam1ModeAtStart = cam1Mode` trước `resetNightState`; thêm `retryNight(n)`: `cam1Mode = cam1ModeAtStart` rồi `startNight(n)` (RETRY khôi phục snapshot đầu đêm, game mới về original)
+    - `cam1Rules() = night <= 2 && cam1Mode === 'original'`
+    - Mỗi Anomaly khởi tạo `watchT = 0` lúc sinh; `pickVariant(1)` giữ dạng `{ bush: 0..7 }` chọn đều cho cả hai mode (khi hidden renderer hiểu chỉ số này là Garden_Spot), để Property 4 không đổi
+    - _Requirements: 26.1, 26.2, 26.12, 26.14, 26.18, 26.25, 9.2, 8.15_
+
+  - [x] 37.2 Watch_Time, `deadlineOf` và `applyCam1Rule` trong `update(dt)`
+    - Bước (3), cạnh `cam4turn`: Anomaly CAM 1 `stage === 'cam1smash'` → `cam1.smashT += dt`; `smashT >= CAM1_SMASH` → `destroyCam1()` (task 37.3)
+    - Bước (4), vòng tuổi: Anomaly `!caught && stage == null` và `watching === cam` → `a.watchT += dt` khi `(cam === 1 && cam1Rules()) || (cam === 4 && night === 3)`; không xét zoom/pan; đổi camera hoặc rời Monitor_View chỉ làm `watching` khác, `watchT` giữ nguyên; không có UI cho Watch_Time
+    - Thay `night3Deadline(cam)` bằng `deadlineOf(cam, a)`: hạn Đêm 3 như cũ, hoặc `CAM1_DEADLINE` khi `cam === 1 && cam1Rules() && !a.caught`; Anomaly có hạn không bị xóa theo Lifetime
+    - Bước (8): `applyCam1Rule()` ngay trước `applyNight3Deadlines()`: `cam1Rules()`, Anomaly CAM 1 `!caught && stage == null` và `(a.age >= CAM1_DEADLINE || a.watchT >= WATCH_DEADLINE)` → `stage='cam1smash'`, `cam1.smashT = 0`, emit `cam1_smash {cam:1}`
+    - `applyNight3Deadlines`: điều kiện CAM 4 đổi thành `a.age >= CAM4_DEADLINE || a.watchT >= WATCH_DEADLINE`
+    - Fly_Brain (bước 6) giữ điều kiện `stage == null` nên không bắt Anomaly `cam1smash`
+    - _Requirements: 26.2, 26.3, 26.21, 26.25, 15.35, 15.36, 6.7, 4.17, 8.16, 20.1_
+
+  - [x] 37.3 `destroyCam1`, `isActive`, `report`, `win` và `feedState`
+    - `destroyCam1()`: xóa Anomaly CAM 1 (không tăng `reported`), xóa Brain_Alert CAM 1; `armed.has(1)` → `armed.delete(1)`, `brainLostCam1++`, emit `brain_lost {cam:1}`; `cam1 = {destroyed:true, smashT:0}`; emit `cam1_destroyed`; không đặt bộ đếm khôi phục, không khởi tạo `roam`
+    - `isActive(1)` trả `false` khi `cam1.destroyed` (sinh Anomaly tự loại CAM 1 qua `isFree`)
+    - `report(1)`: Anomaly CAM 1 ở `cam1smash` → `{ok:false, reason:'busy'}`, không đổi Paralysis, `reported`, `smashT`; CAM 1 không hoạt động → kết quả no-signal như CAM 4 (không Paralysis)
+    - `win()`: `cam1.destroyed && night < 3 && cam1Mode === 'original'` → `cam1Mode='hidden'`, `hiddenSinceNight = night + 1`; `win/lose/abandonNight` giữa Cam1_Smash không gọi `destroyCam1`, Fly_Brain trên CAM 1 đi qua `loseArmedBrains`
+    - Bất biến mới: `brainLeft + armed.size + brainCaught + brainLostCam4 + brainLostCam1 + brainLostNight === 5`
+    - `feedState(1)` thêm `mode: cam1Mode`, `smashT`, `destroyed`
+    - _Requirements: 26.6, 26.7, 26.11, 26.13, 26.15, 26.22, 26.24, 4.8, 7.4, 8.10, 8.14, 8.15_
+
+  - [x] 37.4 Sửa test hiện có bị ảnh hưởng bởi luật CAM 1
+    - `tests/game.test.mjs`: `brainSum` (l.176) cộng thêm `brainLostCam1`; các test Đêm 1 dùng `seq([0])` chạy lâu (l.72, 118, 143, 155, 548, 562 và test hết giờ l.14): sửa theo mục đích từng test (báo cáo CAM 1, gắn Fly_Brain lên CAM 1, hoặc chọn `seq` sinh camera khác), không nới assert; `feedState` test (l.562) cập nhật kỳ vọng nếu thêm trường cho CAM 1
+    - `tests/prop-07-brain-invariant.test.mjs`: thêm `brainLostCam1` vào tổng
+    - `tests/prop-09-night3-deadlines.test.mjs`: thay nhánh "không luật nào kích hoạt ở Đêm 1–2" bằng: Đêm 1–2, CAM 1 original vào `cam1smash` lúc 15 giây; các camera khác ở Đêm 1–2 vẫn không vào stage
+    - Task này không đánh dấu `*` vì các test trên sẽ fail sau 37.2–37.3
+    - _Requirements: 22.2, 22.4, 8.10_
+
+  - [ ]* 37.5 Mở rộng property test 3, 5, 14
+    - `tests/prop-03-occupancy.test.mjs`: thêm bất biến không có Anomaly CAM 1 khi `cam1.destroyed`; Anomaly `cam1smash` tính vào Max_Concurrent
+    - `tests/prop-05-report.test.mjs`: `report(1)` trong `cam1smash` trả `busy`
+    - `tests/prop-14-pause.test.mjs`: snapshot thêm `cam1` và `watchT` của mọi Anomaly
+    - **Validates: Requirements 6.2, 26.3, 26.7, 26.11, 20.1, 20.3**
+
+  - [ ]* 37.6 Viết property test cho hạn chót CAM 1
+    - File `tests/prop-15-cam1-deadline.test.mjs`
+    - **Property 15: Hạn chót CAM 1**
+    - **Validates: Requirements 26.2, 26.3, 26.21, 6.7, 22.4**
+
+  - [ ]* 37.7 Viết property test cho tích lũy Watch_Time
+    - File `tests/prop-16-watch-time.test.mjs`, mô hình tham chiếu cho chuỗi `setWatching`/`tick`/pause (pause = không gọi `update`)
+    - **Property 16: Tích lũy Watch_Time**
+    - **Validates: Requirements 26.25, 15.35, 4.17, 20.1**
+
+  - [ ]* 37.8 Viết property test cho điều kiện đến trước và phá một lần
+    - File `tests/prop-17-first-of-single.test.mjs`
+    - **Property 17: Điều kiện nào đến trước và phá tối đa một lần**
+    - **Validates: Requirements 26.3, 26.7, 15.35**
+
+  - [ ]* 37.9 Viết property test cho hệ quả CAM1_Destroyed
+    - File `tests/prop-18-cam1-destroyed.test.mjs`
+    - **Property 18: Hệ quả CAM1_Destroyed**
+    - **Validates: Requirements 26.6, 26.7, 26.11, 4.8, 7.4**
+
+  - [ ]* 37.10 Viết property test cho bất biến Brain_Charges mở rộng
+    - File `tests/prop-19-brain-invariant-cam1.test.mjs`, chuỗi thao tác qua nhiều Night có cả CAM1_Destroyed và CAM4_Destroyed
+    - **Property 19: Bất biến Brain_Charges mở rộng**
+    - **Validates: Requirements 8.10, 8.14, 8.15, 8.16**
+
+  - [ ]* 37.11 Viết property test cho Cam1_Mode qua các Night
+    - File `tests/prop-20-cam1-mode.test.mjs`, chuỗi kết quả thắng/thua/`retryNight`/`newGame`
+    - **Property 20: Cam1_Mode qua các Night**
+    - **Validates: Requirements 26.12, 26.13, 26.14, 26.15, 26.21**
+
+  - [ ]* 37.12 Viết property test cho Night kết thúc giữa Cam1_Smash
+    - File `tests/prop-21-end-during-smash.test.mjs`
+    - **Property 21: Night kết thúc giữa Cam1_Smash**
+    - **Validates: Requirements 26.1, 26.24**
+
+  - [ ]* 37.13 Viết unit test ví dụ cho CAM 1 và Watch_Deadline
+    - `tests/game.test.mjs` theo mục 17 của design: Cam1_Smash dài đúng 1,5 giây và `timeLeft` vẫn giảm; pause (không gọi `update`) không đổi `smashT`/`watchT`; Fly_Brain gắn trong lúc smash bị mất, emit `brain_lost {cam:1}`; xem CAM 1 3 giây, rời, xem tiếp 2 giây → `cam1smash`; báo cáo hoặc Fly_Brain bắt trước 5 giây → không phá; CAM 4 ở Đêm 3 với Watch_Time tương tự, Đêm 1–2 xem CAM 4 > 5 giây không vào stage; Đêm 3 và hidden: xem ô CAM 1 > 5 giây không phá; `hiddenSinceNight` chỉ đúng ở Night ngay sau, kể cả khi `retryNight`
+    - _Requirements: 22.2, 22.4, 26.15, 26.25, 15.35_
+
+- [x] 38. Checkpoint - Chạy `npm test`
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 39. Âm thanh, nhãn camera và nối sự kiện CAM 1
+  - [x] 39.1 `audio.js`, `music.js`, `feeds.js`
+    - `audio.js`: thêm `lensHit()` (tone thấp + noise ngắn, bus entity), không thêm âm nào riêng cho Watch_Deadline
+    - `music.js` `setCamera`: thêm trạng thái `'dead1'` dùng lớp `static_loop` như `'dead4'`
+    - `feeds.js`: `camName(cam, mode)`; CAM 1 hidden → "CAM 1.1 - HIDDEN"; No_Signal "CAM 1  NO SIGNAL" / "CAM 1.1  NO SIGNAL" (hai dấu cách); `overlay` và `drawNoSignal` nhận `mode`, mặc định giữ hành vi cũ
+    - _Requirements: 4.6, 4.7, 26.8, 26.9, 15.36, 24.3_
+
+  - [x] 39.2 Nối Game_Logic CAM 1 vào `main.js`
+    - `emit`: `cam1_smash` → `sfx.lensHit()` khi `game.watching === 1`; `cam1_destroyed` → `sfx.smash()`, impact, `fx.noise = 1` giảm về thường trong ≤ 1 giây, Toast "CAM 1 destroyed" 3 giây ở mọi mode, `music.setCamera(..., 'dead1')` khi đang xem CAM 1; `brain_lost` → Toast `` `Fly brain lost on CAM ${d.cam}` `` (thay chuỗi cố định l.598)
+    - Mọi chỗ gọi `music.setCamera` (l.62/369/399/601) truyền trạng thái `'dead1'` khi CAM 1 không hoạt động
+    - Truyền `game.cam1Mode` cho overlay/No_Signal của ô CAM 1 (Main_Feed, màn hình nhỏ, CRT trong Room)
+    - Night_Intro_Screen (`beginNight`, l.425): thêm dòng "CAM 1 was destroyed. A hidden backup camera now covers the courtyard." dưới dòng trạng thái CAM 5 khi `game.cam1Mode === 'hidden' && n === game.hiddenSinceNight`
+    - `finishEnding` RETRY gọi đường thử lại dùng `game.retryNight(n)`; START và PLAY AGAIN FROM NIGHT 1 vẫn qua `newGame` (Cam1_Mode về original)
+    - Không hiển thị gì cho Watch_Time
+    - _Requirements: 5.3, 8.15, 26.8, 26.9, 26.12, 26.14, 26.15, 26.16, 15.36, 24.3_
+
+- [x] 40. Hình ảnh CAM 1: Hidden_Camera, Garden_Figure và Cam1_Smash trong `world3d.js`
+  - [x] 40.1 `hiddenCam`, `setMode` và Rake cho CAM 1.1
+    - `createCam1` tạo camera thứ hai `hiddenCam` fov 60 tại (11, 2.6, 4) `lookAt` (1, 1.0, −4), `makeView(hiddenCam)` riêng; trả thêm `setMode(mode)`; `render(v, t, active, state)` chọn camera, view và Rake theo `state.mode` (thiếu `state` → original như cũ)
+    - Rake thứ hai `makeRoamFigure(...)` bám `hiddenCam`, điểm đứng [5.0, −1.0]; Approach_Phase, Lunge, `roam_lunge` giữ nguyên thời lượng
+    - Viết script Node tạm kiểm pose bằng số: toàn thân Garden_Figure cao 1,8 m tại cả 8 `GARDEN_SPOTS` và Rake tại [5.0, −1.0] có |ndc| < 0,9, không bị che hoàn toàn (raycast tới đầu, ngực, chân), đường từ Rake tới ống kính không bị chắn, và khung hình thấy một phần mặt tiền và bụi cây; sai thì chỉnh pose, `GARDEN_SPOTS` (trong `game.js`) hoặc điểm Rake rồi chạy lại; xong xóa script
+    - Không đổi camera, bố cục và `CAM1_BUSH_SPOTS` của CAM 1 gốc
+    - _Requirements: 26.16, 26.17, 15.34, 4.16_
+
+  - [x] 40.2 Garden_Figure tại Garden_Spot
+    - Nạp như `createCam5` (l.4464–4468): `rigged/creepy_mannequin.glb` → `props/creepy_mannequin.glb` → `createMannequin`; clone, đặt tại `GARDEN_SPOTS[variant.bush]` khi `state.mode === 'hidden'`, mặt hướng về `hiddenCam`
+    - Tư thế giơ một hoặc hai tay: clip nếu có, không thì xoay xương cánh tay trên; fallback `poseMannequin` nâng `shL/shR`; mức giơ tay và độ hiện rõ (opacity/scale như `placeArm`) theo Visibility: 0 không thấy, 1 thấy rõ toàn thân và tay giơ cao nhất; ẩn khi không còn Anomaly
+    - Chất liệu sáp ma-nơ-canh, thang xám sau CCTV_Filter, không khỏa thân hay lộ chi tiết cơ thể; không dùng Roaming_Monster; ở mode hidden không hiển thị cánh tay thò từ bụi cây
+    - _Requirements: 26.18, 26.19, 26.20, 21.4_
+
+  - [x] 40.3 Cảnh Cam1_Smash và No_Signal CAM 1
+    - Theo `state.smashT` khi `state.stage === 'cam1smash'` (Visibility 1, giữ bụi cây `variant.bush`): 0–0,35 giây Glowing_Eyes sáng dần tới tối đa rồi giữ, đặt trong bóng bụi cây phía sau chỗ cánh tay, quay về camera (hai `CircleGeometry` + quầng, `MeshBasicMaterial toneMapped:false`, độ sáng chỉ là hàm của `smashT`, không nhấp nháy); 0,2–0,9 giây cánh tay vươn từ chính bụi đó về ống kính; 0,9–1,1 giây bàn tay phóng to ≥ 50% khung, đập lúc ≈1,0 giây; từ 1,0 giây overlay vết nứt + chớp vỡ kính nhân `flashScale`; 1,2–1,5 giây nhiễu tăng tới đầy
+    - Reduced_Flash_Mode: không strobe, độ sáng tăng thêm của chớp ≤ 50% so với khi tắt; Glowing_Eyes không đổi theo Reduced_Flash_Mode
+    - Cảnh hiện trên Main_Feed, màn hình nhỏ CAM 1 và CRT trong Room (cùng `render`); khi `state.destroyed` ô CAM 1 vẽ No_Signal (qua `drawNoSignal` của task 39.1) đến hết Night
+    - Giữ nguyên phần Quân đã làm trên `ai-game2` (Rake, mưa, cảnh sân) và tượng sáp/quay-đầu-chỉ-đầu ở CAM 4
+    - _Requirements: 26.4, 26.5, 26.7, 26.10, 9.4, 18.6, 4.7_
+
+- [x] 41. Debug hash cho CAM 1
+  - [x] 41.1 Thêm `cam1=smash`, `cam1=destroyed`, `cam1mode=hidden` vào `debugBoot` của `main.js`
+    - `cam1=destroyed` (chỉ night 1–2): gọi `destroyCam1()` ngay khi Night bắt đầu; `cam1=smash` (chỉ night 1–2): đặt một Anomaly CAM 1 gốc (variant qua `pickVariant`) vào `cam1smash` với `smashT = 0`, không chờ CAM1_DEADLINE; `cam1mode=hidden`: đặt `cam1Mode = 'hidden'` (và `cam1ModeAtStart`) trước `startNight`
+    - Bỏ tham số `cam1stage=N` nếu còn; không ảnh hưởng khi địa chỉ không có tham số
+    - _Requirements: 26.23_
+
+- [x] 42. Final checkpoint - Chạy `npm test`, build thử và kiểm hình CAM 1, Staff_Photo, Night_Reveal
+  - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild36` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild36`
+  - Nhờ người dùng kiểm bằng mắt theo mục 17 của design: `#night=1&scene=monitor&cam=1&cam1=smash` (Glowing_Eyes, cánh tay, đập kính, vết nứt, nhiễu; lặp lại với Reduced_Flash_Mode bật); `#night=2&cam1=destroyed` ("CAM 1  NO SIGNAL", Toast); `#night=3&cam1mode=hidden&scene=monitor&cam=1` (nhãn "CAM 1.1 - HIDDEN", 8 Garden_Spot, Garden_Figure giơ tay, Rake); Night_Result_Screen 1280×720 không cuộn ở Đêm 1, 2; ảnh tường và modal trùng nhau; đổi tên tạm `guards_photo_v3.jpg` để kiểm fallback về ảnh 4 người
+  - Không commit hay push
+  - _Requirements: 25.3, 25.4, 25.9, 26.4, 26.5, 26.10, 26.16, 26.17, 26.19, 26.23_
+  - Ensure all tests pass, ask the user if questions arise.
+
+- [x] 43. (cập nhật – đợt 7b) Thêm Staff_Photo_Legacy vào chuỗi dự phòng Staff_Photo
+  - [x] 43.1 Sửa `src/story.js`, `src/main.js`, `src/world3d.js` cho bước `'legacy'`
+    - Theo mục 14.1–14.3 của design (cập nhật – đợt 7b); chỉ sửa ba file `src/story.js`, `src/main.js`, `src/world3d.js`
+    - `src/story.js`: thêm `legacy: 'assets/textures/guards_photo.jpg'` vào `STAFF_PHOTOS`; `resolveStaffPhoto(night, loaded)` trả 5 → 4 → `'legacy'` (khi `loaded.legacy`) → `null`; key thiếu trong `loaded` coi như `false`; `staffPhotoVersion` không đổi; Đêm 1 không bao giờ trả 5
+    - `src/main.js`: `staffImgs` thêm `legacy: new Image()` nạp theo `STAFF_PHOTOS.legacy`; `staffLoaded` thêm `legacy: false`, cùng quy tắc `onload`/`onerror` (không Toast, không hiện lỗi); `enterNight` và `activate('painting')` giữ nguyên cách dùng `nightPhoto`, nên khi `nightPhoto === 'legacy'` modal vẽ `staffImgs.legacy`, cùng ảnh với tường
+    - `src/world3d.js`: `setStaffPhoto(version, img)` nhận thêm `'legacy'`, dựng `THREE.Texture` từ `img` như phiên bản 4, 5 (cache theo `version`); `null` vẫn dùng canvas chân dung vẽ bằng code
+    - Test hiện có (kể cả `tests/prop-22-staff-photo.test.mjs` sinh `loaded` chỉ có key 4, 5) phải vẫn pass mà không sửa
+    - _Requirements: 25.1, 25.2, 25.3, 25.4, 25.5, 21.4_
+
+  - [x] 43.2 Checkpoint - Chạy `npm test` và build thử
+    - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild43` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild43`
+    - Không commit hay push
+    - _Requirements: 25.3, 25.4, 25.5_
+    - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 44. (cập nhật – đợt 9) Nhịp sinh Anomaly Đêm 3 từ 5 đến 10 giây
+  - [ ] 44.1 Sửa `src/game.js` cho khoảng sinh Đêm 3
+    - Theo mục 18 của design (mới – đợt 9); chỉ sửa `src/game.js` trong mã nguồn
+    - `NIGHTS[2]` thêm `spawn: [5, 10]`, giữ `interval: 17`; Đêm 1, 2 không có `spawn`
+    - Trong `update(dt)`, sau lần sinh thành công: gọi `rng()` đúng một lần, `spawnTimer = spawn[0] + (spawn[1] - spawn[0]) * r` khi `cfg.spawn` có, ngược lại `cfg.interval * (0.8 + 0.4 * r)`
+    - Giữ nguyên `FIRST_SPAWN = 6`, `MAX_CONCURRENT = 2`, nhánh hoãn `spawnTimer = 3` và mọi hạn chót Đêm 3
+    - Chạy `npm test`; nếu test hiện có bị vỡ thì sửa và ghi lại tên test, ưu tiên kiểm: `tests/game.test.mjs` "hết thời lượng đêm (300/270/300 giây)" và hai test dùng `cam5Night()`; `tests/prop-03-*`, `prop-04-*`, `prop-07-*`, `prop-14-*`
+    - _Requirements: 6.2, 6.3, 5.1, 22.2_
+
+  - [ ]* 44.2 Viết property test cho khoảng sinh Anomaly kế tiếp
+    - File `tests/prop-24-spawn-interval.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 24: Khoảng sinh Anomaly kế tiếp`, `numRuns ≥ 100`
+    - **Property 24: Khoảng sinh Anomaly kế tiếp**
+    - **Validates: Requirements 6.2, 6.3, 22.2**
+
+  - [ ] 44.3 Checkpoint - Chạy `npm test` và build thử
+    - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild44` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild44`
+    - Không commit hay push
+    - _Requirements: 6.2, 22.2_
+    - Ensure all tests pass, ask the user if questions arise.
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP
@@ -618,6 +817,11 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
 - Task 30.2 (Property 4) và 30.3 đánh dấu `*` vì test hiện có vẫn pass sau 30.1 (không test nào kiểm `a, b` của CAM 4 với `rng` cố định). Task 32.1–32.4 và 32.6 cùng sửa `world3d.js` (cùng `createCam4`) nên chạy tuần tự ở các wave khác nhau; 32.6 chạy sau 32.1 và 32.4 vì cần `parts.face`, `headY0` và callback GLB mới; 32.5 sửa `main.js` và import `CAM4_FIXED` nên chạy sau 30.1. Phần dựng hình CAM 4 không có property test, kiểm bằng smoke thủ công ở task 33. Đổi `CAM4_SPOTS[4]` ở 30.1 không làm Property 4 thay đổi vì test chỉ dùng `CAM4_SPOTS.length`
 - Task 34.1, 34.2, 34.3 cùng sửa `world3d.js` nên chạy tuần tự (34.1 → 34.2 → 34.3) ở ba wave khác nhau; 34.3 cần `horseHead`, `riderHead`, mắt ngựa từ 34.1 và `eyes` từ 34.2
 - Req 23.2, 23.4–23.6 (Dev_Workflow tự ghi lỗi) cần một hook Kiro riêng, ngoài phạm vi task code này
+- Task 36–42 thực hiện mục 14–17 của design (đợt 7, 8, 8b, 8c). Các lỗi đã biết ở mục 13.3 chỉ là ghi chú, không thuộc phạm vi đợt này nên không có task
+- Task 37.1–37.3 cùng sửa `game.js` nên chạy tuần tự; 40.1 có thể chỉnh `GARDEN_SPOTS` trong `game.js` nên chạy sau 37.3. Task 37.4 không đánh dấu `*` vì `brainSum`, prop-07, prop-09 và các test Đêm 1 dùng `seq([0])` sẽ fail ngay sau 37.2–37.3; 37.13 cũng sửa `tests/game.test.mjs` nên ở wave sau 37.4
+- Task 36.5, 39.2, 41.1 cùng sửa `main.js`; 36.4, 40.1, 40.2, 40.3 cùng sửa `world3d.js`; mỗi nhóm chạy tuần tự ở các wave khác nhau
+- Hai file `guards_photo_v2.jpg`, `guards_photo_v3.jpg` do người dùng cung cấp; code phải chạy đúng khi thiếu file (fallback ảnh 5 → ảnh 4 → chân dung vẽ bằng code; (cập nhật – đợt 7b) task 43 chèn ảnh gốc `guards_photo.jpg` (Staff_Photo_Legacy) trước bước chân dung vẽ bằng code)
+- Giữ nguyên phần Quân đã làm trên `ai-game2`, tượng sáp và cách quay đầu chỉ-đầu ở CAM 4; Garden_Figure và mọi tượng là sáp, không khỏa thân; mọi chớp sáng tôn trọng Reduced_Flash_Mode; chuỗi hiển thị bằng tiếng Anh đúng từng ký tự (Req 24.3); không commit hay push
 
 ## Task Dependency Graph
 
@@ -664,7 +868,16 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     { "id": 37, "tasks": ["32.6"] },
     { "id": 38, "tasks": ["34.1"] },
     { "id": 39, "tasks": ["34.2"] },
-    { "id": 40, "tasks": ["34.3"] }
+    { "id": 40, "tasks": ["34.3"] },
+    { "id": 41, "tasks": ["36.1", "36.4", "37.1", "39.1"] },
+    { "id": 42, "tasks": ["36.2", "36.3", "36.5", "37.2"] },
+    { "id": 43, "tasks": ["37.3"] },
+    { "id": 44, "tasks": ["37.4", "39.2", "40.1"] },
+    { "id": 45, "tasks": ["37.5", "37.6", "37.7", "37.8", "37.9", "37.10", "37.11", "37.12", "37.13", "40.2", "41.1"] },
+    { "id": 46, "tasks": ["40.3"] },
+    { "id": 47, "tasks": ["43.1"] },
+    { "id": 48, "tasks": ["44.1"] },
+    { "id": 49, "tasks": ["44.2"] }
   ]
 }
 ```

@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mkCanvas, rng, grain, stains } from './art.js';
-import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_MOVABLE, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD, ROAM_APPROACH } from './game.js';
+import { CAM2_POSITIONS, CAM3_PORTRAITS, CAM3_KINDS, CAM3_INTRUDER_SRC, CAM4_SPOTS, CAM4_MOVABLE, CAM4_TURN, LUNGE_HIT, LUNGE_HOLD, ROAM_APPROACH, GARDEN_SPOTS } from './game.js';
 import { zoomFov } from './view.js';
 
 // Thư mục con của đồ phố Victoria trong public/assets/props (dùng chung cho CAM 1 và CAM 4).
@@ -2571,14 +2571,28 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const frameMat = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(paintingFrameCanvas()), roughness: 0.6, emissive: 0x000000 });
   const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.42, 0.08), frameMat);
   frame.position.set(-1.0, 1.55, -2.14); frame.rotation.y = 0.12; scene.add(frame); tag(frame, 'painting', 'Group photo', frameMat);
-  const pMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(portraitCanvas()), color: 0xb0a8a0 });
+  // Chân dung vẽ bằng code: bản dự phòng khi chưa có/không tải được ảnh Staff_Photo.
+  const portraitTex = new THREE.CanvasTexture(portraitCanvas());
+  const pMat = new THREE.MeshBasicMaterial({ map: portraitTex, color: 0xb0a8a0 });
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.18), pMat);
   pic.position.set(-1.0, 1.55, -2.098); pic.rotation.y = 0.12; scene.add(pic); tag(pic, 'painting', 'Group photo', pMat);
-  // Ảnh chụp tập thể bảo vệ (guards_photo.jpg); tải lỗi thì giữ chân dung vẽ bằng code.
-  new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'assets/textures/guards_photo.jpg', (tx) => {
-    tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
-    pMat.map?.dispose(); pMat.map = tx; pMat.color.set(0xd0c8c0); pMat.needsUpdate = true;
-  });
+  // Staff_Photo (Req 25): main.js truyền chính Image dùng cho Zoom_Modal; texture cache theo version (4/5/'legacy').
+  const staffPhotoTex = new Map();
+  function setStaffPhoto(version, img) {
+    let tx = null;
+    if ((version === 4 || version === 5 || version === 'legacy') && img) {
+      tx = staffPhotoTex.get(version);
+      if (!tx || tx.image !== img) {
+        tx?.dispose();
+        tx = new THREE.Texture(img);
+        tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; tx.needsUpdate = true;
+        staffPhotoTex.set(version, tx);
+      }
+    }
+    pMat.map = tx ?? portraitTex;
+    pMat.color.set(tx ? 0xd0c8c0 : 0xb0a8a0);
+    pMat.needsUpdate = true;
+  }
 
   // Máy tính cũ và sách tải về đặt trên bàn
   placeProp(scene, 'BookWithBookStand', { x: -0.55, y: 0.82, z: -1.1, ry: 0.3, s: 1.5 });
@@ -2688,7 +2702,7 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
     pw.fig.visible = !!on;
     if (on) pw.animate(t, camera); else pw.resetArt();
   }
-  return { scene, camera, hs, screens, look, pick, setHover, update, showPainting, name: (id) => hs[id]?.name };
+  return { scene, camera, hs, screens, look, pick, setHover, update, showPainting, setStaffPhoto, name: (id) => hs[id]?.name };
 }
 
 
@@ -3097,6 +3111,40 @@ export const CAM1_BUSH_SPOTS = [
 ];
 const CAM1_PATH_X = 2.5; // tâm lối đi: cánh tay thò ra hướng về đây
 
+// Vết nứt kính Cam1_Smash: tâm va chạm lệch phải-giữa, tia nứt gấp khúc + vòng nứt, nền trong suốt. Tất định (rng).
+function cam1CrackCanvas() {
+  const W = 1024, H = 576, c = mkCanvas(W, H), x = c.getContext('2d'), r = rng(1701);
+  const cx = W * 0.54, cy = H * 0.47;
+  x.lineCap = 'round'; x.lineJoin = 'round';
+  const rays = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + (r() - 0.5) * 0.3, len = 380 + r() * 520;
+    const pts = [[cx, cy]]; let px = cx, py = cy, aa = a;
+    for (let d = 0; d < len; d += 30 + r() * 40) { aa += (r() - 0.5) * 0.35; px += Math.cos(aa) * 40; py += Math.sin(aa) * 40; pts.push([px, py]); }
+    rays.push(pts);
+  }
+  for (const [w, col] of [[5, 'rgba(0,0,0,0.75)'], [1.6, 'rgba(255,255,255,0.9)']]) {
+    x.strokeStyle = col; x.lineWidth = w;
+    for (const pts of rays) { x.beginPath(); pts.forEach(([px, py], k) => (k ? x.lineTo(px, py) : x.moveTo(px, py))); x.stroke(); }
+    for (const rr of [40, 95, 170]) {
+      x.beginPath();
+      for (let k = 0; k <= 16; k++) { const a = (k / 16) * Math.PI * 2, q = rr * (0.8 + r() * 0.4); k ? x.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q) : x.moveTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
+      x.stroke();
+    }
+  }
+  const g = x.createRadialGradient(cx, cy, 0, cx, cy, 70); // điểm vỡ đục
+  g.addColorStop(0, 'rgba(235,235,235,0.85)'); g.addColorStop(1, 'rgba(235,235,235,0)');
+  x.fillStyle = g; x.fillRect(cx - 70, cy - 70, 140, 140);
+  return c;
+}
+// Nhiễu tĩnh cho cuối Cam1_Smash (pixel xám ngẫu nhiên, đục). Dịch offset theo smashT để nhiễu "chạy".
+function cam1NoiseCanvas() {
+  const W = 128, H = 72, c = mkCanvas(W, H), x = c.getContext('2d'), r = rng(77), img = x.createImageData(W, H);
+  for (let i = 0; i < W * H; i++) { const g = 30 + r() * 200; img.data.set([g, g, g, 255], i * 4); }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+
 export function createCam1(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x07090b);
@@ -3305,6 +3353,92 @@ export function createCam1(renderer) {
     arm.position.set(b.x + dir * 0.2 * b.s, b.y + 0.9 * b.s, b.z + 0.1 * b.s);
     // tay mặc định duỗi về -x; bụi bên trái xoay 180° để duỗi về +x, cộng một góc nhỏ hướng về camera (+z)
     arm.rotation.y = dir < 0 ? 0.35 : Math.PI - 0.35;
+    // Glowing_Eyes: trong bụi, lùi ra sau chỗ cánh tay (xa camera hơn), cao hơn vai một chút, quay về ống kính
+    _smA.set(b.x, b.y + 1.0 * b.s, b.z);
+    _smB.subVectors(camera.position, _smA).setY(0).normalize();
+    smEyes.position.copy(_smA).addScaledVector(_smB, -0.15 * b.s);
+    smEyes.lookAt(camera.position);
+  }
+
+  // ---- Cam1_Smash (Req 26.4, 26.5, 26.10, 9.4, 18.6): mọi hình chỉ là hàm của state.smashT ----
+  // Glowing_Eyes (mục 12.5): 2 đĩa trắng + quầng, MeshBasicMaterial toneMapped:false, fog:false. Bụi cây cách ống kính
+  // ~10 m nên đĩa to hơn mắt người (r 0,05) để còn thấy trên ô nhỏ; depthTest:false để lá cỏ không che mất "đôi mắt trong bụi".
+  const _smA = new THREE.Vector3(), _smB = new THREE.Vector3(), _smY = new THREE.Vector3(0, 1, 0);
+  const eyeMat = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false, toneMapped: false });
+  const smEyeMat = eyeMat(), smGlowMat = eyeMat();
+  const smEyes = new THREE.Group(); smEyes.visible = false; scene.add(smEyes);
+  for (const sx of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.CircleGeometry(0.05, 16), smEyeMat); e.position.set(sx * 0.09, 0, 0.001); e.renderOrder = 4; smEyes.add(e);
+    const h = new THREE.Mesh(new THREE.CircleGeometry(0.05 * 2.2, 16), smGlowMat); h.position.set(sx * 0.09, 0, 0); h.renderOrder = 3; smEyes.add(h);
+  }
+  // Cánh tay vươn + bàn tay: con của camera (hệ camera nhìn −z). Gốc vai lấy từ vị trí thế giới của `arm` mỗi khung.
+  const reach = new THREE.Group(); reach.visible = false; camera.add(reach);
+  const reachGeo = new THREE.CylinderGeometry(0.04, 0.05, 1, 10); reachGeo.translate(0, 0.5, 0);
+  // vật liệu sáp riêng, transparent (opacity 1) + renderOrder 5 để vẽ sau Glowing_Eyes (depthTest:false) và che được mắt
+  const reachMat = armMat.clone(); reachMat.transparent = true;
+  const reachArm = new THREE.Mesh(reachGeo, reachMat); reachArm.frustumCulled = false; reach.add(reachArm);
+  const bigHand = new THREE.Group(); reach.add(bigHand); // lòng bàn tay quay về ống kính (+z), ngón chỉ lên (+y)
+  const palm = new THREE.Mesh(ball, armMat); palm.scale.set(0.05, 0.058, 0.022); bigHand.add(palm);
+  for (let i = 0; i < 4; i++) {
+    const f = new THREE.Mesh(limbGeo(0.09 - Math.abs(i - 1.5) * 0.012, 0.012), armMat);
+    f.position.set((i - 1.5) * 0.026, 0.045, 0); f.rotation.set(0.35, 0, Math.PI + (i - 1.5) * 0.12); bigHand.add(f);
+  }
+  const thumb = new THREE.Mesh(limbGeo(0.065, 0.013), armMat); thumb.position.set(0.045, -0.01, 0.005); thumb.rotation.set(0.3, 0, Math.PI + 1.0); bigHand.add(thumb);
+  reach.traverse((o) => { if (o.isMesh) { o.material = reachMat; o.renderOrder = 5; o.frustumCulled = false; } });
+  // Lớp phủ gắn trước ống kính (như plane Lunge_Hold): vết nứt, chớp vỡ kính, nhiễu. Rộng hơn khung 10%.
+  const SM_D = Math.max(camera.near * 1.2, 0.12);
+  const smFH = 2 * SM_D * Math.tan(rad(camera.fov / 2)) * 1.1, smFW = smFH * camera.aspect;
+  const smPlane = (mat, order) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(smFW, smFH), mat); m.position.z = -SM_D; m.renderOrder = order; m.frustumCulled = false; m.visible = false; camera.add(m); return m; };
+  const flatMat = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false, ...o });
+  const crack = smPlane(flatMat({ map: ctex(cam1CrackCanvas()) }), 1000);
+  const flash = smPlane(flatMat({ color: 0xffffff, blending: THREE.AdditiveBlending, opacity: 0 }), 1001);
+  const noiseTex = ctex(cam1NoiseCanvas(), 3, 1.7); noiseTex.magFilter = THREE.NearestFilter;
+  const noise = smPlane(flatMat({ map: noiseTex, opacity: 0 }), 1002);
+  const SM_FLASH = 0.85; // độ sáng cộng thêm tối đa của chớp vỡ kính khi Reduced_Flash_Mode tắt
+  const _smS = new THREE.Vector3(), _smH = new THREE.Vector3(), _smW = new THREE.Vector3(), _smD = new THREE.Vector3();
+  // Mốc (giây theo smashT): mắt 0–0,35; tay vươn 0,2–0,9; bàn tay to dần 0,9–1,1, đập 1,0; nứt + chớp từ 1,0; nhiễu 1,2–1,5.
+  function updateSmash(on, t) {
+    smEyes.visible = on;
+    reach.visible = on && t >= 0.2;
+    crack.visible = flash.visible = on && t >= 1.0;
+    noise.visible = on && t >= 1.2;
+    if (!on) return;
+    // độ sáng mắt chỉ theo smashT: tăng đều tới 1 rồi giữ (không sin/ngẫu nhiên, không đổi theo Reduced_Flash_Mode)
+    const k = Math.min(1, Math.max(0, t / 0.35));
+    smEyeMat.opacity = k; smGlowMat.opacity = 0.35 * k;
+    if (reach.visible) {
+      camera.updateMatrixWorld(true);
+      arm.updateMatrixWorld(true);
+      camera.worldToLocal(arm.getWorldPosition(_smS)); // vai: chính bụi cây của variant.bush
+      const h0 = camera.worldToLocal(hand.getWorldPosition(_smH)); // đầu tay lúc thò ra hết (Visibility 1)
+      let sc = 1;
+      if (t < 0.9) {
+        const u = ease((t - 0.2) / 0.7);
+        h0.lerp(_smD.set(0, -0.05, -1.0), u); // vươn về giữa khung, cách ống kính 1 m
+      } else {
+        const u2 = Math.min(1, (t - 0.9) / 0.1);
+        const z = t < 1.0 ? lerp(1.0, 0.3, u2 * u2) : 0.3 - Math.min(1, (t - 1.0) / 0.1) * 0.03;
+        // ở z 0,3 m khung (fov 52) rộng 0,52 × cao 0,29 m; lòng bàn tay ×3,4 là elip 0,34 × 0,39 m cộng ngón → ≥ 50% khung
+        sc = t < 1.0 ? lerp(1, 3.4, u2) : lerp(3.4, 3.8, Math.min(1, (t - 1.0) / 0.1));
+        const sh = t >= 1.0 ? Math.exp(-(t - 1.0) / 0.08) * 0.012 : 0; // giật sau cú đập, chỉ theo smashT
+        h0.set(Math.sin(t * 97) * sh, lerp(-0.05, 0, u2) + Math.sin(t * 71) * sh, -z);
+      }
+      bigHand.position.copy(h0); bigHand.scale.setScalar(sc);
+      _smW.set(0, -0.06 * sc, 0).add(h0); // cổ tay
+      _smD.subVectors(_smW, _smS);
+      reachArm.position.copy(_smS);
+      reachArm.scale.set(1, Math.max(0.01, _smD.length()), 1);
+      reachArm.quaternion.setFromUnitVectors(_smY, _smD.normalize());
+    }
+    if (flash.visible) {
+      // một chớp duy nhất giảm dần (không strobe); Reduced_Flash_Mode: ≤ 50% độ sáng cộng thêm
+      flash.material.opacity = SM_FLASH * (roamReducedFlash ? 0.5 : 1) * Math.exp(-(t - 1.0) / 0.12);
+    }
+    if (noise.visible) {
+      const f = Math.floor(t * 30);
+      noiseTex.offset.set(((f * 0.618) % 1), ((f * 0.414) % 1));
+      noise.material.opacity = ease(Math.min(1, (t - 1.2) / 0.3));
+    }
   }
 
   // ---- mưa: LineSegments rơi, quay vòng khi chạm sàn ----
@@ -3316,10 +3450,118 @@ export function createCam1(renderer) {
   // Roaming_Scare đứng giữa sân, trên lối đi; đường thẳng tới camera không bị vật nào chắn.
   const roamFigure = makeRoamFigure(scene, camera, [3.2, -3.4], 11, renderer, 'rake');
 
-  const cctv = makeCctv(renderer, scene, camera);
+  // ---- Hidden_Camera "CAM 1.1 - HIDDEN" (Req 26.16, 26.17, 15.34): cùng sân, góc phải-trước, thấp hơn ----
+  // Pose đề xuất (11; 2,6; 4) bị cây khô (10,2; 3,2) che giữa khung (ống kính cách cây ~1,1 m) nên dời về z = 1,5
+  // (cây nằm sau lưng camera). Đã kiểm bằng script: 8 GARDEN_SPOTS (người 1,8 m, tay giơ tới 2,1 m) |ndc| ≤ 0,59,
+  // đầu và ngực không bị che; Rake tại [5,0; −1,0] |ndc| ≤ 0,47, đường mặt → ống kính không bị chắn; thấy mặt tiền + 7 bụi cây.
+  const hiddenCam = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 60);
+  hiddenCam.position.set(11, 2.6, 1.5);
+  hiddenCam.lookAt(1, 1.0, -4);
+  const hiddenView = makeView(hiddenCam);
+  const hiddenRoam = makeRoamFigure(scene, hiddenCam, [5.0, -1.0], 11, renderer, 'rake');
+
+  // ---- Garden_Figure (Req 26.18–26.20, 21.4): ma-nơ-canh sáp toàn thân tại GARDEN_SPOTS[variant.bush], chỉ ở mode hidden ----
+  // Nạp như createCam5: rigged/creepy_mannequin.glb → props/creepy_mannequin.glb → createMannequin (không dùng Roaming_Monster).
+  // Không có clip giơ tay nên xoay xương UpperArm theo hướng thế giới (không phụ thuộc trục xương); bản props không xương thì đứng tĩnh.
+  const GF_H = 1.8;
+  const gf = new THREE.Group(); gf.visible = false; scene.add(gf);
+  const gfFallback = createMannequin({ tall: GF_H / 1.75, tone: 0xe6e3da });
+  gf.add(gfFallback.group);
+  let gfMats = [], gfRig = null; // gfRig: { idle(), arms: [{ up, fore, q0 }] } khi có xương
+  const collectMats = (root) => { const out = []; root.traverse((o) => { if (o.isMesh && o.material && !Array.isArray(o.material)) out.push(o.material); }); return out; };
+  gfMats = collectMats(gfFallback.group);
+  tryLoadGlb(import.meta.env.BASE_URL + 'assets/rigged/creepy_mannequin.glb')
+    .then((r) => r || tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/creepy_mannequin.glb')).then((src) => {
+    if (!src) return;
+    const g = cloneSkinned(src);
+    const b = new THREE.Box3().setFromObject(g);
+    const s = GF_H / Math.max(0.01, b.max.y - b.min.y);
+    g.scale.setScalar(s);
+    g.position.set(-(b.min.x + b.max.x) / 2 * s, -b.min.y * s, -(b.min.z + b.max.z) / 2 * s);
+    g.traverse((o) => {
+      if (o.isSkinnedMesh) o.frustumCulled = false;
+      // chất liệu sáp: bỏ ánh kim, hơi phát sáng như createCam5
+      if (o.isMesh && o.material && !Array.isArray(o.material)) { o.material = o.material.clone(); o.material.metalness = 0; if (o.material.emissive) o.material.emissive.setRGB(0.12, 0.12, 0.11); }
+    });
+    const arms = ['L', 'R'].map((sd) => ({ up: g.getObjectByName('UpperArm_' + sd), fore: g.getObjectByName('Forearm_' + sd) }))
+      .filter((a) => a.up && a.fore).map((a) => ({ ...a, q0: a.up.quaternion.clone() }));
+    let idle = null;
+    const ic = (src.animations || []).find((c) => c.name === 'Idle');
+    if (ic) { const mixer = new THREE.AnimationMixer(g); const a = mixer.clipAction(ic); a.play(); idle = () => { a.time = 0; mixer.update(0); }; }
+    gf.clear(); gf.add(g);
+    gfMats = collectMats(g);
+    gfRig = arms.length ? { idle: idle ?? (() => arms.forEach((a) => a.up.quaternion.copy(a.q0))), arms } : null;
+  });
+  const _gfA = new THREE.Vector3(), _gfB = new THREE.Vector3(), _gfD = new THREE.Vector3(), _gfT = new THREE.Vector3();
+  const _gfQ = new THREE.Quaternion(), _gfP = new THREE.Quaternion(), _gfW = new THREE.Quaternion();
+  // k ∈ [0, 1]: 0 tay buông theo dáng nghỉ, 1 tay giơ thẳng lên cao nhất (hơi chếch ra ngoài).
+  function raiseBone(arm, side, k) {
+    arm.up.getWorldPosition(_gfA); arm.fore.getWorldPosition(_gfB);
+    _gfD.subVectors(_gfB, _gfA).normalize();
+    // hướng "ra ngoài" theo trục x cục bộ của hình (L = −x, R = +x), quy ra thế giới
+    _gfT.set(side * 0.22, 1, 0.12).applyQuaternion(gf.quaternion).normalize();
+    _gfT.lerpVectors(_gfD, _gfT, k).normalize();
+    _gfQ.setFromUnitVectors(_gfD, _gfT); // xoay thế giới
+    arm.up.getWorldQuaternion(_gfW); arm.up.parent.getWorldQuaternion(_gfP);
+    arm.up.quaternion.copy(_gfP.invert().multiply(_gfQ).multiply(_gfW));
+    arm.up.updateMatrixWorld(true);
+  }
+  function updateGardenFigure(show, spotIdx, v) {
+    const spot = show && Number.isInteger(spotIdx) ? GARDEN_SPOTS[spotIdx] : null;
+    gf.visible = !!spot && v > 0.01;
+    if (!gf.visible) return;
+    const e = ease(v);
+    const [x, z] = spot;
+    gf.position.set(x, 0, z);
+    gf.rotation.y = Math.atan2(hiddenCam.position.x - x, hiddenCam.position.z - z); // mặt (+z) hướng về ống kính
+    // như placeArm: hiện dần theo Visibility (ở đây là opacity + nhô lên từ cỏ một chút)
+    gf.scale.setScalar(lerp(0.94, 1, e));
+    const tr = e < 0.999;
+    for (const m of gfMats) { if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = e; m.depthWrite = !tr; }
+    // Garden_Spot chẵn: giơ tay phải; lẻ: giơ hai tay
+    const both = spotIdx % 2 === 1;
+    if (gf.children[0] === gfFallback.group) {
+      poseMannequin(gfFallback, { shL: [0, lerp(0.08, both ? -2.75 : 0.08, e)], shR: [0, lerp(-0.08, 2.75, e)], elL: both ? lerp(0, -0.25, e) : 0, elR: lerp(0, -0.25, e) });
+    } else if (gfRig) {
+      gfRig.idle();
+      gf.updateMatrixWorld(true);
+      for (const a of gfRig.arms) {
+        // bên ngoài theo vị trí thật của xương trong hệ của hình (không đoán quy ước L/R của rig)
+        const side = gf.worldToLocal(a.up.getWorldPosition(_gfA)).x < 0 ? -1 : 1;
+        if (side < 0 && !both) continue;
+        raiseBone(a, side, e);
+      }
+    }
+  }
+
+  // Ô nhỏ vẽ bằng camera của Cam1_Mode hiện tại; `camera`, `fov0`, `setView`, `resetView` trả ra cũng theo mode
+  // để Main_Feed của main.js (sc.setView → mainCctv.render(sc.scene, sc.camera) → sc.resetView) tự dùng đúng camera.
+  let mode = 'original', curCam = camera, curView = view;
+  function setMode(m) {
+    const next = m === 'hidden' ? 'hidden' : 'original';
+    if (next === mode) return;
+    curView.resetView();
+    mode = next;
+    curCam = mode === 'hidden' ? hiddenCam : camera;
+    curView = mode === 'hidden' ? hiddenView : view;
+  }
+  const core = makeCctvCore(renderer, 384, 216);
+  const cctv = { texture: core.texture, overlayCanvas: core.overlayCanvas, overlayTex: core.overlayTex, draw: (active, dark = 0) => core.drawWith(scene, curCam, active, dark) };
   function render(v, t, active, state) {
+    setMode(state?.mode); // thiếu state → original như cũ
     placeArm(state?.variant?.bush);
-    const roamFx = roamFigure(state?.roam ?? null);
+    // Rake của camera kia luôn ẩn (update(null)); Approach_Phase/Lunge dùng chung `state.roam` nên thời lượng như cũ.
+    const roam = state?.roam ?? null, hidden = mode === 'hidden';
+    const fxOrig = roamFigure(hidden ? null : roam), fxHidden = hiddenRoam(hidden ? roam : null);
+    const roamFx = hidden ? fxHidden : fxOrig;
+    // Garden_Figure chỉ ở hidden và khi còn Anomaly (variant != null); cánh tay thò từ bụi chỉ ở original.
+    const anomaly = active && state?.variant != null;
+    updateGardenFigure(hidden && anomaly, state?.variant?.bush, anomaly ? v : 0);
+    if (hidden) arm.visible = false;
+    // Cam1_Smash chỉ ở CAM 1 gốc; CAM1_Destroyed / không active → ẩn hết, không giữ khung smash cũ.
+    const smash = active && !hidden && !state?.destroyed && state?.stage === 'cam1smash';
+    if (smash) v = 1; // Visibility 1 suốt cảnh (Req 26.5)
+    if (!active || hidden) arm.visible = false;
     if (active) {
       const f = Math.sin(t * 37) * Math.sin(t * 11.3) > 0.6 ? 0.3 : 1; // đèn đường trái chập chờn
       lampLights[0].intensity = 12 * f;
@@ -3331,16 +3573,25 @@ export function createCam1(renderer) {
       }
       rgeo.attributes.position.needsUpdate = true;
       const e = ease(v);
-      arm.visible = v > 0.01;
+      arm.visible = !hidden && v > 0.01;
       arm.position.x = armBase.x + armBase.dir * lerp(0.2, 0.75, e) * armBase.s;
       upper.rotation.z = lerp(-0.1, -1.55, e);
       fore.rotation.z = lerp(0, -0.35, e);
       hand.rotation.z = lerp(0, 0.4, e);
     }
+    updateSmash(smash, smash ? state.smashT ?? 0 : 0);
+    if (reach.visible) arm.visible = false; // cánh tay vươn (reach) thay cho cánh tay thò ra
     cctv.draw(active, roamFx.dark);
     return roamFx.dark; // độ tối khung, để main.js truyền cho makeMainCctv().render
   }
-  return { ...cctv, ...view, scene, render };
+  return {
+    ...cctv, scene, render, setMode, hiddenCam,
+    get mode() { return mode; },
+    get camera() { return curCam; },
+    get fov0() { return curView.fov0; },
+    setView: (zoom, panDeg) => curView.setView(zoom, panDeg),
+    resetView: () => curView.resetView(),
+  };
 }
 
 // ====================== CAM 2: hành lang gallery bảo tàng (Req 10) ======================

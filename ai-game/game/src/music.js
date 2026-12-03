@@ -147,14 +147,15 @@ export class AudioDirector {
   _stopGame(fade) { ['bed', 'tension', 'cam', 'camB', 'room', 'hum'].forEach((k) => this.ch[k]?.stop(fade)); this.cam = null; this.micro?.cancel(); }
 
   // cam: số camera khi xem màn hình, null khi ở phòng. Nhạc nền (bed) KHÔNG khởi động lại.
-  setCamera(cam, destroyed4 = false) {
+  // cam cũng nhận thẳng 'dead1'/'dead4'; destroyed1 = CAM 1 bị phá (CAM1_Destroyed) → lớp rè như 'dead4'.
+  setCamera(cam, destroyed4 = false, destroyed1 = false) {
     if (!this.ready || this.mode !== 'night') return;
-    const key = cam == null ? null : cam === 4 && destroyed4 ? 'dead4' : cam;
+    const key = cam == null ? null : cam === 4 && destroyed4 ? 'dead4' : cam === 1 && destroyed1 ? 'dead1' : cam;
     if (key === this.cam) return;
     this.cam = key;
     // Lớp CCTV là lớp ĐIỆN TỬ thêm vào, không thay tiếng phòng thật (room/hum chạy tiếp bên dưới).
     if (key == null) { this.ch.cam.stop(1.2); this.ch.camB.stop(1.2); return; }
-    if (key === 'dead4') { this.ch.cam.play('static_loop', { level: 0.45, fade: 0.3, loop: true }); this.ch.camB.stop(0.2); return; } // mất tín hiệu: chỉ còn rè, phòng tượng im bặt
+    if (key === 'dead4' || key === 'dead1') { this.ch.cam.play('static_loop', { level: 0.45, fade: 0.3, loop: true }); this.ch.camB.stop(0.2); return; } // mất tín hiệu: chỉ còn rè, phòng tượng im bặt
     this.ch.cam.play(CAM_LAYER[key], { level: 1, fade: 1.2, loop: true });
     if (CAM_LAYER_B[key]) this.ch.camB.play(CAM_LAYER_B[key], { level: 0.7, fade: 1.2, loop: true }); else this.ch.camB.stop(1);
   }

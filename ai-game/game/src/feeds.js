@@ -7,17 +7,21 @@ const NAMES = {
   4: 'CAM 4 - WAX ROOM',
   5: 'CAM 5 - GUARD ROOM',
 };
-export const camName = (c) => NAMES[c];
+// mode = Cam1_Mode ('original' | 'hidden'); chỉ ảnh hưởng ô CAM 1 (Req 4.6, 4.7, 26).
+const HIDDEN_NAME = 'CAM 1.1 - HIDDEN';
+export const camName = (c, mode = 'original') => (c === 1 && mode === 'hidden' ? HIDDEN_NAME : NAMES[c]);
+// Nhãn No_Signal: "CAM N  NO SIGNAL" (hai dấu cách); ô CAM 1 là "CAM 1" hoặc "CAM 1.1" theo mode.
+export const noSignalLabel = (c, mode = 'original') => `${c === 1 ? (mode === 'hidden' ? 'CAM 1.1' : 'CAM 1') : `CAM ${c}`}  NO SIGNAL`;
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 
 // Vẽ một khung hình camera. v = mức hiện rõ của hiện tượng lạ (0 nếu không có).
-export function drawFeed(ctx, cam, bg, t, v, mx, my, active, clockStr, isRec, night) {
+export function drawFeed(ctx, cam, bg, t, v, mx, my, active, clockStr, isRec, night, mode = 'original') {
   ctx.save();
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, FW, FH);
   if (!active) {
-    drawNoSignal(ctx, cam, t);
+    drawNoSignal(ctx, cam, t, mode);
     ctx.restore();
     return;
   }
@@ -27,13 +31,13 @@ export function drawFeed(ctx, cam, bg, t, v, mx, my, active, clockStr, isRec, ni
   ctx.drawImage(bg, -6, -6, FW + 12, FH + 12);
   ({ 1: dyn1, 2: dyn2, 3: dyn3, 4: dyn4, 5: dyn5 })[cam](ctx, t, v, night);
   ctx.restore();
-  overlay(ctx, cam, clockStr, isRec);
+  overlay(ctx, cam, clockStr, isRec, mode);
 }
 
-export function overlay(ctx, cam, clockStr, isRec) {
+export function overlay(ctx, cam, clockStr, isRec, mode = 'original') {
   ctx.font = 'bold 15px "Courier New", monospace';
   ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(8, 8, 214, 22); ctx.fillRect(FW - 104, 8, 96, 22);
-  ctx.fillStyle = '#d4e4d4'; ctx.fillText(NAMES[cam], 12, 24);
+  ctx.fillStyle = '#d4e4d4'; ctx.fillText(camName(cam, mode), 12, 24);
   ctx.fillText(clockStr, FW - 98, 24);
   if (isRec) {
     ctx.fillStyle = '#e01616'; ctx.beginPath(); ctx.arc(FW - 124, 19, 6, 0, 7); ctx.fill();
@@ -41,7 +45,7 @@ export function overlay(ctx, cam, clockStr, isRec) {
   }
 }
 
-export function drawNoSignal(ctx, cam, t) {
+export function drawNoSignal(ctx, cam, t, mode = 'original') {
   const r = rng(Math.floor(t * 20) + cam);
   for (let i = 0; i < 260; i++) {
     const g = Math.floor(r() * 120);
@@ -50,7 +54,7 @@ export function drawNoSignal(ctx, cam, t) {
   }
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(0, FH / 2 - 26, FW, 52);
   ctx.fillStyle = '#c9d4c8'; ctx.font = 'bold 22px "Courier New", monospace'; ctx.textAlign = 'center';
-  ctx.fillText(`${NAMES[cam].split(' - ')[0]}  NO SIGNAL`, FW / 2, FH / 2 + 7);
+  ctx.fillText(noSignalLabel(cam, mode), FW / 2, FH / 2 + 7);
   ctx.textAlign = 'left';
 }
 
