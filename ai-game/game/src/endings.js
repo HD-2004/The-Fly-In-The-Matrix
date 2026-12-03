@@ -39,7 +39,7 @@ export function drawEnding(ctx, kind, t, assets) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  if (kind === 'be1') drawBe1(ctx, t);
+  if (kind === 'be1') return drawBe1(ctx, t, assets);
   else if (kind === 'be2') drawBe2(ctx, t, assets);
   else if (kind === 'be3') drawBe3(ctx, t, assets);
   else drawGood(ctx, t);
@@ -49,22 +49,77 @@ export function drawEnding(ctx, kind, t, assets) {
 // Phase 12.1 be1 (New GAME Fix.md): cấu trúc "look, delay, reveal" (tham khảo nguyên tắc chung về timing
 // jumpscare, không chép tài sản cụ thể) — cho một khoảnh khắc trông như bình thường trước khi lộ ra vấn đề,
 // thay vì glitch + mặt phình to ngay từ đầu. Vẫn giữ nguyên ENDINGS.be1.duration = 2,6s (không đổi gameplay).
-function drawBe1(ctx, t) {
-  if (t < 0.5) {
+// Mặt be1: ảnh be1_face.jpg cùng khung bầu dục với drawFace (rộng 1,44·size, cao 2·size), mép mờ dần vào nhiễu.
+// Chưa tải xong (hoặc chạy trong test không có DOM) thì dùng mặt vẽ bằng code.
+const be1Face = typeof Image !== 'undefined' ? new Image() : { complete: false };
+if (typeof Image !== 'undefined') be1Face.src = import.meta.env.BASE_URL + 'assets/textures/be1_face.jpg';
+function drawBe1Face(ctx, cx, cy, size) {
+  ctx.save(); ctx.translate(cx, cy);
+  ctx.beginPath(); ctx.ellipse(0, 0, size * 0.72, size, 0, 0, 7); ctx.clip();
+  ctx.drawImage(be1Face, -size * 0.72, -size, size * 1.44, size * 2);
+  ctx.scale(0.72, 1);
+  const f = ctx.createRadialGradient(0, 0, size * 0.6, 0, 0, size);
+  f.addColorStop(0, 'rgba(0,0,0,0)'); f.addColorStop(1, 'rgba(0,0,0,0.95)');
+  ctx.fillStyle = f; ctx.fillRect(-size, -size, size * 2, size * 2);
+  ctx.restore();
+}
+// Video be1_face.webm (đã xóa nền, VP9 có kênh alpha, có tiếng; từ 0,5s để giữ tiếng hét; mép trên mờ dần để giấu chỗ cụt trán) thay cho ảnh mặt: phát từ 0,5s, hiện dần
+// trong 0,5s ở kích thước kín màn hình; nhiễu, rung và viền đỏ giữ nguyên. Video lỗi thì quay về ảnh/mặt vẽ, 2,6s.
+const BE1_VIDEO_START = 0.5, BE1_VIDEO_MAX = 11;
+const be1Vid = typeof document !== 'undefined' ? document.createElement('video') : null;
+let be1VidStarted = false;
+if (be1Vid) {
+  Object.assign(be1Vid, { preload: 'auto', playsInline: true });
+  be1Vid.onerror = () => { be1Vid.failed = true; };
+  // Tải trọn file (~0,8 MB) vào bộ nhớ trước để lúc phát không phải chờ mạng → tiếng không bị khựng.
+  const url = import.meta.env.BASE_URL + 'assets/video/be1_face.webm';
+  if (typeof fetch === 'function' && typeof URL !== 'undefined' && URL.createObjectURL) {
+    fetch(url).then((r) => (r.ok ? r.blob() : Promise.reject(r.status)))
+      .then((b) => { be1Vid.src = URL.createObjectURL(b); be1Vid.load(); })
+      .catch(() => { be1Vid.src = url; });
+  } else be1Vid.src = url;
+}
+const be1VidOk = () => be1Vid && !be1Vid.failed;
+// Đỏ chớp nháy thay cho gạch nhiễu trắng: mỗi nhịp (0,1s; Reduced_Flash 0,34s → ≤ 3 lần/giây)
+// lấy một độ đỏ ngẫu nhiên cố định theo nhịp; Reduced_Flash giảm một nửa độ sáng.
+function redFlicker(ctx, t, amount, assets) {
+  const reduced = !!(assets && assets.reducedFlash);
+  const step = Math.floor(t / (reduced ? 0.34 : 0.1));
+  const v = rng(step * 7 + 3)();
+  const a = (v > 0.7 ? 0.45 : v * 0.25) * amount * flashK(assets);
+  ctx.fillStyle = `rgba(170,0,0,${a})`; ctx.fillRect(0, 0, W, H);
+}
+function drawBe1(ctx, t, assets) {
+  if (t < BE1_VIDEO_START) {
+    if (be1VidStarted) { be1VidStarted = false; be1Vid.pause(); be1Vid.currentTime = 0; } // cảnh mới bắt đầu lại
     // "Look": màn hình gần như bình thường, chỉ tối dần — người chơi vẫn tưởng là màn hình tắt thường
     ctx.fillStyle = `rgba(10,10,10,${Math.min(1, t * 2)})`; ctx.fillRect(0, 0, W, H);
-    staticNoise(ctx, Math.floor(t * 30), 40, 0.08); // nhiễu rất nhẹ, "lời giải thích bình thường có vẻ đủ"
-    return;
+    redFlicker(ctx, t, 0.25, assets); // đỏ chớp rất nhẹ, "lời giải thích bình thường có vẻ đủ"
+    return false;
   }
-  // "Delay -> Reveal": từ 0,5s, nhiễu tăng dần và khuôn mặt xuất hiện — chứng minh lời giải thích bình thường không đủ
-  staticNoise(ctx, Math.floor(t * 30), 200, 0.35);
+  if (be1VidOk() && !be1VidStarted) {
+    be1VidStarted = true; be1Vid.currentTime = 0; be1Vid.muted = false;
+    be1Vid.play().catch(() => { be1Vid.muted = true; be1Vid.play().catch(() => { be1Vid.failed = true; }); });
+  }
+  // "Delay -> Reveal": từ 0,5s, khuôn mặt xuất hiện — chứng minh lời giải thích bình thường không đủ
   const e = Math.min(1, (t - 0.5) / 0.7);
   const size = 60 + e * e * e * 430;
   const shake = Math.sin(t * 90) * 6 * e;
-  drawFace(ctx, W / 2 + shake, H / 2 + 30, size, t);
+  if (be1VidOk() && be1Vid.readyState >= 2) {
+    // hiện dần (fade in) 0,5s ở kích thước kín màn hình, không phóng to từ xa;
+    // hạ video xuống 9%: mép trên (đã làm mờ dần) chìm vào bóng tối, không lộ đường cắt trán
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (t - BE1_VIDEO_START) / 0.5);
+    ctx.drawImage(be1Vid, shake, H * 0.09, W, H);
+    ctx.restore();
+  } else if (be1Face.complete && be1Face.naturalWidth) drawBe1Face(ctx, W / 2 + shake, H / 2 + 30, size);
+  else drawFace(ctx, W / 2 + shake, H / 2 + 30, size, t);
   const g = ctx.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 800);
   g.addColorStop(0, 'rgba(139,0,0,0)'); g.addColorStop(1, 'rgba(139,0,0,0.65)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  redFlicker(ctx, t, 1, assets); // đỏ chớp nháy phủ lên mặt
+  if (!be1VidOk()) return t >= ENDINGS.be1.duration;
+  return be1Vid.ended || t >= BE1_VIDEO_MAX;
 }
 
 function drawBe2(ctx, t, assets) {

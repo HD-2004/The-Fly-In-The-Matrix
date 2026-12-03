@@ -20,10 +20,10 @@ import { STAFF_PHOTOS, resolveStaffPhoto, nightReveal } from './story.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
-// Staff_Photo (Req 25.1, 25.4, 25.5): nạp sớm cả ba bản (4, 5, legacy); lỗi tải thì im lặng giữ false (file có thể thiếu).
-const staffImgs = { 4: new Image(), 5: new Image(), legacy: new Image() };
-const staffLoaded = { 4: false, 5: false, legacy: false };
-for (const v of [4, 5, 'legacy']) {
+// Staff_Photo (Req 25.1, 25.4, 25.5): nạp sớm 4 bản (4, wax, legacy); lỗi tải thì im lặng giữ false.
+const staffImgs = { 4: new Image(), wax: new Image(), legacy: new Image() };
+const staffLoaded = { 4: false, wax: false, legacy: false };
+for (const v of [4, 'wax', 'legacy']) {
   staffImgs[v].onload = () => { staffLoaded[v] = true; };
   staffImgs[v].onerror = () => { staffLoaded[v] = false; };
   staffImgs[v].src = import.meta.env.BASE_URL + STAFF_PHOTOS[v];
@@ -304,7 +304,13 @@ $('#mClose').onclick = () => { closeModal(); sfx.click(); };
 function activate(id) {
   sfx.click();
   if (id === 'console') enterMonitor();
-  else if (id === 'notebook') openModal('SHIFT LOGBOOK', NOTEBOOK_PAGES, true); // luôn mở ở trang 1, lật vòng 8↔1 (Req 3.9)
+  else if (id === 'notebook') {
+    // Mở theo đêm: đêm 1 → trang 1–3; đêm 2 → 4–7; đêm 3 → 8.
+    const night = (game.status === 'playing' ? game.night : null) ?? 1;
+    const ranges = { 1: [0, 3], 2: [3, 7], 3: [7, 8] };
+    const [a, b] = ranges[night] ?? [0, 8];
+    openModal('SHIFT LOGBOOK', NOTEBOOK_PAGES.slice(a, b), true);
+  }
   else if (id === 'board') openModal('NOTICE BOARD', [BOARD_TEXT]);
   else if (id === 'painting') {
     let c;
@@ -617,7 +623,12 @@ game.emit = (type, d) => {
     paintingPrevMode = ['room', 'rear', 'monitor'].includes(mode) ? mode : 'room';
     if (mode !== 'rear') { sfx.creak(); setMode('rear'); }
     room3d?.showPainting(true, 0);
-    sfx.duckAmbience?.(1.0, 2400); // Phase 7.3: im lặng đột ngột ngay trước cú sốc, phục hồi dần trong 2,4s
+    sfx.duckAmbience?.(1.0, 2400);
+    // Tiếng gõ cửa 3 nhịp từ phía sau, trước cú hù
+    const DOOR_POS = [0, 1.0, 2.5];
+    music.micro?.play('knock_far', { route: 'spatial', pos: DOOR_POS, gain: 0.85, rate: 0.9 });
+    setTimeout(() => music.micro?.play('knock_far', { route: 'spatial', pos: DOOR_POS, gain: 0.9, rate: 0.88 }), 420);
+    setTimeout(() => music.micro?.play('knock_far', { route: 'spatial', pos: DOOR_POS, gain: 0.95, rate: 0.86 }), 760);
     sfx.jumpscare(); sfx.canvasStretch(); fx.noise = 1;
     // Painting_Woman: vải căng + hơi thở và tiếng thì thầm ngược phát ra từ chính bức tranh sau lưng (không gian)
     music.micro?.play('breath_a', { route: 'spatial', pos: [0.2, 1.0, 2.2], gain: 0.35, rate: 0.85 });

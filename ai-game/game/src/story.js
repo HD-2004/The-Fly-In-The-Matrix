@@ -2,21 +2,21 @@
 // Module thuần: không dùng DOM hay Three.js, test được trong Node.
 
 export const STAFF_PHOTOS = {
-  4: 'assets/textures/guards_photo_v2.jpg', // Staff_Photo_4
-  5: 'assets/textures/guards_photo_v3.jpg', // Staff_Photo_5
-  legacy: 'assets/textures/guards_photo.jpg', // ảnh cũ: bước dự phòng trước chân dung vẽ bằng code
+  4: 'assets/textures/guards_photo.jpg',      // Staff_Photo_4: đêm 1–2 (ảnh nhóm bảo vệ gốc)
+  legacy: 'assets/textures/guards_photo.jpg', // dự phòng
+  wax: 'assets/textures/guards_photo_wax.jpg', // đêm 3: nhân viên hóa tượng sáp kinh dị
 };
 
-// Req 25.1, 25.14: chỉ phụ thuộc số thứ tự Night.
+// Req 25.1, 25.14: đêm 1–2 → ảnh gốc (key 4); đêm 3 → ảnh tượng sáp kinh dị.
 export function staffPhotoVersion(night) {
-  return night === 1 ? 4 : 5;
+  return night === 3 ? 'wax' : 4;
 }
 
-// Req 25.4, 25.5: loaded = { 4: bool, 5: bool, legacy: bool } (ảnh đã tải xong, không lỗi; key thiếu = false).
-// Trả 5, 4, 'legacy' hoặc null (null = chân dung vẽ bằng code). Đêm 1 không bao giờ trả 5.
+// Req 25.4, 25.5: loaded = { 4: bool, wax: bool, legacy: bool }.
+// Đêm 1–2: v=4 (guards_photo_v2); đêm 3: v='wax' (guards_photo_wax).
 export function resolveStaffPhoto(night, loaded) {
   const v = staffPhotoVersion(night);
-  if (v === 5 && loaded && loaded[5]) return 5;
+  if (v === 'wax') { if (loaded && loaded.wax) return 'wax'; }
   if (loaded && loaded[4]) return 4;
   if (loaded && loaded.legacy) return 'legacy';
   return null;
