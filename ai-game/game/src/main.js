@@ -553,6 +553,19 @@ function startEnding(kind, retry) {
   if (end3d) { show($('#endCanvas'), false); cam5Dirty = true; }
   endAnim = { kind, t: 0, shown: false, retry, sfxDone: false, flashed: false };
   music.ending(kind);
+  if (kind === 'good') playGoodVideo();
+}
+// Kết thúc tốt: phát video good_ending.mp4 (có tiếng) lên endCanvas; lỗi tải thì quay về cảnh vẽ 2D cũ.
+const goodVideo = Object.assign(document.createElement('video'), { preload: 'auto', playsInline: true });
+goodVideo.src = import.meta.env.BASE_URL + 'assets/video/good_ending.mp4';
+let goodVideoState = 'idle'; // idle | playing | done | failed
+function playGoodVideo() {
+  goodVideoState = 'playing';
+  music.ch?.cine?.stop(0.5); // tiếng mưa trong video thay cho tiếng dế
+  goodVideo.currentTime = 0; goodVideo.volume = 1;
+  goodVideo.onended = () => { goodVideoState = 'done'; };
+  goodVideo.onerror = () => { goodVideoState = 'failed'; };
+  goodVideo.play().catch(() => { goodVideo.muted = true; goodVideo.play().catch(() => { goodVideoState = 'failed'; }); });
 }
 let end3d = false, cam5Dirty = false;
 
@@ -897,6 +910,11 @@ function frame(now) {
       fx.noise = Math.max(fx.noise, endAnim.t < dragEnd ? 0.1 + Math.min(1, endAnim.t / 5.4) * 0.4 : 0.05);
       if (!endAnim.flashed && endAnim.t > dragEnd - 0.1) { endAnim.flashed = true; fx.flash = flashScale(); }
       done = endAnim.t >= ENDINGS.be2.duration + BE2_DRAG_EXTRA;
+    } else if (endAnim.kind === 'good' && goodVideoState !== 'failed') {
+      const ctx = $('#endCanvas').getContext('2d');
+      if (goodVideo.readyState >= 2) ctx.drawImage(goodVideo, 0, 0, 1280, 720);
+      else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1280, 720); }
+      done = goodVideoState === 'done';
     } else {
       const ctx = $('#endCanvas').getContext('2d');
       done = drawEnding(ctx, endAnim.kind, endAnim.t, { cam5: feedBg[5], reducedFlash: settings.reducedFlash });
