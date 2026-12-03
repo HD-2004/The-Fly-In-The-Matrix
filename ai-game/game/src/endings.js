@@ -39,7 +39,7 @@ export function drawEnding(ctx, kind, t, assets) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = 1;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  if (kind === 'be1') drawBe1(ctx, t);
+  if (kind === 'be1') return drawBe1(ctx, t);
   else if (kind === 'be2') drawBe2(ctx, t, assets);
   else if (kind === 'be3') drawBe3(ctx, t, assets);
   else drawGood(ctx, t);
@@ -63,23 +63,44 @@ function drawBe1Face(ctx, cx, cy, size) {
   ctx.fillStyle = f; ctx.fillRect(-size, -size, size * 2, size * 2);
   ctx.restore();
 }
+// Video be1_face.webm (đã xóa nền, VP9 có kênh alpha, có tiếng) thay cho ảnh mặt: phát từ 0,5s, phình to
+// giống mặt cũ rồi kín màn hình; nhiễu, rung và viền đỏ giữ nguyên. Video lỗi thì quay về ảnh/mặt vẽ, 2,6s.
+const BE1_VIDEO_START = 0.5, BE1_VIDEO_MAX = 11;
+const be1Vid = typeof document !== 'undefined' ? document.createElement('video') : null;
+let be1VidStarted = false;
+if (be1Vid) {
+  Object.assign(be1Vid, { preload: 'auto', playsInline: true });
+  be1Vid.onerror = () => { be1Vid.failed = true; };
+  be1Vid.src = import.meta.env.BASE_URL + 'assets/video/be1_face.webm';
+}
+const be1VidOk = () => be1Vid && !be1Vid.failed;
 function drawBe1(ctx, t) {
-  if (t < 0.5) {
+  if (t < BE1_VIDEO_START) {
+    if (be1VidStarted) { be1VidStarted = false; be1Vid.pause(); be1Vid.currentTime = 0; } // cảnh mới bắt đầu lại
     // "Look": màn hình gần như bình thường, chỉ tối dần — người chơi vẫn tưởng là màn hình tắt thường
     ctx.fillStyle = `rgba(10,10,10,${Math.min(1, t * 2)})`; ctx.fillRect(0, 0, W, H);
     staticNoise(ctx, Math.floor(t * 30), 40, 0.08); // nhiễu rất nhẹ, "lời giải thích bình thường có vẻ đủ"
-    return;
+    return false;
+  }
+  if (be1VidOk() && !be1VidStarted) {
+    be1VidStarted = true; be1Vid.currentTime = 0; be1Vid.muted = false;
+    be1Vid.play().catch(() => { be1Vid.muted = true; be1Vid.play().catch(() => { be1Vid.failed = true; }); });
   }
   // "Delay -> Reveal": từ 0,5s, nhiễu tăng dần và khuôn mặt xuất hiện — chứng minh lời giải thích bình thường không đủ
   staticNoise(ctx, Math.floor(t * 30), 200, 0.35);
   const e = Math.min(1, (t - 0.5) / 0.7);
   const size = 60 + e * e * e * 430;
   const shake = Math.sin(t * 90) * 6 * e;
-  if (be1Face.complete && be1Face.naturalWidth) drawBe1Face(ctx, W / 2 + shake, H / 2 + 30, size);
+  if (be1VidOk() && be1Vid.readyState >= 2) {
+    const k = size / 490; // 1 = kín màn hình
+    ctx.drawImage(be1Vid, W / 2 + shake - (W * k) / 2, H / 2 + 30 * (1 - k) - (H * k) / 2, W * k, H * k);
+  } else if (be1Face.complete && be1Face.naturalWidth) drawBe1Face(ctx, W / 2 + shake, H / 2 + 30, size);
   else drawFace(ctx, W / 2 + shake, H / 2 + 30, size, t);
   const g = ctx.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 800);
   g.addColorStop(0, 'rgba(139,0,0,0)'); g.addColorStop(1, 'rgba(139,0,0,0.65)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (!be1VidOk()) return t >= ENDINGS.be1.duration;
+  return be1Vid.ended || t >= BE1_VIDEO_MAX;
 }
 
 function drawBe2(ctx, t, assets) {
