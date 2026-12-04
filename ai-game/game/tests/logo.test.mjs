@@ -34,6 +34,21 @@ test('alpha, rise, finger, led tại các mốc', () => {
   assert.equal(logoState(2.0).eyeX, 0);
 });
 
+test('eyeX: liếc trái, dừng, liếc phải, dừng, về giữa; liên tục trong [−1, 1]', () => {
+  const at = (u) => logoState(0.6 + u * 1.2).eyeX;
+  assert.equal(logoState(0.6).eyeX, 0);
+  assert.equal(logoState(1.8).eyeX, 0);
+  assert.equal(at(0.29), -1);
+  assert.equal(at(0.73), 1);
+  let prev = logoState(0.6).eyeX, maxD = 0;
+  for (let i = 1; i <= 1200; i++) {
+    const x = logoState(0.6 + i * 0.001).eyeX;
+    assert.ok(x >= -1 && x <= 1, `t = ${0.6 + i * 0.001}`);
+    maxD = Math.max(maxD, Math.abs(x - prev)); prev = x;
+  }
+  assert.ok(maxD < 0.01, `max |Δ| = ${maxD}`);
+});
+
 test('ledLevel: bình thường 0 ↔ 1, giới hạn 0,25 ↔ 0,75', () => {
   assert.equal(ledLevel(0.2, false), 1);
   assert.equal(ledLevel(0.7, false), 0);

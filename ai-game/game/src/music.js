@@ -376,7 +376,7 @@ export const MICRO_EVENTS = [
   // phòng bảo vệ (thật, không gian)
   { id: 'creak_behind', ids: ['creak_a', 'creak_b', 'creak_c'], scene: 'office', pos: BEHIND, gain: [0.35, 0.6], rate: [0.9, 1.05], cd: 30, tier: 'common', w: [2, 2, 2] },
   { id: 'creak_side', ids: ['creak_c', 'creak_a'], scene: 'office', pos: SIDE, gain: [0.25, 0.45], rate: [0.85, 1], cd: 45, tier: 'common', w: [1, 1.2, 1.2] },
-  { id: 'knock_far', ids: ['knock_far'], scene: 'office', pos: FAR, gain: [0.35, 0.6], rate: [0.9, 1.05], cd: 80, tier: 'common', w: [1, 1, 1] },
+  // knock_far đã bỏ khỏi lịch ngẫu nhiên: tiếng gõ cửa chỉ dành cho ma nữ (đợt 12, người dùng chọn).
   { id: 'metal_far', ids: ['metal_scrape'], scene: 'office', pos: FAR, gain: [0.35, 0.55], rate: [0.85, 1], cd: 70, tier: 'common', w: [0.7, 1, 1] },
   { id: 'flicker', ids: ['flicker_buzz', 'relay_click'], scene: 'office', pos: CEIL, gain: [0.2, 0.35], rate: [0.95, 1.05], cd: 90, tier: 'common', w: [1, 1, 1.3] },
   { id: 'step_behind', ids: ['step_wood_1', 'step_wood_2', 'step_wood_3'], scene: 'office', pos: BEHIND, gain: [0.25, 0.45], rate: [0.85, 0.95], cd: 75, tier: 'rare', w: [0.4, 1.2, 2], steps: [1, 2] },
@@ -388,7 +388,6 @@ export const MICRO_EVENTS = [
   { id: 'c1_branch', ids: ['creak_c'], scene: 1, gain: [0.2, 0.35], rate: [0.6, 0.75], cd: 40, tier: 'common', w: [1, 1, 1] },
   { id: 'c2_steps', ids: ['steps_far'], scene: 2, gain: [0.5, 0.8], rate: [0.9, 1], cd: 55, tier: 'rare', w: [0.6, 1.5, 2] },
   { id: 'c2_creak', ids: ['creak_b', 'creak_a'], scene: 2, gain: [0.3, 0.5], rate: [0.8, 0.95], cd: 35, tier: 'common', w: [1, 1, 1] },
-  { id: 'c2_knock', ids: ['knock_far'], scene: 2, gain: [0.35, 0.55], rate: [0.85, 1], cd: 70, tier: 'rare', w: [0.5, 1, 1] },
   { id: 'c3_whisper', ids: ['whisper_rev'], scene: 3, gain: [0.12, 0.22], rate: [0.85, 1], cd: 80, tier: 'rare', nights: [2, 3], w: [0, 1, 1.5] },
   { id: 'c3_canvas', ids: ['cloth'], scene: 3, gain: [0.2, 0.35], rate: [0.7, 0.85], cd: 40, tier: 'common', w: [1, 1, 1] },
   { id: 'c3_frame', ids: ['creak_a', 'creak_c'], scene: 3, gain: [0.25, 0.4], rate: [1.05, 1.2], cd: 45, tier: 'common', w: [1, 1, 1] },

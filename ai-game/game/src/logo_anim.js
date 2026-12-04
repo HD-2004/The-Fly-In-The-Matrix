@@ -11,7 +11,9 @@ const box = (b) => b.map(sc);
 
 export const LOGO_GEOM = {
   calibrated: false,
-  eye: { cx: sc(183), cy: sc(268), iris: sc(22), face: sc(92), range: sc(10) },
+  // range ≈ 0,35·iris: vị trí mắt chỉ là ước lượng (chưa đo được trên ảnh sepia), biên độ nhỏ
+  // để miếng tròng không kéo lệch kim đồng hồ quanh mắt thấy rõ.
+  eye: { cx: sc(183), cy: sc(268), iris: sc(22), face: sc(92), range: sc(22 * 0.35) },
   led: { cx: sc(900), cy: sc(233), r: sc(4) },
   hands: [                                   // box x0,y0,x1,y1; clipY = mép trên chữ
     { box: box([372, 140, 472, 232]), clipY: sc(198), phase: 0.00 },   // trên "V"
@@ -38,14 +40,21 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smoothstep = (a, b, x) => { const u = clamp01((x - a) / (b - a)); return u * u * (3 - 2 * u); };
 const easeOutCubic = (u) => 1 - (1 - u) ** 3;
 
-// Mốc con mắt: u 0 → 0, 0,25 → −1, 0,7 → +1, 1 → 0; nội suy smoothstep từng đoạn.
-const EYE_KEYS = [[0, 0], [0.25, -1], [0.7, 1], [1, 0]];
+// Con mắt liếc trái → dừng → liếc phải → dừng → về giữa. Mỗi đoạn [u0, u1, v0, v1];
+// mỗi lần di chuyển dùng easeInOutSine nên vận tốc = 0 ở đầu và cuối đoạn (dừng mượt khi đổi chiều).
+const easeInOutSine = (u) => 0.5 - 0.5 * Math.cos(Math.PI * u);
+const EYE_SEGS = [
+  [0.00, 0.22, 0, -1],
+  [0.22, 0.36, -1, -1],                      // giữ bên trái
+  [0.36, 0.66, -1, 1],
+  [0.66, 0.80, 1, 1],                        // giữ bên phải
+  [0.80, 1.00, 1, 0],
+];
 function eyeAt(t) {
-  if (t < LOGO_T.eyeStart || t > LOGO_T.eyeEnd) return 0;
+  if (!(t > LOGO_T.eyeStart && t < LOGO_T.eyeEnd)) return 0;
   const u = (t - LOGO_T.eyeStart) / (LOGO_T.eyeEnd - LOGO_T.eyeStart);
-  for (let i = 1; i < EYE_KEYS.length; i++) {
-    const [u0, v0] = EYE_KEYS[i - 1], [u1, v1] = EYE_KEYS[i];
-    if (u <= u1) return v0 + (v1 - v0) * smoothstep(u0, u1, u);
+  for (const [u0, u1, v0, v1] of EYE_SEGS) {
+    if (u <= u1) return v0 === v1 ? v0 : v0 + (v1 - v0) * easeInOutSine(clamp01((u - u0) / (u1 - u0)));
   }
   return 0;
 }

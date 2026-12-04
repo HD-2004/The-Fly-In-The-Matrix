@@ -54,9 +54,17 @@ function irisPatch(img) {
   const { cx, cy, iris } = LOGO_GEOM.eye;
   const r = iris + 2, size = Math.ceil(2 * r);
   const c = makeCanvas(size, size), g = c.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in g) g.imageSmoothingQuality = 'high';
   g.drawImage(img, cx - r, cy - r, size, size, 0, 0, size, size);
+  // Mép mềm: alpha 1 tới 0,7r rồi giảm về 0 ở r (không có viền cứng).
   g.globalCompositeOperation = 'destination-in';
-  g.beginPath(); g.arc(size / 2, size / 2, r, 0, Math.PI * 2); g.fill();
+  const m = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, r);
+  m.addColorStop(0, 'rgba(0,0,0,1)');
+  m.addColorStop(0.7, 'rgba(0,0,0,1)');
+  m.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = m;
+  g.fillRect(0, 0, size, size);
   return c;
 }
 
@@ -74,6 +82,12 @@ function scleraColor(img) {
     const i = (y * s + x) * 4; r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++;
   }
   return n ? `rgb(${Math.round(r / n)}, ${Math.round(gg / n)}, ${Math.round(b / n)})` : SCLERA_FALLBACK;
+}
+
+// 'rgb(r, g, b)' → 'rgba(r, g, b, a)'; chuỗi khác trả lại fallback có alpha.
+function withAlpha(rgb, a) {
+  const m = /^rgb\(\s*(\d+),\s*(\d+),\s*(\d+)\s*\)$/.exec(rgb);
+  return m ? `rgba(${m[1]}, ${m[2]}, ${m[3]}, ${a})` : `rgba(226, 220, 204, ${a})`;
 }
 
 // Tách một bàn tay: mặt nạ khác biệt Full/Nohands trong hộp, giãn 1 px; chia dải ngón và cổ tay (chồng 3 px).
@@ -149,14 +163,19 @@ function prepare(images) {
 
 // ---------- Vẽ ----------
 function drawEye(ctx, prep, eyeX) {
-  if (!prep.iris || !eyeX) return;
+  if (!prep.iris || !(Math.abs(eyeX) >= 0.002)) return;      // lúc nghỉ không vẽ miếng tròng
   const { cx, cy, iris, face, range } = LOGO_GEOM.eye;
-  const r = iris + 2;
+  const r = iris + 2, R = r + 3;
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, face - 2, 0, Math.PI * 2); ctx.clip();
-  ctx.fillStyle = prep.sclera;
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-  ctx.drawImage(prep.iris, cx + eyeX * range - r, cy - r, 2 * r, 2 * r);
+  // Lòng trắng che tròng gốc: gradient mềm (đặc tới 0,75r, mờ về 0 ở r+3) để không lộ đường nối.
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R);
+  g.addColorStop(0, withAlpha(prep.sclera, 1));
+  g.addColorStop((0.75 * r) / R, withAlpha(prep.sclera, 1));
+  g.addColorStop(1, withAlpha(prep.sclera, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
+  ctx.drawImage(prep.iris, cx + eyeX * range - r, cy - r, 2 * r, 2 * r);   // tọa độ dưới pixel, không làm tròn
   ctx.restore();
 }
 
@@ -208,6 +227,7 @@ function renderFrame(st, prep, s) {
   ctx.clearRect(0, 0, pw, ph);
   ctx.setTransform(pw / LOGO_W, 0, 0, ph / LOGO_H, 0, 0);
   ctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(prep.base, 0, 0, LOGO_W, LOGO_H);
   if (prep.mode === 'layered') drawHands(ctx, prep, s.hands);   // 'full': rise = 1, finger = 0 → không vẽ tay riêng
   drawEye(ctx, prep, s.eyeX);

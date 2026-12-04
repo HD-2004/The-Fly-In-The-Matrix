@@ -2576,11 +2576,11 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   const pMat = new THREE.MeshBasicMaterial({ map: portraitTex, color: 0xb0a8a0 });
   const pic = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 1.18), pMat);
   pic.position.set(-1.0, 1.55, -2.098); pic.rotation.y = 0.12; scene.add(pic); tag(pic, 'painting', 'Group photo', pMat);
-  // Staff_Photo (Req 25): main.js truyền chính Image dùng cho Zoom_Modal; texture cache theo version (4/5/'legacy').
+  // Staff_Photo (Req 25): main.js truyền chính Image dùng cho Zoom_Modal; texture cache theo version (4/'wax'/'legacy'...).
   const staffPhotoTex = new Map();
   function setStaffPhoto(version, img) {
     let tx = null;
-    if ((version === 4 || version === 5 || version === 'legacy') && img) {
+    if (version != null && img) {
       tx = staffPhotoTex.get(version);
       if (!tx || tx.image !== img) {
         tx?.dispose();
@@ -2702,7 +2702,7 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   }
   // on=false: gỡ tranh khỏi Room (Req 14.5). on=true: hoạt cảnh theo t ∈ [0; 3] giây (Req 14.2).
   function showPainting(on, t = 0) {
-    pw.group.visible = true; // khung tranh luôn treo trên tường sau
+    pw.group.visible = false; // khung tranh bị bỏ (lỗi F0), không bao giờ hiển thị
     pw.fig.visible = !!on;
     if (on) pw.animate(t, camera); else pw.resetArt();
   }

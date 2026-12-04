@@ -7,8 +7,8 @@ Thiết kế này mở rộng codebase hiện có tại `ai-game/game` (Vite 8 +
 | File | Vai trò hiện tại | Thay đổi |
 |---|---|---|
 | `src/game.js` | Luật chơi thuần, `Game` nhận `rng`, phát sự kiện qua `emit` | Thời lượng từng đêm, `gameClockSecs()`, Free_Camera, dữ liệu biến thể Anomaly, luật Đêm 3 (CAM 5/CAM 3/CAM 4), bộ lập lịch Roaming_Scare, Approach_Phase và Lunge, Lost_Brain (mất Fly_Brain khi phá CAM 4 và khi Night kết thúc) |
-| `src/main.js` | Luồng màn hình, input, vòng lặp, nối `game.emit` | Content_Warning_Screen, Settings_Menu, Pause_Menu, báo camera đang xem cho Game_Logic, cảnh Painting_Woman ở Rear_View, Bad_Ending_3, chữ thời lượng đêm, Reduced_Flash_Mode |
-| `src/world3d.js` | Cảnh 3D Room, CAM 1–5, `createMannequin`, `makeCctv` | Dựng lại CAM 1 (sân trước bảo tàng, 8 bụi cây), CAM 2 và CAM 3, biến thể tượng sáp, mặt Wax_Face_Style, CAM 4 đổi chỗ/dịch chuyển/quay đầu, Roaming_Scare, tranh Painting_Woman trong Room |
+| `src/main.js` | Luồng màn hình, input, vòng lặp, nối `game.emit` | Content_Warning_Screen, Settings_Menu, Pause_Menu, báo camera đang xem cho Game_Logic, cảnh Painting_Woman ở Rear_View (thay bằng §21 – đợt 12), Bad_Ending_3, chữ thời lượng đêm, Reduced_Flash_Mode |
+| `src/world3d.js` | Cảnh 3D Room, CAM 1–5, `createMannequin`, `makeCctv` | Dựng lại CAM 1 (sân trước bảo tàng, 8 bụi cây), CAM 2 và CAM 3, biến thể tượng sáp, mặt Wax_Face_Style, CAM 4 đổi chỗ/dịch chuyển/quay đầu, Roaming_Scare, tranh Painting_Woman trong Room (thay bằng §21 – đợt 12) |
 | `src/endings.js` | Vẽ canvas be1/be2/good | Thêm `be3` (9 giây), giảm chớp khi Reduced_Flash_Mode |
 | `src/audio.js` | `Sfx` WebAudio | `setVolume(0..100)`, `suspend()/resume()` khi tạm dừng |
 | `tests/game.test.mjs` | `node:test` | Thêm test ví dụ và property test bằng `fast-check` |
@@ -125,7 +125,7 @@ export function gameClockSecs(duration, timeLeft) {
 | `brainLostNight` | `number` | Số Fly_Brain đang gắn chưa bắt được gì bị mất khi Night kết thúc, thử lại hoặc rời về Start_Screen (Req 8.13; reset trong `newGame`) |
 | `brainCaught` | `number` | Số Anomaly Fly_Brain bắt trong cả game (reset trong `newGame`) |
 | `cam4` | `{destroyed, outage}` | CAM4_Destroyed và bộ đếm khôi phục |
-| `painting` | `null \| {t, cam3Index}` | Sự kiện Painting_Woman đang phát |
+| `painting` | `null \| {t, cam3Index}` | Sự kiện Painting_Woman đang phát (thay bằng §21 – đợt 12) |
 | `roam` | xem dưới | Bộ lập lịch Roaming_Scare |
 | `endReason` | `null \| 'painting'` | Lý do thua đặc biệt để chọn Bad_Ending_3 |
 
@@ -167,11 +167,11 @@ Chọn đều: `Math.floor(rng() * n)`, kẹp về `n-1` phòng `rng()` trả 1.
 #### `update(dt)` mở rộng (thứ tự)
 
 1. `if (status !== 'playing') return;`
-2. Nếu `painting` đang phát: `painting.t += dt`; Paralysis/timer vẫn chạy bình thường; khi `t ≥ PAINTING_EVENT` gọi `finishPainting()` (bước 9 dưới). Trong lúc phát, bỏ qua `report` (Jumpscare đang phát).
+2. Nếu `painting` đang phát: `painting.t += dt`; Paralysis/timer vẫn chạy bình thường; khi `t ≥ PAINTING_EVENT` gọi `finishPainting()` (bước 9 dưới). Trong lúc phát, bỏ qua `report` (Jumpscare đang phát). (thay bằng §21 – đợt 12)
 3. `timeLeft -= dt`, giảm `paralysis`.
 4. Tăng tuổi Anomaly; với Đêm 3 và Anomaly `!caught && stage == null`:
    - CAM 5, `age ≥ 10`: `lose()` (thua, Bad_Ending_2).
-   - CAM 3, `age ≥ 20`: `stage='painting'`, `painting = {t:0, idx: variant.a}`, emit `painting_start`.
+   - CAM 3, `age ≥ 20`: `stage='painting'`, `painting = {t:0, idx: variant.a}`, emit `painting_start`. (thay bằng §21 – đợt 12)
    - CAM 4, `age ≥ 15`: `stage='cam4turn'`, `turnT = 0`, emit `cam4_turn`.
    Anomaly có `stage` không bị xóa vì Lifetime (Req 6.7 "trừ khi luật Đêm 3 xử lý trước"). Vì 10/15/20 < 30, luật Đêm 3 luôn đến trước.
 5. CAM 4 `stage==='cam4turn'`: `turnT += dt`; khi `≥ CAM4_TURN` → `destroyCam4()`.
@@ -181,7 +181,7 @@ Chọn đều: `Math.floor(rng() * n)`, kẹp về `n-1` phòng `rng()` trả 1.
 9. Nếu `cam4.destroyed`: `cam4.outage -= dt`; ≤ 0 → `restoreCam4()`; ngược lại `tickRoam(dt)`.
 10. `checkEnd()`.
 
-`finishPainting()`: `paralysis = 5`; xóa Anomaly CAM 3; `const before = timeLeft; timeLeft -= 15;` nếu `before > 0 && timeLeft <= 0 && reported < need` → `timeLeft = 0; endReason='painting'; lose()`; emit `painting_end`. `lost` emit kèm `{ night, reason: endReason }`.
+`finishPainting()` (thay bằng §21 – đợt 12): `paralysis = 5`; xóa Anomaly CAM 3; `const before = timeLeft; timeLeft -= 15;` nếu `before > 0 && timeLeft <= 0 && reported < need` → `timeLeft = 0; endReason='painting'; lose()`; emit `painting_end`. `lost` emit kèm `{ night, reason: endReason }`.
 
 `destroyCam4()`: xóa Anomaly CAM 4; `alerts.delete(4)`; nếu `armed.has(4)` → `armed.delete(4); brainLostCam4++; emit('brain_lost', {cam:4})`; `cam4 = {destroyed:true, outage:60}`; `roam = {nextAt: uniform(10,20), deferred:0, retry:null, active:null, pending:null}`; emit `cam4_destroyed`.
 
@@ -248,8 +248,8 @@ Code hiện tại đã xóa `armed` trong `startNight` mà không hoàn lượt;
 | Sự kiện | Dữ liệu | main.js xử lý |
 |---|---|---|
 | `spawn` (có sẵn) | `{cam, variant}` | renderer đọc variant |
-| `painting_start` | `{idx}` | tranh biến mất ở CAM 3, xuất hiện sau lưng trong Room; ép quay Rear_View, phát jumpscare |
-| `painting_end` | `{lost}` | trả tranh, đóng jumpscare, Toast "-15 giây" |
+| `painting_start` (thay bằng §21 – đợt 12) | `{idx}` | tranh biến mất ở CAM 3, xuất hiện sau lưng trong Room; ép quay Rear_View, phát jumpscare |
+| `painting_end` (thay bằng §21 – đợt 12) | `{lost}` | trả tranh, đóng jumpscare, Toast "-15 giây" |
 | `cam4_turn` | `{}` | CAM 4 mọi tượng quay đầu nhìn camera |
 | `cam4_destroyed` | `{}` | Static_Effect, tiếng vỡ, No_Signal CAM 4 |
 | `brain_lost` | `{cam:4}` | Toast "Mất não ruồi ở CAM 4" |
@@ -284,7 +284,7 @@ Anomaly có `stage` giữ Visibility 1 (renderer dùng `stage ? 1 : v`) để kh
 - **Pause_Menu** (Req 20): phím `p` khi `game.status==='playing'`, mode thuộc room/rear/monitor, `!jumpscareActive()` (`game.painting || game.roam?.active?.lunging != null || endAnim`). Approach_Phase không tính là Jumpscare nên được tạm dừng; bộ đếm `approach` và `lunging` nằm trong `update` nên dừng theo (Req 20.1). `paused=true; game.paused=true; sfx.suspend()`; hiện 3 nút. Trong lúc paused, keydown chỉ xử lý `p` (và Esc để đóng Settings); click trên `#gl` bị bỏ qua. Tiếp tục: `paused=false; last=performance.now()` (tránh dt lớn), `sfx.resume()`. "Về màn hình chính": `game.abandonNight(); showMainMenu()`. `document.addEventListener('visibilitychange', ...)` gọi cùng hàm pause khi `document.hidden`.
 - **Night_Intro_Screen** (Req 5.3): `fmtDur(cfg.duration)` → "5 phút", "3 phút", "2 phút 30 giây".
 - **Watching**: `game.setWatching(mode==='monitor' ? activeCam : null)` sau mỗi `setMode`, `selectCam`, `enterMonitor`.
-- **Painting_Woman**: khi `painting_start`, đóng modal, `setMode('rear')`, `room3d.showPainting(true)`; trong `PAINTING_EVENT` giây vẽ người phụ nữ (plane canvas xám) bước ra từ khung và phóng to về camera; `sfx.jumpscare()`. `painting_end`: `room3d.showPainting(false)`; trả về mode trước đó.
+- **Painting_Woman** (thay bằng §21 – đợt 12): khi `painting_start`, đóng modal, `setMode('rear')`, `room3d.showPainting(true)`; trong `PAINTING_EVENT` giây vẽ người phụ nữ (plane canvas xám) bước ra từ khung và phóng to về camera; `sfx.jumpscare()`. `painting_end`: `room3d.showPainting(false)`; trả về mode trước đó.
 - **Reduced_Flash_Mode** (Req 18.6): hàm `flashScale = settings.reducedFlash ? 0.5 : 1` nhân vào `fx.flash`, `fx.red` và chớp trắng be2 (truyền qua `assets.reducedFlash`). Giới hạn ≤ 3 lần/giây: trong mode giảm, nhấp nháy Brain_Alert/đèn tuýp/chớp dùng tần số `Math.floor(t*3)` thay vì `t*6`, và sét có khoảng cách tối thiểu ≥ 0,34 giây (đã thỏa vì 14–40 s).
 - **Report khi Roaming**: `false_report` emit kèm `{cam, roam: true}` để Toast giống False_Report thường.
 
@@ -320,7 +320,7 @@ Chữ ký mới: `render(v, t, active, state)`; `state` có thể thiếu (bản
   - `lunging ∈ [0, 0.2]` (Lunge_Hit): nội suy từ điểm của bước cuối tới cách ống kính 0,15 m (`lerp` theo `lunging/0.2`).
   - `lunging ∈ [0.2, 1.0]` (Lunge_Hold): mặt Wax_Face_Style phủ 100% khung hình, rung nhẹ.
   - Reduced_Flash_Mode (Req 15.27): biên độ tắt đèn nhân 0,5 (đèn giảm còn một nửa thay vì tắt hẳn). 4 bước cách nhau 0,45 giây nên trong mọi khoảng 1 giây có tối đa 3 lần tắt/sáng, thỏa giới hạn ≤ 3 lần/giây.
-- **Room** (Req 14.2): `room3d.showPainting(on, t)`: khung tranh + plane Painting_Woman (canvas xám, váy Victoria) treo trên tường sau lưng (z ≈ 2,7, cạnh cửa). Hoạt cảnh: `t∈[0,0.8]` tranh hiện, `[0.8,2.2]` người phụ nữ tách khỏi khung tiến về camera (scale tăng), `[2.2,3.0]` mặt phủ toàn màn hình. Material dùng `color` xám để khớp tông camera. Không sửa vật thể Room hiện có.
+- **Room** (Req 14.2; thay bằng §21 – đợt 12): `room3d.showPainting(on, t)`: khung tranh + plane Painting_Woman (canvas xám, váy Victoria) treo trên tường sau lưng (z ≈ 2,7, cạnh cửa). Hoạt cảnh: `t∈[0,0.8]` tranh hiện, `[0.8,2.2]` người phụ nữ tách khỏi khung tiến về camera (scale tăng), `[2.2,3.0]` mặt phủ toàn màn hình. Material dùng `color` xám để khớp tông camera. Không sửa vật thể Room hiện có.
 
 ### 4. `src/endings.js`
 
@@ -423,14 +423,14 @@ eft ∈ [0, duration]`, `startNight(n)` đặt `timeLeft = [300,180,150][n-1]` (
 
 **Validates: Requirements 8.7**
 
-### Property 9: Luật hạn chót Đêm 3
+### Property 9: Luật hạn chót Đêm 3 (mốc CAM 3 nay là bắt đầu Ghost_Visit, xem §21 – đợt 12)
 
 *For any* seed ở Đêm 3, nếu một Anomaly CAM 5 (hoặc CAM 3, CAM 4) không bị báo cáo và không bị bắt, thì đúng khi tuổi đạt 10 giây Night thua (CAM 5), đạt 20 giây sự kiện Painting_Woman bắt đầu (CAM 3), đạt 15 giây CAM 4 bắt đầu quay đầu (CAM 4); không luật nào kích hoạt trước các mốc đó. *For any* seed ở Đêm 1 hoặc 2, không luật nào tr
 ong ba luật này kích hoạt (Anomaly hết hạn theo Lifetime 30 giây như cũ).
 
 **Validates: Requirements 13.4, 14.1, 14.8, 15.1, 15.22**
 
-### Property 10: Khoản trừ Painting_Woman và Bad_Ending_3
+### Property 10: Khoản trừ Painting_Woman và Bad_Ending_3 (thay bằng §21 – đợt 12, Property 32 và 34)
 
 *For any* `timeLeft` trước khoản trừ `T > 0` và `reported < need`: sau khi sự kiện kết thúc, Paralysis = 5, Anomaly CAM 3 bị xóa, `reported` không đổi; nếu `T ≤ 15` thì `status='lost'`, `timeLeft=0`, `endReason='painting'`; nếu `T > 15` thì Night tiếp tục với `timeLeft = T − 15`, và lần thua do hết giờ sau đó có `endReason = null`.
 
@@ -2449,3 +2449,377 @@ Rủi ro:
 - Tô tròng trắng bằng một màu trung bình có thể lộ vết khi con ngươi dịch. Nếu thấy vết, giảm `range` xuống 7 px hoặc tô bằng gradient lấy mẫu hai bên.
 - Bố cục menu có logo 360u có thể tràn khi đoạn giới thiệu dài. Phương án dự phòng là logo 576u (45%), vẫn trong khoảng 40–60%.
 - Trình duyệt có thể đưa `click` của cú bỏ qua tới nút I UNDERSTAND nếu dựng màn quá nhanh; khoảng chặn 250 ms xử lý việc này, cần kiểm trên thiết bị cảm ứng (`touchend` → `click` trễ ~300 ms ở một số trình duyệt). Nếu vẫn lọt, tăng lên 400 ms.
+
+### 21. (mới – đợt 12) Ghost_Visit: ma nữ ghé cửa phòng bảo vệ, bỏ Back_Wall_Painting
+
+Phạm vi: Req 29 (tiêu chí 1–20), Req 14 (1–13), 7.8, 8.16, 17.1/2/7/8, 18.6, 19.2/9/11, 20.1, 22.3, 22.7. Phần này thay cho sự kiện Painting_Woman đợt 11 (`painting`, `painting_start`, `painting_end`, `finishPainting`, khung tranh treo ở cửa, `showPainting`). Các mục cũ đã đánh dấu "(thay bằng §21 – đợt 12)".
+
+Chốt với người dùng:
+
+- Bad_Ending_3 xảy ra ở mọi Night (khoản trừ 15 giây đưa Night_Timer về 0).
+- Player đã ở Rear_View khi Ghost_Warning bắt đầu ⇒ Ghost_Jumpscare ngay trong cùng lần cập nhật.
+- Hết giờ trong lúc Ghost_Visit chạy, trước khoản trừ ⇒ thua hết giờ thông thường (`endReason = null`).
+- Luật 20 giây CAM 3 nổ khi đang có Ghost_Visit ⇒ gắn vào Ghost_Visit đó, hình phạt tối đa 1 lần.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Warning: lượt Visit_Plan đến hạn, không Scare_Blocker, timeLeft ≥ 9
+  Idle --> Warning: CAM 3 vào stage painting (Đêm 3)
+  Warning --> Scare: Facing_Rear đúng (kể cả ngay lần cập nhật bắt đầu)
+  Warning --> Idle: t ≥ 6 (leave, không hậu quả)
+  Scare --> Idle: t ≥ 3 → Paralysis 5, −15 s (có thể Bad_Ending_3)
+  Warning --> [*]: Night kết thúc / thử lại / rời Night
+  Scare --> [*]: Night kết thúc / thử lại / rời Night
+```
+
+#### 21.1 Trạng thái và hằng số (`game.js`)
+
+```js
+export const GHOST_WARNING = 6;      // Req 29.5, 29.11
+export const GHOST_MIN_GAP = 20;     // Req 29.2
+export const GHOST_MIN_START = 30;   // Req 29.2, 29.3
+// PAINTING_EVENT = 3 (Ghost_Jumpscare), PAINTING_PENALTY = 15, CAM3_DEADLINE = 20 giữ nguyên
+```
+
+| Trường | Kiểu | Ý nghĩa |
+|---|---|---|
+| `ghost` | `null \| {phase:'warning'\|'scare', t, sign:'laugh'\|'knock', source:'plan'\|'cam3', cam3:boolean}` | Ghost_Visit đang chạy (tối đa 1). `cam3 = true` khi có Anomaly CAM 3 stage `painting` gắn vào |
+| `visitClock` | `number` | Visit_Clock: tổng `dt` của mọi lần `update` trong Night; không tính khoản trừ 15 giây, không tăng khi tạm dừng |
+| `visitPlan` | `number[]` | Thời điểm các lượt (tăng dần) |
+| `visitIdx` | `number` | Chỉ số lượt kế tiếp chưa chạy; `visitIdx = visitPlan.length` khi đã bỏ phần còn lại |
+| `facingRear` | `boolean` | Giá trị Facing_Rear được báo gần nhất |
+
+`painting` bị bỏ khỏi Game_Logic (thay bằng `ghost`). `feedState(3).paintingGone` giữ nguyên ý nghĩa (bức bị ảnh hưởng chính khi `stage === 'painting'`); `stageT` của CAM 3 lấy `ghost?.t ?? 0`. Test đang đọc `game.painting` được sửa theo 21.8.
+
+`setFacingRear(v)`: `this.facingRear = !!v`. Gọi được ở mọi trạng thái; không phát sự kiện.
+
+#### 21.2 `makeVisitPlan` và nguồn ngẫu nhiên
+
+```js
+export function makeVisitPlan(night, duration, rng) {          // Req 29.1, 29.2
+  const k = night === 1 ? 1 : night === 2 ? (rng() < 0.5 ? 1 : 2) : 2;
+  const L = duration - 9 - (k - 1) * GHOST_MIN_GAP;            // ≥ 30 với mọi Night_Duration hiện có
+  const xs = Array.from({ length: k }, () => GHOST_MIN_START + rng() * (L - GHOST_MIN_START)).sort((a, b) => a - b);
+  return xs.map((x, i) => x + i * GHOST_MIN_GAP);
+}
+```
+
+Tính đúng của cách sinh: `xs` là k số tăng dần trong `[30, L]`; cộng `i·20` cho lượt thứ i giữ thứ tự, tạo khoảng cách ≥ 20 giây giữa hai lượt liên tiếp, và lượt cuối ≤ `L + (k−1)·20 = D − 9`. Với Night_Duration hiện hành 300/270/300 giây, `L` luôn ≥ 30: k = 1 cho `300 − 9 = 291`; k = 2 cho `300 − 9 − 20 = 271` (Đêm 3) và `270 − 29 = 241` (Đêm 2).
+
+Nguồn ngẫu nhiên:
+
+- Visit_Plan được tạo trong `startNight(n)` ngay sau `resetNightState()`, bằng `this.ghostRng`. Số lời gọi: 0 hoặc 1 lần để chọn k (chỉ Đêm 2), rồi k lần cho các thời điểm.
+- Warning_Sign (21.3, `startGhost`) cũng dùng `this.ghostRng`, đúng 1 lần mỗi Ghost_Warning (Req 29.5).
+- Constructor `Game` nhận thêm `opts.ghostRng`, mặc định là `this.rng`. Lý do: các lời gọi thêm vào `this.rng` làm lệch chuỗi `seq()` mà nhiều test ví dụ đang dựa vào (thứ tự camera sinh, biến thể). Helper và test cần chuỗi cố định truyền `ghostRng: () => 0.5`, hoặc được cập nhật kỳ vọng (21.8).
+- Tất định (Req 29.1, 22.7): cùng seed, cùng `ghostRng` và cùng chuỗi lời gọi ⇒ cùng Visit_Plan và cùng chuỗi Warning_Sign.
+
+#### 21.3 Tích hợp vào `update(dt)` (`game.js`)
+
+Thứ tự trong một lần `update(dt)` (chỉ các bước mới hoặc đổi; bước cũ giữ nguyên chỗ):
+
+```
+if status !== 'playing': return
+(1)  timeLeft -= dt; paralysis = max(0, paralysis - dt)          // có sẵn
+(1b) visitClock += dt                                            // Req 29.2, 29.16
+(2)  tickGhost(dt)                                               // TRƯỚC các deadline
+(3)  cam4turn, cam1smash, tăng tuổi Anomaly, xóa hết hạn, spawn,
+     Fly_Brain (bỏ qua Anomaly có stage != null), roam, passer,
+     applyCam1Rule, applyNight3Deadlines                         // có sẵn, CAM 3 đổi như dưới
+(4)  maybeStartPlannedVisit()
+(5)  checkEnd()                                                  // có sẵn
+```
+
+`tickGhost(dt)`:
+
+```
+if !ghost: return
+if ghost.phase === 'warning':
+  ghost.t += dt
+  if facingRear: toScare()                          // Req 29.10
+  else if ghost.t >= GHOST_WARNING: endVisit('leave') // Req 29.11
+else:                                               // 'scare'
+  ghost.t += dt
+  if ghost.t >= PAINTING_EVENT && timeLeft > 0: finishScare()   // Req 29.13; timeLeft ≤ 0 → để checkEnd xử lý (Req 29.20)
+```
+
+Khi `timeLeft ≤ 0` trong lúc Ghost_Visit chạy và `reported < need`, `checkEnd()` ở bước (5) gọi `lose()` với `endReason = null`; `lose()` xóa `ghost` nên không có khoản trừ, không Paralysis (Req 29.20). Vì `timeLeft` giảm ở bước (1) trước `tickGhost`, lần cập nhật đưa `timeLeft` về 0 không bao giờ chạy `finishScare`.
+
+`applyNight3Deadlines` cho CAM 3 (Đêm 3, Anomaly `!caught && stage == null && age ≥ 20`):
+
+```
+a.stage = 'painting'                                // đúng 1 lần
+if !ghost: startGhost('cam3')
+else ghost.cam3 = true                              // gắn vào visit đang chạy: không reset t, không đổi sign
+if ghost.phase === 'warning' && facingRear: toScare()   // kiểm tra ngay trong cùng update
+```
+
+Luồng `painting=1` của `debugBoot` vẫn đi qua `applyNight3Deadlines` nên giờ bắt đầu Ghost_Visit nguồn CAM 3.
+
+`maybeStartPlannedVisit()` (Req 29.3, 29.4):
+
+```
+if visitIdx >= visitPlan.length: return
+if visitClock < visitPlan[visitIdx] || visitClock < GHOST_MIN_START: return
+if blocker(): return                                 // hoãn, thời điểm các lượt sau không đổi
+if timeLeft < 9: visitIdx = visitPlan.length; return // bỏ lượt này và mọi lượt còn lại, không emit
+startGhost('plan'); visitIdx++
+if facingRear: toScare()                             // Player đã ở Rear_View (Req 29.10)
+```
+
+Mỗi `update` chỉ bắt đầu tối đa 1 lượt; lượt hoãn tiếp theo phải đợi Ghost_Visit hiện tại xong (vì `ghost != null` là Scare_Blocker), nên các lượt hoãn chạy lần lượt theo thứ tự.
+
+`blocker()` (Scare_Blocker):
+
+```
+return ghost != null
+    || [...anomalies.values()].some(a => a.stage === 'cam4turn' || a.stage === 'cam1smash')
+    || (roam?.active && (roam.active.approach != null || roam.active.lunging != null))
+    || status !== 'playing'
+```
+
+Các hàm chuyển pha:
+
+| Hàm | Việc làm |
+|---|---|
+| `startGhost(src)` | `sign = ghostRng() < 0.5 ? 'laugh' : 'knock'`; `ghost = {phase:'warning', t:0, sign, source:src, cam3: src === 'cam3'}`; emit `ghost_warning {sign, source}` |
+| `toScare()` | emit `ghost_warning_end {result:'jumpscare'}`; `ghost.phase = 'scare'; ghost.t = 0`; emit `ghost_scare_start {}` |
+| `endVisit('leave')` | emit `ghost_warning_end {result:'leave'}`; nếu `ghost.cam3` → `removeCam3Painting()`; `ghost = null` |
+| `finishScare()` | xem dưới |
+| `removeCam3Painting()` | `anomalies.delete(3)` nếu Anomaly CAM 3 có `stage === 'painting'`; không đổi `reported`, không False_Report (Req 14.5) |
+
+```
+finishScare():
+  paralysis = 5                                       // gán, không cộng dồn (Req 29.13)
+  const before = timeLeft
+  timeLeft -= PAINTING_PENALTY
+  if ghost.cam3: removeCam3Painting()
+  let lost = false
+  if before > 0 && timeLeft <= 0 && reported < need:
+    timeLeft = 0; endReason = 'painting'; lose(); lost = true   // Bad_Ending_3 ở mọi Night
+  ghost = null
+  emit('ghost_scare_end', { lost })
+```
+
+`lose()` phát `lost {night, reason: endReason}` trước `ghost_scare_end {lost:true}`; main.js chọn `be3` theo `reason` nên thứ tự này không gây lỗi. Nếu khoản trừ để lại `timeLeft > 0`, Night tiếp tục (Req 14.7).
+
+`report(cam)` thêm hai nhánh `busy` trước logic cũ, không đổi Paralysis, Reported_Count hay Anomaly:
+
+- `ghost?.phase === 'scare'` (Req 7.8, 29.12).
+- `cam === 3 && anomalies.get(3)?.stage === 'painting'` (Req 14.10).
+
+Trong Ghost_Warning, báo cáo trên camera khác chạy như bình thường (Req 14.11, 29.6). Nhánh `busy` của Lunge giữ nguyên. `toggleBrain` không đổi: Fly_Brain đã bỏ qua Anomaly có `stage != null` (Req 8.16).
+
+Dọn dẹp (Req 29.17, 14.12):
+
+- `resetNightState()` đặt `ghost = null, visitClock = 0, visitPlan = [], visitIdx = 0, facingRear = false`; `startNight` tạo Visit_Plan mới sau đó.
+- `lose()`, `win()`, `abandonNight()` đặt `ghost = null` mà không áp dụng hình phạt và không phát `ghost_*`. Nếu có Anomaly CAM 3 stage `painting`, các hàm này gọi `removeCam3Painting()`; `resetNightState()` của lần chơi kế tiếp dựng lại CAM 3 ở trạng thái ban đầu.
+
+Sự kiện `emit` (thay `painting_start` và `painting_end`, hai sự kiện này bị bỏ):
+
+| Sự kiện | Dữ liệu | Khi nào |
+|---|---|---|
+| `ghost_warning` | `{sign:'laugh'\|'knock', source:'plan'\|'cam3'}` | `startGhost` |
+| `ghost_warning_end` | `{result:'jumpscare'\|'leave'}` | `toScare`, `endVisit('leave')` |
+| `ghost_scare_start` | `{}` | `toScare` |
+| `ghost_scare_end` | `{lost:boolean}` | `finishScare` |
+| `lost` (có sẵn) | `{night, reason: endReason}` | `reason === 'painting'` ⇒ Bad_Ending_3 |
+
+Kết thúc Night giữa chừng không phát `ghost_warning_end`; main.js dừng Warning_Sign trong các handler `won`/`lost` và khi rời Night (21.4).
+
+Helper thử nhanh thuần `debugGhost(kind)` (Req 29.19), bỏ qua giới hạn 30 giây và Visit_Plan:
+
+```
+debugGhost(kind):
+  if status !== 'playing' || ghost: return
+  startGhost('plan', kind === 'scare' ? undefined : kind)   // tốn 1 lời gọi ghostRng như thường
+  if kind === 'scare' || facingRear: toScare()
+```
+
+Để sự kiện `ghost_warning` mang đúng `sign` bị ép, `startGhost(src, forcedSign)` nhận tham số thứ hai tùy chọn; khi có `forcedSign` vẫn gọi `ghostRng()` một lần (giữ chuỗi tất định) nhưng dùng `forcedSign`. Lượt Visit_Plan không bị trừ. `painting=1` vẫn dùng đường `applyNight3Deadlines` như cũ.
+
+#### 21.4 `main.js`
+
+Facing_Rear và chặn điều khiển:
+
+- `setMode(m)` gọi `game.setFacingRear(m === 'rear')`. Lệnh quay (nút, phím S) đặt mode `'rear'` ngay khi ra lệnh, trước khi cú xoay camera hoàn tất, nên khớp "Facing_Rear đúng khi Player ra lệnh quay" (Req 29.10).
+- `jumpscareActive()` = `game.ghost?.phase === 'scare' || game.roam?.active?.lunging != null || endAnim`. Ghost_Warning không nằm trong đó nên được tạm dừng (Req 29.16).
+- Nút "⟲ Back to desk", phím S và click Interactable bị bỏ qua chỉ khi `game.ghost?.phase === 'scare'` (Req 29.12). Ghost_Warning không chặn gì (Req 29.6).
+- Zoom_Modal không mở được ở Rear_View (Interactable chỉ ở phía bàn), nhưng `ghost_scare_start` vẫn gọi `closeModal()` để phòng trường hợp lệch trạng thái.
+
+Handler sự kiện:
+
+| Sự kiện | Xử lý |
+|---|---|
+| `ghost_warning` | `sfx.ghostSignStart(sign)` |
+| `ghost_warning_end` | `sfx.ghostSignStop(0.2)` |
+| `ghost_scare_start` | `closeModal()`; nếu `mode !== 'rear'` → `setMode('rear')` (hoàn tất cú xoay); `sfx.duckAmbience(1.0, 2400)`; `sfx.jumpscare()`; `music.micro.play('breath_a', {route:'spatial', pos:[0.2,1.0,2.2], gain:0.35, rate:0.85})`; `music.event('impact')`; `fx.noise = 1`; đặt `whisperDone = false` |
+| `ghost_scare_end` | nếu `!lost` → `toast('-15 seconds', 2600)`; `fx.red = 0.5 * flashScale()`; giữ Player ở Rear_View |
+| `lost` | `reason === 'painting'` ⇒ `be3` ở mọi Night, nút RETRY NIGHT N (đã có); thêm `sfx.ghostSignStop(0.2)` |
+| `won` | thêm `sfx.ghostSignStop(0.2)` |
+
+`whisper_rev` ở mốc 700 ms không dùng `setTimeout`: vòng lặp khung hình kiểm tra `game.ghost?.phase === 'scare' && game.ghost.t >= 0.7 && !whisperDone` thì phát `music.micro.play('whisper_rev', {route:'spatial', pos:[0.2,1.1,2.2]})` và đặt `whisperDone = true`. Cách này dừng theo tạm dừng và theo thời gian chơi.
+
+MicroDirector: điều kiện tạm hoãn Micro_Event ngẫu nhiên thêm `|| game.ghost` để không chen tiếng `knock_far` ngẫu nhiên vào Ghost_Visit.
+
+Vòng lặp khung hình:
+
+- `room3d.showGhost(game.ghost?.phase === 'scare', game.ghost?.t ?? 0, flashScale())` thay cho `showPainting`.
+- `sfx.ghostSignTick(dt)` chỉ gọi khi `!paused`; khi tạm dừng `sfx.suspend()` dừng AudioContext nên phần âm đang vang cũng dừng, và nhịp gõ/cười tiếp tục từ chỗ cũ khi `resume()` (Req 29.9).
+- Bỏ `canvasStretch` và 3 `setTimeout` gõ cửa của đợt 11.
+
+`debugBoot`: tham số `ghost=laugh|knock|scare` (mọi Night) gọi `game.debugGhost(kind)` ngay sau khi Night bắt đầu; với `scare` thêm `setMode('rear')` trước. `painting=1` (cần `night=3`) giữ nguyên, nay bắt đầu Ghost_Visit nguồn CAM 3.
+
+#### 21.5 `audio.js`: Warning_Sign
+
+Định tuyến: `ghostBus` là một `GainNode` nối vào panner spatial tại cửa `[0, 1.0, 2.5]` qua `_panner` có sẵn, đi vào bus spatial nên theo thanh "Volume" và "Effects" (Req 29.9). Bảng `ROUTE` thêm `ghostKnock` và `ghostLaugh` → `spatial`. Warning_Sign không qua MicroDirector và không tăng bộ đếm `live` (Req 19.11).
+
+API:
+
+| Hàm | Việc làm |
+|---|---|
+| `ghostSignStart(sign)` | Tạo `ghostBus` mới (gain 1); `state = {sign, next: 0.1, phraseIdx: 0}` (âm đầu ≤ 0,2 giây) |
+| `ghostSignTick(dt)` | `state.next -= dt`; khi `≤ 0` phát một tiếng gõ hoặc một chuỗi cười và đặt lại `next` |
+| `ghostSignStop(fade = 0.2)` | Ramp `ghostBus.gain` về 0 trong `fade` giây, ngắt kết nối sau đó, xóa `state` |
+
+Knock_Sign (Req 29.7):
+
+- Nguồn: buffer đã giải mã `knock_far` lấy qua `music.micro.buffer?.('knock_far')` → `AudioBufferSourceNode` vào `ghostBus`, `playbackRate` ngẫu nhiên 0,88–0,95.
+- Dự phòng khi buffer `null`: tổng hợp 2 cú gõ cách nhau 0,11 giây, mỗi cú là noise 15 ms qua bandpass 180 Hz cộng tone 90 Hz tắt dần 0,12 giây.
+- Nhịp: `next = 0.5 + 0.7 · Math.random()` (0,5–1,2 giây). Trường hợp chậm nhất: lần 1 ở 0,1 giây, lần 5 ở `0.1 + 4 × 1.2 = 4.9` giây < 6, nên luôn có ít nhất 5 lần gõ.
+
+Laugh_Sign (Req 29.8): chuỗi đầu ở 0,1 giây, các chuỗi sau cách 2,4–3,0 giây, nên chuỗi thứ hai bắt đầu trước 3,1 giây (≥ 2 chuỗi trong 6 giây). Công thức một chuỗi cười:
+
+| Thành phần | Tham số |
+|---|---|
+| Âm tiết | 4–6 tiếng "ha", mỗi tiếng 110–170 ms, nghỉ 60–90 ms (chuỗi dài 1,0–2,2 giây) |
+| Nguồn | 2 oscillator `sawtooth` lệch ±12 cent; f0 đầu chuỗi 380–460 Hz, trượt xuống ~25% qua cả chuỗi (cuối ≥ 285 Hz, nằm trong 200–500 Hz) |
+| Vibrato | LFO 6 Hz, biên độ ±3% vào `detune`/`frequency` |
+| Hơi thở | noise burst 30 ms ở đầu mỗi âm tiết |
+| Formant | 3 bandpass song song ≈ 850 Hz Q6, 1250 Hz Q7, 2900 Hz Q9, gain 1 / 0,6 / 0,25, cộng lại |
+| Bao âm | attack 15 ms, tắt dần hàm mũ trong âm tiết |
+| Vang | 2 delay hồi tiếp 0,13 s và 0,19 s, feedback 0,35, lowpass 2500 Hz, wet 0,35 |
+
+`Math.random` dùng được ở đây vì đây là trình diễn âm thanh, không thuộc Game_Logic. Nếu `music.micro` chưa có `buffer(name)`, thêm getter nhỏ trong `music.js` trả buffer đã giải mã hoặc `null`.
+
+#### 21.6 `world3d.js`: ma nữ ở cửa, bỏ khung tranh
+
+- Đổi `makePaintingWoman` thành `makeDoorGhost`. Xóa khung mạ vàng, plane nền tối (void), loader `guard_painting.jpg`, `resetArt` và 5 `clipPlanes`. Không cần clip vì mọi phần của hình được giữ ở `z ≤ 2.6`, luôn ở phía trong mặt cửa `Pub_Doors` (z = 2,7) (Req 29.14).
+- Room không thêm group khung tranh nào; Back_Wall_Painting không tồn tại (Req 14.3).
+- Mô hình `ghostly_woman.glb`; nếu không tải được dùng plane 2D Painting_Woman vẽ bằng code, chạy cùng trình tự.
+- Xuất `showGhost(on, t, flash)` thay cho `showPainting` và cập nhật lời gọi trong `main.js`; không giữ alias cũ.
+- `setStaffPhoto` giữ nguyên. Hiển thị `paintingGone` của CAM 3 giữ nguyên.
+
+`showGhost(on, t, flash)`:
+
+```
+if !on: group.visible = false; doorLight.intensity = 0; return
+tq = floor(t * 12) / 12                         // stop-motion 12 lần/giây (∈ [9, 14])
+```
+
+| Pha theo `tq` | Hình | Ánh sáng cửa |
+|---|---|---|
+| 0–1,0 s | Đứng ở ngưỡng cửa `(0, y, 2.55)`, hiện dần theo bậc (opacity, chiều cao 0,6 → 1,0) | `PointLight` mới tại `(0, 2.0, 2.35)` bật/tắt theo mẫu 6 Hz |
+| 1,0–2,0 s | Trôi lơ lửng z 2,55 → 1,6, cao dần tới 1,6 m, đung đưa | Ổn định mờ |
+| 2,0–2,35 s | Đứng im, đầu nghiêng 0,35 rad | Ổn định mờ |
+| 2,35–3,0 s | Lao giật cục tới camera `(0, 1.3, 0.7)`, dừng cách 0,15 m, rung ±0,02 mỗi bước | Tắt |
+
+Mọi vị trí tính từ `tq` nên tư thế giữ nguyên giữa hai bước. Reduced_Flash_Mode (`flash < 1`): mẫu bật/tắt chậm còn 3 Hz và biên độ ×0,5, nên tối đa 3 lần chớp mỗi giây và chênh sáng ≤ 50% (Req 29.14, 18.6). `Pub_Doors` không đổi tư thế.
+
+#### 21.7 Correctness Properties bổ sung
+
+Generator dùng chung với các property trước (seed `mulberry32`, Night 1..3, chuỗi thao tác), thêm thao tác `{op:'rear', v:boolean}` (gọi `setFacingRear`) và `{op:'pause', n}` (bỏ n lần `update`).
+
+#### Property 31: Visit_Plan hợp lệ (file `tests/prop-31-visit-plan.test.mjs`)
+
+*For any* Night 1–3 và seed bất kỳ, `makeVisitPlan(night, duration, rng)` trả về: đúng 1 lượt ở Đêm 1, 1 hoặc 2 lượt ở Đêm 2, đúng 2 lượt ở Đêm 3; mọi thời điểm nằm trong `[30, duration − 9]`, tăng dần, hai lượt liên tiếp cách nhau ≥ 20 giây; gọi lại với cùng seed cho cùng kết quả.
+
+**Validates: Requirements 29.1, 29.2, 22.7**
+
+#### Property 32: Pha và hình phạt Ghost_Visit (file `tests/prop-32-ghost-visit.test.mjs`)
+
+*For any* seed, Night và chuỗi thao tác gồm `setFacingRear`, `tick`, `report` và tạm dừng: tại mọi thời điểm có tối đa 1 Ghost_Visit; Ghost_Warning kéo dài không quá 6 giây cộng 1 `dt`; Ghost_Jumpscare bắt đầu khi và chỉ khi Facing_Rear đúng trong một lần cập nhật của Ghost_Warning; mỗi Ghost_Jumpscare dẫn tới đúng một hình phạt (Paralysis gán bằng 5, Night_Timer giảm 15) trừ khi Night kết thúc trước; `endReason === 'painting'` khi và chỉ khi `before > 0 && after ≤ 0 && reported < need`; hết giờ trong Ghost_Visit trước khoản trừ cho `endReason = null` và không có hình phạt; Ghost_Visit không bao giờ đổi Reported_Count; `visitClock` bằng tổng `dt` đã truyền (không gồm khoản trừ); `report` trả `busy` trong Ghost_Jumpscare và chạy bình thường trên camera khác trong Ghost_Warning.
+
+**Validates: Requirements 29.3, 29.5, 29.10, 29.11, 29.12, 29.13, 29.20, 7.8**
+
+#### Property 33: Hoãn và bỏ lượt (file `tests/prop-33-visit-defer.test.mjs`)
+
+*For any* seed, Night và chuỗi thao tác: không Ghost_Warning nguồn `plan` nào bắt đầu khi `visitClock < 30` hoặc khi có Scare_Blocker; một lượt bị hoãn bắt đầu ở lần cập nhật đầu tiên không còn Scare_Blocker nếu `timeLeft ≥ 9`; nếu `timeLeft < 9` lúc đó thì lượt đó và mọi lượt còn lại bị bỏ (không phát sự kiện); `visitPlan` không đổi do hoãn.
+
+**Validates: Requirements 29.3, 29.4**
+
+#### Property 34: CAM 3 qua Ghost_Visit ở Đêm 3 (file `tests/prop-34-cam3-ghost.test.mjs`)
+
+*For any* seed và chuỗi thao tác ở Đêm 3: Anomaly CAM 3 chưa báo cáo, chưa bị bắt vào stage `painting` đúng 1 lần khi Anomaly_Age đạt 20 giây; lúc đó bắt đầu Ghost_Visit nguồn `cam3` nếu chưa có, hoặc gắn vào Ghost_Visit đang chạy (không có Ghost_Warning thứ hai, không đặt lại bộ đếm, hình phạt ≤ 1 lần); Fly_Brain không bao giờ bắt Anomaly đó; `report(3)` trả `busy` còn camera khác chạy bình thường trong Ghost_Warning; Anomaly bị xóa khi Ghost_Visit kết thúc (bỏ đi hoặc Ghost_Jumpscare) với Reported_Count không đổi. *For any* seed ở Đêm 1–2, không Anomaly nào vào stage `painting`.
+
+**Validates: Requirements 14.1, 14.2, 14.4, 14.5, 14.8, 14.10, 8.16**
+
+#### Property 35: Tạm dừng giữ nguyên Ghost_Visit (file `tests/prop-35-ghost-pause.test.mjs`)
+
+*For any* trạng thái đạt được bằng chuỗi thao tác ngẫu nhiên, khi `paused = true` và không gọi `update`, các trường `ghost`, `visitClock`, `visitPlan`, `visitIdx`, `facingRear` giữ nguyên giá trị; `report` và `toggleBrain` gọi trong lúc tạm dừng không đổi các trường đó.
+
+**Validates: Requirements 29.16, 20.1**
+
+Ảnh hưởng tới property cũ:
+
+- Property 9: luật CAM 3 20 giây nay kiểm tra sự kiện `ghost_warning` với `source: 'cam3'` (hoặc `g.ghost.cam3 === true` khi gắn vào Ghost_Visit đang chạy) thay cho `painting_start`.
+- Property 10 (Painting_Woman đợt 11) lỗi thời, thay bằng Property 32 và 34.
+
+#### 21.8 Test cần sửa
+
+| File | Thay đổi |
+|---|---|
+| `tests/prop-10-painting.test.mjs` | Xóa, thay bằng `prop-34-cam3-ghost` (Property 34) |
+| `tests/prop-09-*.test.mjs` | Dòng 26 và 56: kiểm tra `ghost_warning` có `source: 'cam3'` hoặc `g.ghost` thay cho `painting_start` / `g.painting` |
+| `tests/prop-14-*.test.mjs` | Snapshot thêm `ghost`, `visitClock`, `visitPlan`, `visitIdx`, `facingRear`; bỏ `painting` |
+| `tests/prop-05-*.test.mjs` | `fc.pre(!g.painting …)` → `fc.pre(!(g.ghost?.phase === 'scare') …)` và loại camera 3 khi stage `painting` |
+| `tests/prop-06-*.test.mjs` | Sửa chú thích nhắc `painting` |
+| `tests/game.test.mjs` L232–303 | Viết lại ví dụ Painting_Woman (xem dưới) |
+| `tests/game.test.mjs` L565–573 | `feedState` deepEqual không đổi nếu tập khóa giữ nguyên; chỉ nguồn `stageT` của CAM 3 đổi |
+| Helper tạo `Game` | Truyền `ghostRng: () => 0.5` khi test dựa vào chuỗi `seq()` cố định |
+
+Ví dụ mới hoặc viết lại trong `game.test.mjs`:
+
+1. CAM 3 Đêm 3 đạt 20 giây ⇒ `ghost_warning {source:'cam3'}`; không quay ⇒ sau 6 giây `ghost_warning_end {result:'leave'}`, Anomaly CAM 3 bị xóa, Reported_Count không đổi.
+2. Quay ra Rear_View trong Ghost_Warning ⇒ Ghost_Jumpscare 3 giây rồi Paralysis 5, Night_Timer −15.
+3. `timeLeft = 15` ngay trước khoản trừ, `reported < need` ⇒ `lost {reason:'painting'}`; `timeLeft = 15.01` ⇒ Night tiếp tục.
+4. Hết giờ trong Ghost_Jumpscare trước khoản trừ ⇒ `lost {reason:null}`, không Paralysis.
+5. Số lượt Visit_Plan theo Night (1; 1 hoặc 2; 2) và lượt đầu không trước 30 giây.
+6. Đã ở Rear_View khi Ghost_Warning bắt đầu ⇒ Ghost_Jumpscare trong cùng `update`.
+7. CAM 3 gắn vào Ghost_Visit đang chạy ⇒ hình phạt áp dụng 1 lần.
+8. Thử lại Night tạo Visit_Plan mới; `ghost`, `visitClock`, `visitIdx` về 0/null.
+9. `debugGhost('knock')`, `debugGhost('laugh')` ép đúng `sign`; `debugGhost('scare')` vào pha `scare` ngay.
+
+#### 21.9 Kiểm tra thủ công, file thay đổi và rủi ro
+
+Chạy `npm run dev` trong `ai-game/game`, mở các địa chỉ sau:
+
+| Địa chỉ | Kỳ vọng |
+|---|---|
+| `#night=1&ghost=knock` | Tiếng gõ từ phía cửa, cách nhau ~0,5–1,2 giây, không có hình hay chữ; ngồi yên ở bàn ⇒ sau 6 giây tắt, không có gì; quay lại ⇒ jumpscare, Toast "-15 seconds", Paralysis |
+| `#night=2&ghost=laugh` | Tiếng cười tổng hợp nghe như giọng nữ rùng rợn, có ít nhất 2 chuỗi trong 6 giây |
+| `#night=1&ghost=scare` | Hoạt cảnh stop-motion; không có khung tranh ở cửa; ma nữ không cắt xuyên cửa |
+| `#night=3&painting=1` | Bức tranh CAM 3 biến mất, Ghost_Warning bắt đầu, Player không bị ép quay |
+| Không hash, chơi trọn đêm | Không bao giờ thấy khung tranh mạ vàng ở cửa |
+| Bật Reduced_Flash_Mode, `ghost=scare` | Chập chờn ≤ 3 lần/giây, sáng tối chênh một nửa |
+| Tạm dừng trong Ghost_Warning | Warning_Sign dừng; tiếp tục ⇒ phát tiếp phần còn lại |
+| Đứng ở Rear_View khi Ghost_Warning bắt đầu | Jumpscare ngay |
+
+File thay đổi:
+
+| File | Nội dung |
+|---|---|
+| `src/game.js` | Hằng số, trạng thái `ghost`/Visit_Plan, `makeVisitPlan`, `tickGhost`, `maybeStartPlannedVisit`, `blocker`, chuyển pha, `report` busy, `debugGhost`, `opts.ghostRng`; bỏ `painting`, `finishPainting` |
+| `src/main.js` | `setFacingRear`, `jumpscareActive`, handler `ghost_*`, `whisper_rev` theo `ghost.t`, `showGhost`, `ghostSignTick`, `debugBoot` `ghost=`; bỏ `canvasStretch` và 3 `setTimeout` gõ cửa |
+| `src/audio.js` | `ghostBus`, `ghostSignStart/Tick/Stop`, Knock_Sign, Laugh_Sign tổng hợp |
+| `src/music.js` | Getter nhỏ `micro.buffer(name)` nếu chưa có |
+| `src/world3d.js` | `makeDoorGhost`, `showGhost`; bỏ khung tranh và clip plane |
+| `tests/*` | Theo 21.8 và Property 31–35 |
+
+Rủi ro:
+
+- Code của Quân trong `world3d.js`: chỉ sửa phần Painting_Woman/ma ở cửa, không đụng phần khác.
+- Lỗi `setStaffPhoto('wax')` đã biết không nằm trong phạm vi, giữ nguyên.
+- Micro_Event `knock_far` ngẫu nhiên ngoài Ghost_Visit có thể bị nhầm với Knock_Sign. MicroDirector đã tạm hoãn trong Ghost_Visit; việc bỏ `knock_far` khỏi lịch ngẫu nhiên nằm ngoài phạm vi, ghi lại để quyết định sau.
+- Tiếng cười tổng hợp có thể nghe máy móc; chỉnh f0, formant và vang bằng tai trong lúc kiểm tra thủ công.
+- `ghostRng` mặc định là `this.rng` nên các test dùng `seq()` có thể lệch; xử lý bằng `ghostRng: () => 0.5` trong helper.
