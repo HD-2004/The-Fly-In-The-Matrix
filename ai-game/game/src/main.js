@@ -664,17 +664,31 @@ function startEnding(kind, retry) {
   music.ending(kind);
   if (kind === 'good') playGoodVideo();
 }
-// Kết thúc tốt: phát video good_ending.mp4 (có tiếng) lên endCanvas; lỗi tải thì quay về cảnh vẽ 2D cũ.
+// Kết thúc tốt: phát video goodendingVer5.mp4 (có tiếng, ~10 giây) lên endCanvas; lỗi tải thì quay về cảnh vẽ 2D cũ.
 const goodVideo = Object.assign(document.createElement('video'), { preload: 'auto', playsInline: true });
-goodVideo.src = import.meta.env.BASE_URL + 'assets/video/good_ending.mp4';
+goodVideo.src = import.meta.env.BASE_URL + 'assets/video/goodendingVer5.mp4';
 let goodVideoState = 'idle'; // idle | playing | done | failed
 function playGoodVideo() {
   goodVideoState = 'playing';
   music.ch?.cine?.stop(0.5); // tiếng mưa trong video thay cho tiếng dế
-  goodVideo.currentTime = 0; goodVideo.volume = 1;
+  goodVideo.currentTime = 0;
+  goodVideo.muted = false; // lần trước bị ép tắt tiếng thì không được giữ lại
+  goodVideo.volume = Math.max(0, Math.min(1, (settings.volume ?? 70) / 100)); // theo thanh Volume
   goodVideo.onended = () => { goodVideoState = 'done'; };
   goodVideo.onerror = () => { goodVideoState = 'failed'; };
-  goodVideo.play().catch(() => { goodVideo.muted = true; goodVideo.play().catch(() => { goodVideoState = 'failed'; }); });
+  goodVideo.play().catch(() => {
+    // Trình duyệt chặn phát có tiếng (chưa có cú chạm nào, ví dụ link #end=good): phát không tiếng,
+    // rồi bật tiếng ngay ở cú chạm/phím đầu tiên.
+    goodVideo.muted = true;
+    goodVideo.play().then(() => {
+      toast('Click to enable sound', 3000);
+      const unmute = () => {
+        ['pointerdown', 'keydown'].forEach((e) => window.removeEventListener(e, unmute));
+        if (goodVideoState === 'playing') goodVideo.muted = false;
+      };
+      ['pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, unmute));
+    }).catch(() => { goodVideoState = 'failed'; });
+  });
 }
 let end3d = false, cam5Dirty = false;
 
