@@ -814,6 +814,8 @@ function frame(now) {
   const updatedThisFrame = playing && dt > 0; // khung này có gọi game.update(dt) (Req 29.22)
   if (playing) game.update(dt);
   // Warning_Sign: nhịp gõ/cười chỉ chạy khi không tạm dừng (Req 29.9)
+  // Ghost_Warning bắt đầu khi AudioContext chưa có (chưa có cú chạm): bật Warning_Sign ngay khi âm thanh mở khóa.
+  if (game.ghost?.phase === 'warning' && sfx.ctx && !sfx._ghost) sfx.ghostSignStart?.(game.ghost.sign);
   if (!paused) sfx.ghostSignTick?.(dt);
   // whisper_rev ở mốc 0,7 giây của Ghost_Jumpscare
   if (game.ghost?.phase === 'scare' && game.ghost.t >= 0.7 && !whisperDone) {
@@ -1331,8 +1333,15 @@ function debugBoot() {
   // ghost=laugh|knock|scare (mọi Night): Ghost_Visit nguồn 'debug' ngay (Req 29.19); scare quay ra sau trước.
   const ghostKind = p.get('ghost');
   if (['laugh', 'knock', 'scare'].includes(ghostKind)) {
-    if (ghostKind === 'scare') setMode('rear');
-    game.debugGhost(ghostKind);
+    // Trình duyệt chặn âm thanh tới cú chạm đầu tiên: chưa có AudioContext thì chờ cú chạm rồi mới gọi ma nữ,
+    // để Warning_Sign (6 giây) không trôi qua trong im lặng.
+    const fire = () => { if (ghostKind === 'scare') setMode('rear'); game.debugGhost(ghostKind); };
+    if (sfx.ctx) fire();
+    else {
+      toast('Click anywhere to start the ghost test', 4000);
+      const once = () => { ['pointerdown', 'keydown'].forEach((e) => window.removeEventListener(e, once)); setTimeout(fire, 0); };
+      ['pointerdown', 'keydown'].forEach((e) => window.addEventListener(e, once));
+    }
   }
   return true;
 }
