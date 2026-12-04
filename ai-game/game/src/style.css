@@ -17,6 +17,11 @@ body { display: flex; align-items: center; justify-content: center; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .hidden { display: none !important; }
 
+/* Ghost_Jumpscare_Video (design 21.10): lớp DOM ngay sau #gl, che #roomUI/#monitorUI, dưới #hud (Toast "-15 seconds") */
+#ghostVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 5; pointer-events: none; }
+#ghostVideo.dim { filter: brightness(0.5); } /* Reduced_Flash_Mode: giảm đúng 50% độ sáng (Req 18.6, 29.26) */
+/* #hud phải được định vị thì z-index mới có tác dụng; inset 0 trùng khung #stage nên vị trí các con không đổi */
+#hud { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 #hud > div { position: absolute; text-shadow: 0 0 calc(6 * var(--u)) #000; pointer-events: none; }
 #timer { left: calc(24 * var(--u)); top: calc(14 * var(--u)); font-size: calc(40 * var(--u)); color: #e8e8e8; letter-spacing: 2px; }
 #timer.low { color: var(--red-hot); animation: blink 0.8s steps(2) infinite; }
@@ -77,7 +82,7 @@ body { display: flex; align-items: center; justify-content: center; }
   white-space: nowrap;
 }
 
-#modal { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; }
+#modal { position: absolute; inset: 0; z-index: 7; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; }
 #modalBox { width: calc(760 * var(--u)); background: #0e120f; border: 1px solid #3a4a3d; padding: calc(20 * var(--u)); box-shadow: 0 0 calc(40 * var(--u)) #000; }
 #modalTitle { font-size: calc(22 * var(--u)); color: #d9e2d8; margin-bottom: calc(12 * var(--u)); letter-spacing: 2px; }
 #modalBody { min-height: calc(360 * var(--u)); font-size: calc(19 * var(--u)); line-height: 1.55; white-space: pre-wrap; }
@@ -87,7 +92,7 @@ body { display: flex; align-items: center; justify-content: center; }
 #modalNav .close { margin-left: auto; }
 
 #screen {
-  position: absolute; inset: 0; background: #050505; display: flex; flex-direction: column;
+  position: absolute; inset: 0; z-index: 10; background: #050505; display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center; padding: calc(60 * var(--u));
 }
 #screenTitle { font-size: calc(54 * var(--u)); color: var(--red-hot); letter-spacing: 4px; text-shadow: 0 0 calc(18 * var(--u)) var(--red); margin-bottom: calc(20 * var(--u)); }
@@ -137,7 +142,7 @@ body { display: flex; align-items: center; justify-content: center; }
 #fade.on { opacity: 1; }
 
 /* Settings_Menu */
-#settings { position: absolute; inset: 0; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; }
+#settings { position: absolute; inset: 0; z-index: 11; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; }
 #settingsBox { width: calc(520 * var(--u)); background: #0e120f; border: 1px solid #3a4a3d; padding: calc(24 * var(--u)); box-shadow: 0 0 calc(40 * var(--u)) #000; font-size: calc(19 * var(--u)); color: #d9e2d8; }
 #settingsTitle { font-size: calc(22 * var(--u)); margin-bottom: calc(18 * var(--u)); letter-spacing: 2px; }
 #settingsBox .row { display: flex; align-items: center; gap: calc(14 * var(--u)); margin-bottom: calc(16 * var(--u)); cursor: pointer; }

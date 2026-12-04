@@ -9,8 +9,9 @@ import {
   Game, NIGHTS, NIGHT_TIME, BRAIN_TOTAL, gameClockSecs,
   CAM2_AGES, CAM2_SEXES, CAM2_FORMS, CAM2_POSITIONS, CAM3_DEADLINES, ROAM_CAMS, LUNGE_HIT, LUNGE_HOLD,
   CAM3_TYPES, CAM3_PORTRAITS, CAM3_FIGURES, CAM3_SCENES, CAM3_INTRUDER_SRC, CAM4_TYPES, CAM4_SPOTS,
-  CAM4_FIXED,
+  CAM4_FIXED, PAINTING_EVENT,
 } from './game.js';
+import { createGhostVideo } from './ghost_video.js';
 import { Sfx } from './audio.js';
 import { AudioDirector, NIGHT_BED } from './music.js';
 import { TRACKS } from './audio_tracks.js';
@@ -21,6 +22,9 @@ import { loadLogoImages, mountLogo, unmountLogo } from './logo.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
+// Ghost_Jumpscare_Video (Req 29.21, 29.26): tạo và nạp sẵn lúc tải trang, lớp DOM ngay sau #gl.
+const ghostVid = createGhostVideo(import.meta.env.BASE_URL + 'assets/video/devilinthedoor.mp4', $('#stage'));
+let ghostVidOn = false; // lượt Ghost_Jumpscare hiện tại có dùng video không (false ⇒ dự phòng showGhost)
 // Staff_Photo (Req 25.1, 25.4, 25.5): nạp sớm 4 bản (4, wax, legacy); lỗi tải thì im lặng giữ false.
 const staffImgs = { 4: new Image(), wax: new Image(), legacy: new Image() };
 const staffLoaded = { 4: false, wax: false, legacy: false };
@@ -477,6 +481,7 @@ function lockStaffPhoto(n) {
 }
 
 function enterNight(n, retry = false) {
+  stopGhost(); // thử lại/bắt đầu Night: chắc chắn Ghost_Jumpscare_Video đã ẩn (Req 29.24)
   lockStaffPhoto(n);
   if (retry) game.retryNight(n); else game.startNight(n);
   music.night(n);
@@ -642,6 +647,10 @@ function showPauseMenu() {
 }
 // Tab ẩn: dừng mọi phần tử nhạc (kể cả ở menu) để không phát chồng hay dồn tiếng khi quay lại.
 document.addEventListener('visibilitychange', () => { music.setHidden(document.hidden); });
+// Tab ẩn giữa Ghost_Jumpscare: dừng video ngay vì requestAnimationFrame không còn chạy (Req 29.22)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && ghostVidOn && game.ghost?.phase === 'scare') ghostVid.sync(game.ghost.t, false, settings.reducedFlash);
+});
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); else { last = performance.now(); fpsLast = null; } }); // tránh dt khổng lồ khi quay lại tab
 
 let endAnim = null;
@@ -690,6 +699,7 @@ let brainLost1At = -1; // thời điểm (elapsed) Toast "Fly brain lost on CAM 
 function stopGhost() {
   sfx.ghostSignStop?.(0.2);
   room3d?.showGhost(false);
+  ghostVid.stop(); ghostVidOn = false;
 }
 
 game.emit = (type, d) => {
@@ -704,8 +714,10 @@ game.emit = (type, d) => {
     music.event('impact');
     fx.noise = 1;
     whisperDone = false;
+    ghostVidOn = ghostVid.start(); // false ⇒ dùng dự phòng showGhost cho cả lượt (Req 29.25)
   } else if (type === 'ghost_scare_end') {
     room3d?.showGhost(false);
+    ghostVid.stop(); ghostVidOn = false; // Req 29.24
     // Player ở lại Rear_View (Req 29.13)
     if (!d.lost && game.status === 'playing') { toast('-15 seconds', 2600); fx.red = 0.5 * flashScale(); }
   } else if (type === 'reported') { sfx.report(); toast(`Report logged (${game.reported}/${game.cfg.need})`); }
@@ -799,6 +811,7 @@ function frame(now) {
   // Khi paused: dt = 0 nên Game_Logic, sét và `elapsed` animation đều đứng yên; cảnh vẫn render dưới Pause_Menu.
   const dt = paused ? 0 : Math.min(0.1, (now - last) / 1000); last = now; elapsed += dt;
   const playing = !paused && game.status === 'playing' && ['room', 'rear', 'monitor'].includes(mode);
+  const updatedThisFrame = playing && dt > 0; // khung này có gọi game.update(dt) (Req 29.22)
   if (playing) game.update(dt);
   // Warning_Sign: nhịp gõ/cười chỉ chạy khi không tạm dừng (Req 29.9)
   if (!paused) sfx.ghostSignTick?.(dt);
@@ -992,7 +1005,15 @@ function frame(now) {
     room3d.look(look3d.yaw, look3d.pitch, look3d.turn, paused ? 0 : fearShake);
     const tall = game.night === 3 && game.status === 'playing' && game.visibility(5) > 0.3;
     room3d.update(elapsed, { alerts: game.alerts, tall });
-    room3d.showGhost(game.status === 'playing' && game.ghost?.phase === 'scare', game.ghost?.t ?? 0, flashScale());
+    // Ghost_Jumpscare: video phủ trên #gl; video lỗi/không sẵn sàng ⇒ dự phòng showGhost giãn trên PAINTING_EVENT giây
+    const scare = game.status === 'playing' && game.ghost?.phase === 'scare';
+    if (scare && ghostVidOn && ghostVid.state !== 'failed') {
+      ghostVid.sync(game.ghost.t, updatedThisFrame, settings.reducedFlash);
+      room3d.showGhost(false);
+    } else {
+      if (ghostVidOn) { ghostVid.stop(); ghostVidOn = false; } // lỗi giữa lượt: dự phòng tới hết lượt (Req 29.25)
+      room3d.showGhost(scare, (game.ghost?.t ?? 0) * 3 / PAINTING_EVENT, flashScale());
+    }
     updateHover();
   } else if (mode === 'room' || mode === 'rear') {
     if (!modalOpen) camXTarget = Math.max(-250, Math.min(250, camXTarget));

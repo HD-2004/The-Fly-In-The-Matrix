@@ -23,11 +23,12 @@ export const GARDEN_SPOTS = [[-1.0, 0.2], [0.8, -1.8], [2.6, 0.6], [4.2, -2.4], 
 const NIGHT3_DEADLINES = { 5: CAM5_DEADLINE, 4: CAM4_DEADLINE };
 const NIGHT3_ORDER = [5, 4];
 export const PAINTING_PENALTY = 15; // khoản trừ Night_Timer sau Ghost_Jumpscare (Req 29.13)
-export const PAINTING_EVENT = 3.0; // thời lượng Ghost_Jumpscare, Night_Timer vẫn chạy
+export const PAINTING_EVENT = 4; // thời lượng Ghost_Jumpscare (4 giây), Night_Timer vẫn chạy
 // Ghost_Visit (Req 29): ma nữ ghé cửa phòng bảo vệ khi Player mắc lỗi ở CAM 3.
 export const GHOST_WARNING = 6; // thời lượng tối đa Ghost_Warning (Req 29.5, 29.11)
 export const GHOST_MIN_GAP = 20; // Ghost_Cooldown tối thiểu giữa hai Ghost_Visit (Req 29.2)
-export const GHOST_TAIL = 9; // không bắt đầu Ghost_Visit khi Night_Timer còn dưới 9 giây (Req 29.4)
+// Không bắt đầu Ghost_Visit khi Night_Timer còn dưới GHOST_TAIL = 6 + 4 = 10 giây (Req 29.4).
+export const GHOST_TAIL = GHOST_WARNING + PAINTING_EVENT;
 export const CAM4_TURN = 1.5; // cảnh quay đầu + phá CAM 4, Night_Timer vẫn chạy
 export const CAM4_OUTAGE = 60;
 export const ROAM_MIN = 10, ROAM_MAX = 20, ROAM_DURATION = 5, ROAM_RETRY = 3;
@@ -396,7 +397,7 @@ export class Game {
         if (this.facingRear) this.toScare();
         return;
       }
-      // (d) Được phép nhưng còn dưới 9 giây: bỏ lượt, không emit.
+      // (d) Được phép nhưng còn dưới GHOST_TAIL (10 giây): bỏ lượt, không emit.
       if (late) this.removeCam3Painting();
       return;
     }
@@ -485,7 +486,7 @@ export class Game {
     return false;
   }
 
-  // Thử nhanh Ghost_Visit (Req 29.19), nguồn 'debug': bỏ qua hàng chờ, Scare_Blocker, cooldown và ngưỡng 9 giây.
+  // Thử nhanh Ghost_Visit (Req 29.19), nguồn 'debug': bỏ qua hàng chờ, Scare_Blocker, cooldown và ngưỡng GHOST_TAIL (10 giây).
   debugGhost(kind) {
     if (this.status !== 'playing' || this.ghost) return;
     this.startGhost('debug', false, kind === 'laugh' || kind === 'knock' ? kind : undefined);

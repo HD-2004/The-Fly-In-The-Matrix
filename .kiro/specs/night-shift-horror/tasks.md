@@ -1050,6 +1050,69 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
   - Không commit hay push
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 54. (mới – đợt 12c) Game_Logic: Ghost_Jumpscare 4 giây và ngưỡng 10 giây
+  - [x] 54.1 Sửa `src/game.js`: `PAINTING_EVENT = 4` và `GHOST_TAIL = GHOST_WARNING + PAINTING_EVENT`
+    - Theo mục 21.10 của design (mới – đợt 12c), phần "Hằng số"; chỉ sửa `src/game.js` trong mã nguồn
+    - `export const PAINTING_EVENT = 4` (trước là 3); `export const GHOST_TAIL = GHOST_WARNING + PAINTING_EVENT` (= 10, trước là 9 viết cứng); khai báo `GHOST_TAIL` sau `GHOST_WARNING` và `PAINTING_EVENT`
+    - Kiểm `tickGhost`, `trigger`, `maybeStartPending`, `finishScare`, `debugGhost` chỉ dùng hằng theo tên (không còn số `3` hay `9` viết cứng cho thời lượng scare hoặc ngưỡng); nếu còn thì thay bằng tên hằng
+    - Cập nhật chú thích nhắc "3 giây" hoặc "9 giây" của Ghost_Jumpscare và ngưỡng thành 4 giây và 10 giây
+    - _Requirements: 29.2, 29.3, 29.4, 29.12, 29.17, 29.19, 29.20, 14.14_
+
+  - [x] 54.2 Sửa test hiện có bị vỡ do 54.1
+    - Không đánh dấu `*` vì ví dụ Ghost_Visit trong `tests/game.test.mjs` sẽ fail ngay sau 54.1; chỉ sửa các file trong `tests/` liệt kê dưới đây
+    - Theo bảng "Test cần sửa" của mục 21.10
+    - `tests/game.test.mjs` khoảng L262–275: `g.timeLeft = 19` (sau 4 giây còn đúng 15), vòng `update(0.5)` chạy 8 lần thay cho 6, sửa chú thích "3 giây"
+    - `tests/game.test.mjs` khoảng L276–290: `g.timeLeft = 19.01`, 8 lần `update(0.5)`
+    - `tests/game.test.mjs` khoảng L300–315: đổi tên test thành "4 giây"; `update(3.5)` thay cho `update(2.5)`, kỳ vọng `timeLeft = 300 − 0.5 − 0.5 − 3.5 = 295.5`; cuối cùng kỳ vọng `300 − 0.5 − 0.5 − 4 − 15`
+    - `tests/game.test.mjs` các ví dụ 21.8 mục 4–6, 8 (nếu đã có): dùng `PAINTING_EVENT` và `GHOST_TAIL` theo tên; ví dụ bỏ lượt dùng `timeLeft` trong `[9, 10)` để kiểm ngưỡng mới
+    - `tests/prop-05-report.test.mjs`, `tests/prop-14-pause.test.mjs`: chỉ thay số `3`/`9` viết cứng (nếu có) bằng `PAINTING_EVENT`/`GHOST_TAIL`; `tests/prop-09-night3-deadlines.test.mjs`: rà khoảng thời gian cứng giả định scare 3 giây hoặc ngưỡng 9 giây, thay bằng hằng số
+    - `tests/prop-31..35-*.test.mjs` nếu đã tồn tại (task 49.3–49.7 là tùy chọn): thay mọi số `3` (thời lượng scare) và `9` (ngưỡng) viết cứng bằng `PAINTING_EVENT`, `GHOST_TAIL`
+    - Chạy `npm test`; ghi lại tên các test đã sửa
+    - _Requirements: 22.7, 29.2, 29.3, 29.4, 29.12, 29.20_
+
+- [x] 55. (mới – đợt 12c) Module `src/ghost_video.js`
+  - [x] 55.1 Tạo `src/ghost_video.js`: phần thuần và `createGhostVideo`
+    - Theo mục 21.10 của design, phần "Module `src/ghost_video.js`"; chỉ tạo file `src/ghost_video.js`
+    - Phần thuần, không chạm `document`/`window` khi import (Node phải import được): `GHOST_VIDEO_LEN = 4`, `GHOST_VIDEO_TOL = 0.1`, `ghostVideoTime(t, len = GHOST_VIDEO_LEN)` (t không hữu hạn → 0, kẹp vào `[0, len − 1/48]`), `needsSeek(current, target, tol = GHOST_VIDEO_TOL)` (đúng khi `current` không hữu hạn hoặc `|current − target| > tol`)
+    - `createGhostVideo(src, parent)` trả `{ state, start(), sync(t, running, dim), stop() }`: tạo `<video id="ghostVideo" class="hidden" muted playsinline preload="auto">`, gán `muted = true` bằng thuộc tính JS, gắn vào `parent` ngay sau `#gl` và trước `#endCanvas` (nếu có), gán `src` rồi `load()`; không fetch sang blob
+    - `state`: `'loading' | 'ready' | 'failed'`; `canplaythrough` hoặc `loadeddata` → `'ready'`; `error` → `'failed'`, không quay lại trong phiên chơi
+    - `start()`: `state !== 'ready'` hoặc `readyState < 3` → trả `false`; ngược lại `currentTime = 0`, bỏ class `hidden`, `play()`, trả `true`
+    - `play()` chỉ gọi khi video `paused` và cờ `playing` chưa đặt; `.catch` → `state = 'failed'` và ẩn video (mỗi lượt tối đa một lời từ chối)
+    - `sync(t, running, dim)`: `target = ghostVideoTime(t)`, `needsSeek(video.currentTime, target)` → gán `currentTime = target`; `running` sai → `pause()`, đúng → `play()` theo quy tắc trên; bật/tắt class `dim` theo `dim`
+    - `stop()`: `pause()`, `currentTime = 0`, thêm class `hidden`, xóa cờ `playing`; gọi lặp lại vô hại
+    - Lỗi giữa lượt (`error`, `stalled` lâu hơn dung sai, `play()` bị từ chối) → `state = 'failed'`
+    - _Requirements: 29.21, 29.22, 29.23, 29.25, 29.26_
+
+  - [ ]* 55.2 Viết property test cho đồng bộ Ghost_Jumpscare_Video
+    - File `tests/prop-36-ghost-video.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 36: Đồng bộ Ghost_Jumpscare_Video`, `numRuns ≥ 100`; chỉ import phần thuần của `src/ghost_video.js`
+    - **Property 36: Đồng bộ Ghost_Jumpscare_Video**
+    - **Validates: Requirements 29.22**
+
+- [x] 56. (mới – đợt 12c) Nối Ghost_Jumpscare_Video vào `main.js` và `style.css`
+  - [x] 56.1 Sửa `src/main.js`: tạo, phát, đồng bộ, dự phòng và dừng video
+    - Theo mục 21.10 của design, phần "Tích hợp `main.js`"; chỉ sửa `src/main.js`; cần `createGhostVideo` từ 55.1 và `PAINTING_EVENT` từ 54.1
+    - Lúc tải trang: `import { createGhostVideo } from './ghost_video.js'`, `const ghostVid = createGhostVideo(import.meta.env.BASE_URL + 'assets/video/devilinthedoor.mp4', $('#stage'))`, `let ghostVidOn = false` (preload trước Ghost_Jumpscare đầu tiên)
+    - `ghost_scare_start`: giữ các xử lý hiện có của 21.4 (âm jumpscare tổng hợp, `breath_a`, `music.event('impact')`, `fx.noise`, `whisperDone`), thêm `ghostVidOn = ghostVid.start()`
+    - Vòng lặp khung hình: thêm cờ `updatedThisFrame` (đặt `true` ở khung đã gọi `game.update(dt)` với `dt > 0`, không tạm dừng); nhánh room/rear: `scare = game.status === 'playing' && game.ghost?.phase === 'scare'`; nếu `scare && ghostVidOn && ghostVid.state !== 'failed'` → `ghostVid.sync(game.ghost.t, updatedThisFrame, settings.reducedFlash)` và `room3d.showGhost(false)`; ngược lại, nếu `ghostVidOn` thì `ghostVid.stop(); ghostVidOn = false`, rồi `room3d.showGhost(scare, (game.ghost?.t ?? 0) * 3 / PAINTING_EVENT, flashScale())` (dự phòng giãn trên 4 giây, không đổi từ dự phòng sang video giữa lượt)
+    - `ghost_scare_end`: `ghostVid.stop(); ghostVidOn = false` cùng với `room3d.showGhost(false)`; `stopGhost()` thêm `ghostVid.stop(); ghostVidOn = false` (đã gọi trong `won`, `lost`, rời Night); đường thử lại Night gọi `stopGhost()` ở đầu
+    - `visibilitychange`: khi `document.hidden` và `game.ghost?.phase === 'scare'` với `ghostVidOn` → `ghostVid.sync(game.ghost.t, false, settings.reducedFlash)` để video dừng ngay
+    - Không phát tiếng từ video; `whisper_rev` ở 0,7 giây giữ nguyên; `ghost=scare` của debug đi đúng đường video, không thêm code debug riêng
+    - _Requirements: 29.12, 29.14, 29.17, 29.19, 29.21, 29.22, 29.23, 29.24, 29.25, 29.26, 14.3, 18.6_
+
+  - [x] 56.2 Sửa `src/style.css` (và `index.html` chỉ khi cần): thứ tự chồng của `#ghostVideo`
+    - Theo bảng "Thứ tự chồng trong `#stage`" của mục 21.10; chỉ sửa `src/style.css`, sửa `index.html` chỉ khi thứ tự DOM trong `#stage` không cho phép đặt video sau `#gl` và trước `#endCanvas` bằng JS
+    - `#ghostVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 5; pointer-events: none }`, `#ghostVideo.hidden` ẩn theo class `hidden` hiện có (kiểm quy tắc `.hidden` chung áp được cho video)
+    - `#ghostVideo.dim { filter: brightness(0.5) }` (Reduced_Flash_Mode giảm đúng 50% độ sáng)
+    - `#hud { z-index: 6 }` để HUD và `#toast` ("-15 seconds") hiện trên video; `#screen`/Pause_Menu tăng lên `z-index: 10` nếu đang thấp hơn; giữ `#clickStart`, `#logoIntro` (20) và `#fade` (30)
+    - Kiểm không làm hỏng thứ tự chồng của Pause_Menu, Night_Result_Screen và Ending_Screen (`#endCanvas`, `#screen`); ghi lại các giá trị z-index đã đổi
+    - _Requirements: 29.21, 29.26, 18.6, 14.3_
+
+- [ ] 57. Checkpoint - Chạy `npm test`, build thử và kiểm Ghost_Jumpscare_Video đợt 12c
+  - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild57` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild57`
+  - Nhờ người dùng kiểm bằng mắt theo bảng "Kiểm tra thủ công" của mục 21.10 (chạy `npm run dev` trong terminal riêng): `#night=1&ghost=scare` (video phủ khung Room, phát từ đầu, 4 giây, không tiếng video, có âm jumpscare tổng hợp, Toast "-15 seconds" hiện trên video, không thấy mô hình ma ở cửa); lặp lại khi bật Reduced_Flash_Mode (video tối đi một nửa); chặn `devilinthedoor.mp4` trong DevTools rồi `ghost=scare` (hoạt cảnh `showGhost` dài 4 giây, không thông báo lỗi); chuyển tab trong lúc video phát rồi quay lại (video đứng yên khi tab ẩn, tiếp tục khớp `ghost.t`); đủ Quota hoặc hết giờ trong lúc video phát (video ẩn ngay, lượt sau phát lại từ 0); kiểm Pause_Menu, Night_Result_Screen và Ending_Screen vẫn hiện đúng lớp
+  - Không commit hay push
+  - Ensure all tests pass, ask the user if questions arise.
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP
@@ -1070,6 +1133,7 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
 - Task 47–48 thực hiện mục 20 của design (đợt 11) với ảnh thật 1344×756 thay cho 1024×576 (biên độ px của design nhân 1344/1024, tolerance của Requirement vẫn tính trên 1024). Property 27–30 tách thành bốn sub-task 47.3–47.6. 47.7 chỉ bật chế độ `layered` (`calibrated = true`) khi hai ảnh khớp; không khớp thì dừng, báo người dùng và logo chạy chế độ `full`
 - Task 49–53 thực hiện mục 21 của design (đợt 12, cập nhật đợt 12b): Ghost_Visit chỉ từ Ghost_Trigger `late`/`false`, Pending_Ghost, Ghost_Cooldown 20 giây, CAM3_DEADLINES 25/22/20 giây ở mọi Night. Task 49.2 không đánh dấu `*` vì prop-09, prop-10, prop-14, prop-05 và ví dụ Painting_Woman trong `game.test.mjs` sẽ fail ngay sau 49.1. Property 31–35 tách thành năm sub-task 49.3–49.7, chạy sau 49.2 vì dùng thao tác `rear` của `helpers.mjs`. 49.2 và 49.8 cùng sửa `tests/game.test.mjs` nên nằm ở hai wave khác nhau
 - 49.1 (`game.js`), 51.1 (`audio.js`, có thể `music.js`) và 52.1 (`world3d.js`) không ghi chung file nên cùng wave; 50.1 (`main.js`) chạy sau cả ba vì gọi `game.ghost`, `sfx.ghostSign*` và `room3d.showGhost`
+- Task 54–57 thực hiện mục 21.10 của design (đợt 12c): Ghost_Jumpscare_Video `devilinthedoor.mp4` phủ DOM trên `#gl`, Ghost_Jumpscare 4 giây, ngưỡng `GHOST_TAIL` 10 giây, hoạt cảnh `showGhost` thành dự phòng giãn trên 4 giây. Task 54.2 không đánh dấu `*` vì ví dụ Ghost_Visit trong `game.test.mjs` sẽ fail ngay sau 54.1. 54.1 (`game.js`) và 55.1 (`ghost_video.js`) không ghi chung file nên cùng wave; 56.1 (`main.js`) chạy sau cả hai vì import `createGhostVideo` và `PAINTING_EVENT`; 56.2 (`style.css`) cùng wave với 56.1 vì khác file. Task 53 (checkpoint đợt 12b) vẫn mở và độc lập với đợt 12c
 
 ## Task Dependency Graph
 
@@ -1136,7 +1200,9 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     { "id": 57, "tasks": ["47.10"] },
     { "id": 58, "tasks": ["49.1", "51.1", "52.1"] },
     { "id": 59, "tasks": ["49.2", "50.1"] },
-    { "id": 60, "tasks": ["49.3", "49.4", "49.5", "49.6", "49.7", "49.8"] }
+    { "id": 60, "tasks": ["49.3", "49.4", "49.5", "49.6", "49.7", "49.8"] },
+    { "id": 61, "tasks": ["54.1", "55.1"] },
+    { "id": 62, "tasks": ["54.2", "55.2", "56.1", "56.2"] }
   ]
 }
 ```

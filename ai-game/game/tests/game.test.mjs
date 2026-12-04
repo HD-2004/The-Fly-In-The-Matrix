@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, anomalyVisibility, gameClockSecs, CLOCK_SPAN, PARALYSIS, BRAIN_TOTAL, CAM3_FIGURES, CAM3_SCENES, CAM3_INTRUDER_SRC } from '../src/game.js';
+import { Game, anomalyVisibility, gameClockSecs, CLOCK_SPAN, PARALYSIS, BRAIN_TOTAL, CAM3_FIGURES, CAM3_SCENES, CAM3_INTRUDER_SRC, PAINTING_EVENT } from '../src/game.js';
 import { seq, run, newGame } from './helpers.mjs';
 
 test('đêm 1 cần 2, đêm 2 cần 4, đêm 3 cần 6; CAM 5 chỉ có ở đêm 3', () => {
@@ -262,8 +262,9 @@ const startScare = (g, ev) => {
 test('Đêm 3: Ghost_Jumpscare kết thúc khi timeLeft đúng 15 lúc trừ → thua, reason painting', () => {
   const { g, ev } = night3();
   startScare(g, ev);
-  g.timeLeft = 18; // sau 3 giây Ghost_Jumpscare còn đúng 15
-  for (let i = 0; i < 6; i++) g.update(0.5);
+  assert.equal(PAINTING_EVENT, 4);
+  g.timeLeft = 15 + PAINTING_EVENT; // 19: sau 4 giây Ghost_Jumpscare còn đúng 15
+  for (let i = 0; i < PAINTING_EVENT / 0.5; i++) g.update(0.5); // 8 lần
   assert.equal(g.status, 'lost');
   assert.equal(g.timeLeft, 0);
   assert.equal(g.ghost, null);
@@ -276,8 +277,8 @@ test('Đêm 3: Ghost_Jumpscare kết thúc khi timeLeft đúng 15 lúc trừ →
 test('Đêm 3: Ghost_Jumpscare kết thúc khi timeLeft 15,01 lúc trừ → tiếp tục chơi', () => {
   const { g, ev } = night3();
   startScare(g, ev);
-  g.timeLeft = 18.01;
-  for (let i = 0; i < 6; i++) g.update(0.5);
+  g.timeLeft = 15.01 + PAINTING_EVENT; // 19,01
+  for (let i = 0; i < PAINTING_EVENT / 0.5; i++) g.update(0.5); // 8 lần
   assert.equal(g.status, 'playing');
   assert.ok(g.timeLeft > 0 && g.timeLeft < 0.02);
   assert.equal(g.ghost, null);
@@ -297,20 +298,20 @@ test('Đêm 3: hết giờ thông thường → lost với reason null', () => {
   assert.equal(lostReason(ev), null);
 });
 
-test('Đêm 3: Ghost_Jumpscare kết thúc đúng sau 3 giây, Night_Timer vẫn chạy, report trả busy, rồi trừ 15 giây', () => {
+test('Đêm 3: Ghost_Jumpscare kết thúc đúng sau 4 giây, Night_Timer vẫn chạy, report trả busy, rồi trừ 15 giây', () => {
   const { g, ev } = night3();
   startScare(g, ev); // 300 - 0.5 - 0.5
-  g.update(2.5);
+  g.update(PAINTING_EVENT - 0.5); // 3,5
   assert.equal(g.ghost?.phase, 'scare');
   assert.equal(types(ev).includes('ghost_scare_end'), false);
   assert.deepEqual(g.report(1), { ok: false, reason: 'busy' });
   assert.equal(g.paralysis, 0);
-  assert.equal(g.timeLeft, 296.5);
+  assert.equal(g.timeLeft, 300 - 0.5 - 0.5 - 3.5); // 295,5
   g.update(0.5);
   assert.equal(g.ghost, null);
   assert.ok(types(ev).includes('ghost_scare_end'));
   assert.equal(g.paralysis, PARALYSIS);
-  assert.equal(g.timeLeft, 300 - 0.5 - 0.5 - 3 - 15);
+  assert.equal(g.timeLeft, 300 - 0.5 - 0.5 - PAINTING_EVENT - 15);
 });
 
 // Đưa Anomaly CAM 4 tới lúc quay đầu (age 14,5 + 0,5 = 15).

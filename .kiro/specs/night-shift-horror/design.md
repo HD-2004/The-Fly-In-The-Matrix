@@ -2473,14 +2473,14 @@ Chốt với người dùng:
 ```mermaid
 stateDiagram-v2
   [*] --> Idle
-  Idle --> Warning: Ghost_Trigger, được phép (không ghost, không Scare_Blocker, cooldown ≥ 20, timeLeft ≥ 9)
+  Idle --> Warning: Ghost_Trigger, được phép (không ghost, không Scare_Blocker, cooldown ≥ 20, timeLeft ≥ 10 – cập nhật đợt 12c)
   Idle --> Pending: Ghost_Trigger, chưa được phép
   Pending --> Pending: Ghost_Trigger mới (gộp)
   Pending --> Warning: lần update đầu tiên được phép
-  Pending --> Idle: được phép nhưng timeLeft < 9 (bỏ, xóa CAM 3 painting)
+  Pending --> Idle: được phép nhưng timeLeft < 10 (bỏ, xóa CAM 3 painting)
   Warning --> Scare: Facing_Rear đúng (kể cả ngay lần cập nhật bắt đầu)
   Warning --> Idle: t ≥ 6 (leave, không hậu quả)
-  Scare --> Idle: t ≥ 3 → Paralysis 5, −15 s (có thể Bad_Ending_3)
+  Scare --> Idle: t ≥ 4 (đợt 12c) → Paralysis 5, −15 s (có thể Bad_Ending_3)
   Warning --> [*]: Night kết thúc / thử lại / rời Night
   Scare --> [*]: Night kết thúc / thử lại / rời Night
 ```
@@ -2490,10 +2490,10 @@ stateDiagram-v2
 ```js
 export const GHOST_WARNING = 6;                          // Req 29.5, 29.11
 export const GHOST_MIN_GAP = 20;                         // Ghost_Cooldown, Req 29.2
-export const GHOST_TAIL = 9;                             // Req 29.4
+export const GHOST_TAIL = 10;                            // Req 29.4 (cập nhật – đợt 12c): GHOST_WARNING + PAINTING_EVENT
 export const CAM3_DEADLINES = { 1: 25, 2: 22, 3: 20 };   // CAM3_DEADLINE theo Night, Req 14.1
 export const CAM3_DEADLINE = 20;                         // giữ export để tương thích; code mới dùng CAM3_DEADLINES[night]
-// PAINTING_EVENT = 3 (Ghost_Jumpscare), PAINTING_PENALTY = 15 giữ nguyên; GHOST_MIN_START bị bỏ
+// PAINTING_EVENT = 4 (Ghost_Jumpscare; cập nhật – đợt 12c, trước là 3), PAINTING_PENALTY = 15 giữ nguyên; GHOST_MIN_START bị bỏ
 ```
 
 | Trường | Kiểu | Ý nghĩa |
@@ -2564,9 +2564,9 @@ return [...anomalies.values()].some(a => a.stage === 'cam4turn' || a.stage === '
 ```
 (a) if ghost && src === 'late': ghost.cam3 = true; return         // gắn vào visit đang chạy: không reset t, hình phạt ≤ 1
 (b) if pending: if src === 'late' { pending.source = 'late'; pending.cam3 = true }; return   // gộp
-(c) if !ghost && !blocker() && cooldown ≥ 20 && timeLeft ≥ 9:
+(c) if !ghost && !blocker() && cooldown ≥ 20 && timeLeft ≥ GHOST_TAIL:   // 10 (cập nhật – đợt 12c)
       startGhost(src, src === 'late'); if facingRear: toScare(); return
-(d) if !ghost && !blocker() && cooldown ≥ 20 && timeLeft < 9:
+(d) if !ghost && !blocker() && cooldown ≥ 20 && timeLeft < GHOST_TAIL:
       if src === 'late': removeCam3Painting(); return               // bỏ lượt, không emit
 (e) pending = { source: src, cam3: src === 'late' }
 ```
@@ -2630,7 +2630,7 @@ Sự kiện `emit` (không đổi so với bản 12; `painting_start`, `painting
 
 Kết thúc Night giữa chừng không phát `ghost_warning_end`; main.js dừng Warning_Sign trong các handler `won`/`lost` và khi rời Night (21.4).
 
-Helper thử nhanh `debugGhost(kind)` (Req 29.19), nguồn `debug`, bỏ qua Pending_Ghost, Scare_Blocker, Ghost_Cooldown và giới hạn 9 giây, không tạo Anomaly:
+Helper thử nhanh `debugGhost(kind)` (Req 29.19), nguồn `debug`, bỏ qua Pending_Ghost, Scare_Blocker, Ghost_Cooldown và giới hạn `GHOST_TAIL` (10 giây, cập nhật – đợt 12c), không tạo Anomaly:
 
 ```
 debugGhost(kind):
@@ -2729,6 +2729,8 @@ tq = floor(t * 12) / 12                         // stop-motion 12 lần/giây (�
 | 2,0–2,35 s | Đứng im, đầu nghiêng 0,35 rad | Ổn định mờ |
 | 2,35–3,0 s | Lao giật cục tới camera `(0, 1.3, 0.7)`, dừng cách 0,15 m, rung ±0,02 mỗi bước | Tắt |
 
+(cập nhật – đợt 12c) Bảng trên tính theo thời gian hoạt cảnh 0–3 s. Từ đợt 12c `showGhost` chỉ là dự phòng của Ghost_Jumpscare_Video và main.js truyền `t · 3/4`, nên hoạt cảnh giãn đều trên 4 s (xem 21.10).
+
 Mọi vị trí tính từ `tq` nên tư thế giữ nguyên giữa hai bước. Reduced_Flash_Mode (`flash < 1`): mẫu bật/tắt chậm còn 3 Hz và biên độ ×0,5, nên tối đa 3 lần chớp mỗi giây và chênh sáng ≤ 50% (Req 29.14, 18.6). `Pub_Doors` không đổi tư thế.
 
 #### 21.7 Correctness Properties bổ sung
@@ -2749,7 +2751,7 @@ Generator dùng chung với các property trước (seed `mulberry32`, Night 1..
 
 #### Property 33: Hàng chờ, gộp, cooldown và bỏ lượt (file `tests/prop-33-ghost-queue.test.mjs`)
 
-*For any* seed, Night và chuỗi thao tác: luôn có tối đa 1 Pending_Ghost; Ghost_Trigger mới khi đã có Pending_Ghost được gộp (nguồn thành `late` và `cam3 = true` nếu trigger mới là `late`); mỗi Ghost_Warning không phải `debug` bắt đầu khi Ghost_Cooldown ≥ 20 giây chơi kể từ Ghost_Visit trước kết thúc, còn Ghost_Visit đầu tiên của Night không phải chờ; không Ghost_Warning nào bắt đầu khi có Scare_Blocker; khi được phép mà `timeLeft < 9` thì trigger bị bỏ (không emit) và Anomaly CAM 3 stage `painting` liên quan bị xóa; trigger `late` khi đang có Ghost_Visit thì gắn vào Ghost_Visit đó thay vì vào hàng chờ.
+*For any* seed, Night và chuỗi thao tác: luôn có tối đa 1 Pending_Ghost; Ghost_Trigger mới khi đã có Pending_Ghost được gộp (nguồn thành `late` và `cam3 = true` nếu trigger mới là `late`); mỗi Ghost_Warning không phải `debug` bắt đầu khi Ghost_Cooldown ≥ 20 giây chơi kể từ Ghost_Visit trước kết thúc, còn Ghost_Visit đầu tiên của Night không phải chờ; không Ghost_Warning nào bắt đầu khi có Scare_Blocker; khi được phép mà `timeLeft < GHOST_TAIL` (10, cập nhật – đợt 12c) thì trigger bị bỏ (không emit) và Anomaly CAM 3 stage `painting` liên quan bị xóa; trigger `late` khi đang có Ghost_Visit thì gắn vào Ghost_Visit đó thay vì vào hàng chờ.
 
 **Validates: Requirements 29.2, 29.3, 29.4, 14.2, 14.14**
 
@@ -2789,7 +2791,7 @@ Ví dụ mới hoặc viết lại trong `game.test.mjs` (Req 22.7):
 1. CAM 3 Đêm 1 đạt 25 giây (Đêm 2: 22, Đêm 3: 20) ⇒ stage `painting`, `ghost_warning {source:'late'}`; không quay ⇒ sau 6 giây `ghost_warning_end {result:'leave'}`, Anomaly CAM 3 bị xóa, Reported_Count không đổi.
 2. `report(3)` khi CAM 3 trống ⇒ Paralysis 5 và `ghost_warning {source:'false'}`.
 3. Chơi không lỗi ở CAM 3 ⇒ không có `ghost_warning`.
-4. Quay ra Rear_View trong Ghost_Warning ⇒ Ghost_Jumpscare 3 giây rồi Paralysis 5, Night_Timer −15.
+4. Quay ra Rear_View trong Ghost_Warning ⇒ Ghost_Jumpscare 4 giây (cập nhật – đợt 12c) rồi Paralysis 5, Night_Timer −15.
 5. `timeLeft = 15` ngay trước khoản trừ, `reported < need` ⇒ `lost {reason:'painting'}`; `timeLeft = 15.01` ⇒ Night tiếp tục.
 6. Hết giờ trong Ghost_Jumpscare trước khoản trừ ⇒ `lost {reason:null}`, không Paralysis.
 7. Hai trigger liên tiếp ⇒ trigger thứ hai vào Pending_Ghost, bắt đầu khi Ghost_Cooldown đạt 20 giây; trigger thứ ba lúc đang chờ được gộp.
@@ -2833,3 +2835,154 @@ Rủi ro:
 - Tiếng cười tổng hợp có thể nghe máy móc; chỉnh f0, formant và vang bằng tai trong lúc kiểm tra thủ công.
 - `ghostRng` mặc định là `this.rng` nên test dùng `seq()` sẽ lệch khi có Ghost_Warning thật; xử lý bằng `ghostRng: () => 0.5` trong helper.
 - Code của Quân trong `world3d.js`: chỉ sửa phần Painting_Woman/ma ở cửa, không đụng phần khác.
+
+#### 21.10 (mới – đợt 12c) Ghost_Jumpscare_Video
+
+Phạm vi: Req 29.2–29.4 (ngưỡng 10 giây), 29.12 (4 giây), 29.14 (dự phòng), 29.17, 29.19, 29.20, 29.21–29.26, Req 14.3, 14.14, 18.6, 22.7, glossary Ghost_Jumpscare_Video. Game_Logic chỉ đổi hai hằng số; phần còn lại là trình diễn trong `main.js` và một module nhỏ mới. Hoạt cảnh `showGhost` của 21.6 trở thành dự phòng.
+
+Video: `public/assets/video/devilinthedoor.mp4`, H.264, 1280×720, 24 fps, dài 4,0 s, không có kênh âm thanh.
+
+##### Hằng số (`game.js`)
+
+```js
+export const PAINTING_EVENT = 4;                          // Ghost_Jumpscare 4 s (Req 29.12), trước là 3
+export const GHOST_TAIL = GHOST_WARNING + PAINTING_EVENT; // = 10 (Req 29.2–29.4), trước là 9
+```
+
+`tickGhost`, `trigger`, `maybeStartPending`, `finishScare` và `debugGhost` không đổi vì đã dùng hằng theo tên. Bad_Ending_3 và trường hợp hết giờ của Req 29.20 vẫn đúng với 4 s.
+
+##### Module `src/ghost_video.js`
+
+Một module, hai phần. Phần thuần không chạm DOM khi import, nên Node test được. Phần DOM chỉ chạy khi `main.js` gọi `createGhostVideo`.
+
+```js
+export const GHOST_VIDEO_LEN = 4;
+export const GHOST_VIDEO_TOL = 0.1;          // Req 29.22: lệch tối đa 0,1 s
+
+// Vị trí phát mục tiêu: kẹp t vào [0, len − 1/48] để khung cuối hiện khi t ≥ len (Req 29.22).
+export function ghostVideoTime(t, len = GHOST_VIDEO_LEN) {
+  const x = Number.isFinite(t) ? t : 0;
+  return Math.min(Math.max(x, 0), len - 1 / 48);
+}
+// Cần tua lại khi lệch quá dung sai.
+export function needsSeek(current, target, tol = GHOST_VIDEO_TOL) {
+  return !Number.isFinite(current) || Math.abs(current - target) > tol;
+}
+
+export function createGhostVideo(src, parent) { /* phần DOM, xem dưới */ }
+```
+
+Chọn module riêng thay vì viết thẳng trong `main.js` vì `main.js` đã rất dài và hàm đồng bộ cần test trong Node. Đánh đổi: thêm một file nhỏ.
+
+Phần DOM, `createGhostVideo(src, parent)` trả `{ state, start(), sync(t, running, dim), stop() }`:
+
+- Tạo lúc trang tải (Req 29.26): `<video id="ghostVideo" class="hidden" muted playsinline preload="auto">`, đặt `muted = true` bằng thuộc tính JS (Req 29.23). Không fetch sang blob như `be1Vid`, vì `preload="auto"` với file nhỏ (4 s) là đủ, và blob làm tăng bộ nhớ mà không thêm gì. `src = import.meta.env.BASE_URL + 'assets/video/devilinthedoor.mp4'`, sau đó gọi `load()`.
+- `state`: `'loading' | 'ready' | 'failed'`. `canplaythrough` hoặc `loadeddata` ⇒ `'ready'`; sự kiện `error` ⇒ `'failed'`. Từ `'failed'` không quay lại trạng thái khác trong phiên chơi.
+- `start()`: nếu `state !== 'ready'` hoặc `readyState < HAVE_FUTURE_DATA` (3) thì trả `false`, và lượt Ghost_Jumpscare này dùng dự phòng tới hết (không đổi giữa chừng từ dự phòng sang video). Ngược lại: `currentTime = 0`, bỏ class `hidden`, gọi `play()` và trả `true`.
+- Lời hứa của `play()`: chỉ gọi khi video đang `paused` và chưa có lời gọi nào đang chờ (cờ `playing`). `.catch` ⇒ `state = 'failed'` và ẩn video, nên mỗi lượt chỉ có tối đa một lời từ chối, không bị lặp.
+- `sync(t, running, dim)` gọi mỗi khung hình trong pha `scare`:
+  - `target = ghostVideoTime(t)`; nếu `needsSeek(video.currentTime, target)` thì `video.currentTime = target`.
+  - `running` sai (đang tạm dừng hoặc khung này không gọi `game.update`) ⇒ `video.pause()`; đúng ⇒ `play()` theo quy tắc trên.
+  - `dim` đặt class `dim` (Reduced_Flash_Mode).
+- `stop()`: `pause()`, `currentTime = 0`, thêm class `hidden`, xóa cờ `playing`. Gọi lặp lại vô hại.
+- Lỗi giữa lượt (`error`, `stalled` lâu hơn dung sai, hoặc `play()` bị từ chối) ⇒ `state = 'failed'`; `main.js` thấy `state === 'failed'` thì chuyển sang dự phòng cho phần còn lại của 4 s (Req 29.25).
+
+##### Cách hiển thị: lớp DOM trên `#gl`
+
+Chọn đặt `<video>` thành phần tử DOM, `position:absolute; inset:0; width:100%; height:100%; object-fit:cover`, ngay sau `<canvas id="gl">` trong `#stage` và trước `#endCanvas`.
+
+| Phương án | Ưu | Nhược |
+|---|---|---|
+| DOM overlay (chọn) | Không sửa shader hay pipeline Three.js; ẩn/hiện ngay trong cùng khung; trình duyệt tự giải mã; lỗi video không ảnh hưởng render | Hiệu ứng CRT, noise và `fx.red` không phủ lên video |
+| `THREE.VideoTexture` qua CRT shader | Video có cùng hiệu ứng CRT | Cần plane gắn camera hoặc nhánh shader mới; upload texture mỗi khung; khó tách dự phòng; rủi ro lớn với code của Quân |
+
+Video do người dùng cung cấp đã được xử lý sẵn, nên mất CRT là chấp nhận được. Không thêm CSS filter giả CRT (YAGNI).
+
+Thứ tự chồng trong `#stage` (style.css, mới: `#ghostVideo { z-index: 5; pointer-events: none }`, và `#hud { z-index: 6 }`, `#toast` nằm trong `#hud`):
+
+| Lớp | z-index |
+|---|---|
+| `#gl` | auto (0) |
+| `#roomUI`, `#monitorUI`, các lớp gameplay | auto, xếp trước video theo thứ tự DOM ⇒ bị video che |
+| `#ghostVideo` | 5 |
+| `#hud` (gồm `#toast`) | 6 |
+| `#screen`, Pause_Menu | tăng lên 10 nếu đang thấp hơn, để Ending_Screen nằm trên |
+| `#clickStart`, `#logoIntro` | 20 (có sẵn) |
+| `#fade` | 30 (có sẵn) |
+
+Video che giao diện phòng (nút Back to desk vốn bị bỏ qua trong Ghost_Jumpscare, Req 29.12) nhưng để HUD và Toast "-15 seconds" hiện. Đồng hồ HUD hiện trong lúc jumpscare là chấp nhận được, vì Night_Timer vẫn chạy (Req 29.12). Pause_Menu không mở được trong Ghost_Jumpscare (`jumpscareActive()`), nên không có xung đột.
+
+Reduced_Flash_Mode (Req 29.26, 18.6): `#ghostVideo.dim { filter: brightness(0.5) }`. Chọn filter thay cho lớp đen độ mờ 0,5 vì không cần thêm phần tử, và cả hai đều giảm đúng 50% độ sáng. `dim = settings.reducedFlash`, giữ cố định trong cả lượt.
+
+##### Tích hợp `main.js`
+
+```js
+import { createGhostVideo } from './ghost_video.js';
+const ghostVid = createGhostVideo(import.meta.env.BASE_URL + 'assets/video/devilinthedoor.mp4', $('#stage'));
+let ghostVidOn = false; // lượt Ghost_Jumpscare hiện tại có dùng video không
+```
+
+| Chỗ | Việc làm |
+|---|---|
+| `ghost_scare_start` | Giữ các xử lý hiện có (21.4), thêm `ghostVidOn = ghostVid.start()` (Req 29.21) |
+| Vòng lặp khung hình, nhánh room/rear | `const scare = game.status === 'playing' && game.ghost?.phase === 'scare'`. Nếu `scare && ghostVidOn && ghostVid.state !== 'failed'`: `ghostVid.sync(game.ghost.t, updatedThisFrame, settings.reducedFlash)` và `room3d.showGhost(false)`. Ngược lại: `if (ghostVidOn) { ghostVid.stop(); ghostVidOn = false }` khi đã lỗi, rồi `room3d.showGhost(scare, (game.ghost?.t ?? 0) * 3 / PAINTING_EVENT, flashScale())` |
+| `ghost_scare_end` | `ghostVid.stop(); ghostVidOn = false` cùng với `room3d.showGhost(false)` (Req 29.24) |
+| `stopGhost()` | Thêm `ghostVid.stop(); ghostVidOn = false`. Hàm này đã được gọi trong `won`, `lost` và khi rời Night (Req 29.17, 29.24) |
+| Thử lại Night | Đường thử lại đi qua `startNight`; gọi `stopGhost()` ở đầu để chắc chắn video đã ẩn |
+
+`updatedThisFrame` là cờ đặt `true` ở khung mà vòng lặp đã gọi `game.update(dt)` (không tạm dừng, `dt > 0`). Khi tab bị ẩn, `requestAnimationFrame` không chạy nên video bị `pause()` từ khung cuối cùng và `sync` tua lại khi chạy tiếp (Req 29.22). Ngoài ra thêm `visibilitychange` ⇒ `ghostVid.sync(game.ghost?.t ?? 0, false, …)` nếu đang ở pha `scare`, để video dừng ngay cả khi không còn khung hình.
+
+Dự phòng: `showGhost` nhận `t · 3/4`, nên trình tự 3 s của 21.6 giãn đều trên 4 s (Req 29.14). Chọn giãn thay vì giữ khung cuối 1 s vì không phải sửa `world3d.js` và lần lao vào camera vẫn rơi vào cuối lượt. Nhịp stop-motion đo theo thời gian thực còn `12 · 3/4 = 9` lần mỗi giây, vẫn nằm trong 9–14. Reduced_Flash_Mode của dự phòng giữ cách làm cũ.
+
+Âm thanh (Req 29.23): video luôn tắt tiếng; handler `ghost_scare_start` và `whisper_rev` ở 0,7 s không đổi.
+
+Debug (Req 29.19): `ghost=scare` gọi `debugGhost('scare')`, phát `ghost_scare_start`, nên đi đúng đường video mà không cần code riêng. Muốn thử dự phòng: đổi tên file video tạm thời, hoặc chặn request trong DevTools.
+
+##### Correctness Property bổ sung
+
+#### Property 36: Đồng bộ Ghost_Jumpscare_Video (file `tests/prop-36-ghost-video.test.mjs`, tùy chọn)
+
+*For any* số thực `t` (kể cả âm, `NaN`, `Infinity`) và độ dài `len > 1/24`, `ghostVideoTime(t, len)` nằm trong `[0, len − 1/48]`, bằng `t` khi `0 ≤ t ≤ len − 1/48`, và đơn điệu không giảm theo `t`; *for any* `current`, `target` hữu hạn, `needsSeek(current, target)` đúng khi và chỉ khi `|current − target| > 0.1`, nên sau một lần tua thì `needsSeek(target, target)` sai.
+
+**Validates: Requirements 29.22**
+
+Dùng fast-check `numRuns: 100`, dòng đầu `// Feature: night-shift-horror, Property 36: Đồng bộ Ghost_Jumpscare_Video`. Test này nhập `ghost_video.js` trong Node, nên module không được chạm `document` khi import.
+
+##### Test cần sửa
+
+| File | Thay đổi |
+|---|---|
+| `tests/game.test.mjs` L262–275 | `g.timeLeft = 19` (sau 4 s còn đúng 15); vòng `update(0.5)` chạy 8 lần thay cho 6; sửa chú thích "3 giây" |
+| `tests/game.test.mjs` L276–290 | `g.timeLeft = 19.01`; 8 lần `update(0.5)` |
+| `tests/game.test.mjs` L300–315 | Đổi tên test thành "4 giây"; `update(3.5)` thay cho `update(2.5)` và kỳ vọng `timeLeft = 300 − 0.5 − 0.5 − 3.5 = 295.5`; cuối cùng kỳ vọng `300 − 0.5 − 0.5 − 4 − 15` |
+| `tests/game.test.mjs` các ví dụ 21.8 mục 4–6, 8 | Dùng `PAINTING_EVENT` và `GHOST_TAIL` theo tên; ví dụ bỏ lượt dùng `timeLeft` trong `[9, 10)` để kiểm ngưỡng mới |
+| `tests/prop-05-report.test.mjs` | Đã nhập `GHOST_TAIL` theo tên, không phải sửa; chạy lại |
+| `tests/prop-09-night3-deadlines.test.mjs` | Rà các khoảng thời gian cứng giả định Ghost_Jumpscare 3 s hoặc ngưỡng 9 s; thay bằng hằng số |
+| `tests/prop-14-pause.test.mjs` | Không dựa vào giá trị; chạy lại |
+| `tests/prop-31..35-*.test.mjs` | Thay mọi số `3` (thời lượng scare) và `9` (ngưỡng) viết cứng bằng `PAINTING_EVENT`, `GHOST_TAIL` |
+
+##### Kiểm tra thủ công
+
+| Địa chỉ / thao tác | Kỳ vọng |
+|---|---|
+| `#night=1&ghost=scare` | Video phủ khung Room, phát từ đầu, 4 s, không tiếng video, có âm jumpscare tổng hợp; Toast "-15 seconds" hiện trên video; không thấy mô hình ma ở cửa |
+| Như trên, bật Reduced_Flash_Mode | Video tối đi một nửa |
+| Chặn `devilinthedoor.mp4` trong DevTools, `ghost=scare` | Hoạt cảnh `showGhost` dài 4 s, không có thông báo lỗi |
+| Chuyển tab trong lúc video phát rồi quay lại | Video đứng yên khi tab ẩn, tiếp tục khớp `ghost.t` |
+| Đủ Quota hoặc hết giờ trong lúc video phát | Video ẩn ngay; lượt sau phát lại từ 0 |
+
+##### File thay đổi và rủi ro
+
+| File | Nội dung |
+|---|---|
+| `src/game.js` | `PAINTING_EVENT = 4`, `GHOST_TAIL = GHOST_WARNING + PAINTING_EVENT` |
+| `src/ghost_video.js` (mới) | `ghostVideoTime`, `needsSeek`, `createGhostVideo` |
+| `src/main.js` | Tạo `ghostVid` lúc tải, `start` trong `ghost_scare_start`, `sync`/dự phòng trong vòng lặp, `stop` trong `ghost_scare_end` và `stopGhost()`, `visibilitychange` |
+| `src/style.css` | `#ghostVideo`, `#ghostVideo.dim`, z-index của `#hud` và `#screen` |
+| `tests/*` | Theo bảng trên, thêm Property 36 nếu làm |
+
+Rủi ro:
+
+- Gán `currentTime` liên tục có thể gây giật trên máy yếu. Dung sai 0,1 s chỉ tua khi lệch thật, nên bình thường mỗi lượt chỉ tua một lần lúc bắt đầu.
+- Safari có thể chưa đạt `HAVE_FUTURE_DATA` dù đã `preload="auto"`; khi đó lượt đầu dùng dự phòng. Chấp nhận được theo Req 29.25.
+- Đổi z-index của `#hud`/`#screen` có thể ảnh hưởng thứ tự chồng của các màn hình khác; kiểm tra Pause_Menu, Night_Result_Screen và Ending_Screen sau khi sửa.
