@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { Game, CAM3_DEADLINE } from '../src/game.js';
+import { Game, CAM3_DEADLINES } from '../src/game.js';
 import { mulberry32, opsArb, applyOp } from './helpers.mjs';
 
 // Ảnh chụp trạng thái theo design (Property 14), cộng các trường mà report/toggleBrain có thể đổi.
@@ -18,7 +18,11 @@ function snapshot(g) {
     turnT: g.turnT,
     roam: g.roam,
     passer: g.passer,
-    painting: g.painting,
+    ghost: g.ghost,
+    pending: g.pending,
+    // JSON không giữ Infinity; đổi sang chuỗi để so sánh được.
+    cooldown: String(g.cooldown),
+    facingRear: g.facingRear,
     reported: g.reported,
     brainLeft: g.brainLeft,
     armed: [...g.armed].sort(),
@@ -34,13 +38,13 @@ const pausedOpArb = fc.oneof(
 );
 
 test('Property 14: trong lúc tạm dừng update/report/toggleBrain không đổi trạng thái; tiếp tục thì trạng thái bằng ảnh chụp', () => {
-  const stats = { playing: 0, roam: 0, painting: 0 };
+  const stats = { playing: 0, roam: 0, ghost: 0 };
   fc.assert(
     fc.property(
       fc.integer({ min: 0, max: 0xffffffff }),
       fc.integer({ min: 1, max: 3 }),
       fc.boolean(), // Đêm 3: phá CAM 4 để có Roaming_Scare
-      fc.boolean(), // Đêm 3: đặt Anomaly CAM 3 sát hạn chót để có Painting_Woman
+      fc.boolean(), // mọi Night: đặt Anomaly CAM 3 sát CAM3_DEADLINES[night] để có Ghost_Visit
       opsArb({ minLength: 0, maxLength: 200 }),
       fc.array(pausedOpArb, { minLength: 1, maxLength: 50 }),
       (seed, night, destroy, paint, prelude, pausedOps) => {
@@ -48,8 +52,8 @@ test('Property 14: trong lúc tạm dừng update/report/toggleBrain không đ�
         g.startNight(night);
         g.timeLeft = 1e4; // tránh hết giờ trong prelude
         if (night === 3 && destroy) g.destroyCam4();
-        if (night === 3 && paint) {
-          g.anomalies.set(3, { age: CAM3_DEADLINE - 0.05, caught: false, seenAt: null, variant: g.pickVariant(3), stage: null });
+        if (paint) {
+          g.anomalies.set(3, { age: CAM3_DEADLINES[night] - 0.05, caught: false, seenAt: null, variant: g.pickVariant(3), stage: null });
         }
         for (const op of prelude) {
           if (g.status !== 'playing') break;
@@ -58,7 +62,7 @@ test('Property 14: trong lúc tạm dừng update/report/toggleBrain không đ�
         if (g.status !== 'playing') return;
         stats.playing++;
         if (g.roam) stats.roam++;
-        if (g.painting) stats.painting++;
+        if (g.ghost) stats.ghost++;
 
         g.paused = true;
         const snap = snapshot(g);

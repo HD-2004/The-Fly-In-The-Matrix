@@ -12,7 +12,9 @@ const ROUTE = {
   smash: 'entity', lensHit: 'entity', creak: 'entity', scrape: 'entity', chairFall: 'entity', waxCrack: 'entity', canvasStretch: 'entity',
   waxStep: 'cctv', statueGlitch: 'cctv', jointClick: 'entity', thunder: 'environment',
   logoTick: 'logo', logoImpact: 'logo', logoBuzz: 'logo', logoEndHit: 'logo', // 'logo' = this.logoBus → bus ui (design 20.4)
+  ghostKnock: 'entity', ghostLaugh: 'entity', // Warning_Sign: ghostBus → _panner cửa → bus entity (thanh Effects, design 21.5)
 };
+const GHOST_DOOR = [0, 1.0, 2.5]; // vị trí cửa sau lưng (thế giới phòng bảo vệ)
 
 export class Sfx {
   constructor() { this.ctx = null; this.master = null; this.volume = 70; }
@@ -71,11 +73,11 @@ export class Sfx {
   }
 
   // Bộ định vị không gian cho tiếng trong phòng bảo vệ (thế giới: camera phòng nhìn -z, sau lưng là +z).
-  _panner(x, y, z) {
+  _panner(x, y, z, bus = 'spatial') {
     const c = this.ctx, p = c.createPanner();
     p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 0.8; p.rolloffFactor = 1.1;
     if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z);
-    p.connect(this.bus.spatial);
+    p.connect(this.bus[bus] || this.bus.spatial);
     return p;
   }
 
@@ -473,5 +475,139 @@ export class Sfx {
       g.gain.setTargetAtTime(0.022, t, 0.3); g.gain.setTargetAtTime(0.0001, t + 0.9, 0.4);
       s.stop(t + 1.6);
     }
+  }
+
+  // ---------- Warning_Sign của Ghost_Visit (design 21.5, Req 29.7–29.9, 19.11) ----------
+  // API cho main.js (mọi hàm là no-op khi this.ctx null; lỗi WebAudio bị nuốt, không làm hỏng vòng lặp game):
+  //   sfx.ghostSignStart(sign)    sign 'knock' | 'laugh'. Tạo ghostBus mới (GainNode gain 1) → _panner tại cửa
+  //       [0, 1.0, 2.5] → bus entity (theo thanh Volume và Effects). Âm đầu phát ở 0,1 giây (lần tick đầu).
+  //   sfx.ghostSignTick(dt)       gọi mỗi khung (dt giây) trong Ghost_Warning; phát tiếng gõ / chuỗi cười đúng nhịp.
+  //   sfx.ghostSignStop(fade=0.2) ramp ghostBus về 0 trong `fade` giây, ngắt kết nối sau đó, xóa state.
+  // Không qua MicroDirector, không tăng `live`. Math.random dùng được: đây là trình diễn, không phải Game_Logic.
+  ghostBus = null;
+  _ghost = null; // { sign, next, phraseIdx, bus, pan }
+
+  ghostSignStart(sign) {
+    if (!this.ctx || !this.bus) return;
+    if (this._ghost) this.ghostSignStop(0.05);
+    try {
+      const g = this.ctx.createGain(); g.gain.value = 1;
+      const pan = this._panner(...GHOST_DOOR, 'entity'); // bus entity theo thanh Effects (Req 29.9)
+      g.connect(pan);
+      this.ghostBus = g;
+      this._ghost = { sign: sign === 'laugh' ? 'laugh' : 'knock', next: 0.1, phraseIdx: 0, bus: g, pan };
+    } catch (e) { console.warn('ghostSignStart failed', e); this._ghost = null; this.ghostBus = null; }
+  }
+
+  ghostSignTick(dt) {
+    const st = this._ghost;
+    if (!this.ctx || !st) return;
+    st.next -= Number(dt) || 0;
+    if (st.next > 0) return;
+    try {
+      if (st.sign === 'knock') { this.ghostKnock(); st.next = 0.5 + 0.7 * Math.random(); }
+      else { this.ghostLaugh(); st.next = 2.4 + 0.6 * Math.random(); }
+    } catch (e) { console.warn('ghostSign failed', e); st.next = st.sign === 'knock' ? 0.8 : 2.7; }
+    st.phraseIdx++;
+  }
+
+  ghostSignStop(fade = 0.2) {
+    const st = this._ghost;
+    this._ghost = null; this.ghostBus = null;
+    if (!st || !this.ctx) return;
+    const t = this.ctx.currentTime, s = Math.max(0.01, Number(fade) || 0);
+    try { st.bus.gain.cancelScheduledValues(t); st.bus.gain.setValueAtTime(st.bus.gain.value, t); st.bus.gain.linearRampToValueAtTime(0, t + s); } catch { /* bỏ qua */ }
+    setTimeout(() => { try { st.bus.disconnect(); st.pan.disconnect(); } catch { /* bỏ qua */ } }, (s + 0.1) * 1000);
+  }
+
+  // Knock_Sign: buffer knock_far đã giải mã (nếu có) với playbackRate 0,88–0,95; nếu chưa có thì 2 cú gõ
+  // tổng hợp cách 0,11 giây (noise 15 ms qua bandpass 180 Hz + tone 90 Hz tắt dần 0,12 giây).
+  ghostKnock() {
+    const st = this._ghost;
+    if (!this.ctx || !st) return;
+    const c = this.ctx, out = st.bus, t = c.currentTime;
+    let buf = null;
+    try { buf = this._director?.micro?.buffer?.('knock_far') || null; } catch { buf = null; }
+    if (buf) {
+      const src = c.createBufferSource(), g = c.createGain();
+      src.buffer = buf; src.playbackRate.value = 0.88 + 0.07 * Math.random();
+      g.gain.value = 0.9 * (this._director.micro.trim?.('knock_far') ?? 1);
+      src.connect(g).connect(out);
+      src.onended = () => { try { g.disconnect(); } catch { /* bỏ qua */ } };
+      src.start(t);
+      return;
+    }
+    for (let i = 0; i < 2; i++) {
+      const t0 = t + i * 0.11;
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), ng = c.createGain();
+      s.buffer = this._noiseBuf; f.type = 'bandpass'; f.frequency.value = 180; f.Q.value = 1.2;
+      ng.gain.setValueAtTime(0.9, t0); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.015);
+      s.connect(f).connect(ng).connect(out); s.start(t0); s.stop(t0 + 0.03);
+      const o = c.createOscillator(), og = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(90, t0);
+      og.gain.setValueAtTime(0.0001, t0); og.gain.linearRampToValueAtTime(0.45, t0 + 0.003); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+      o.connect(og).connect(out); o.start(t0); o.stop(t0 + 0.14);
+    }
+  }
+
+  // Laugh_Sign: một chuỗi 4–6 tiếng "ha" (bảng 21.5). Trả về độ dài chuỗi (giây).
+  ghostLaugh() {
+    const st = this._ghost;
+    if (!this.ctx || !st) return 0;
+    const c = this.ctx, out = st.bus, t0 = c.currentTime + 0.01;
+    // lịch âm tiết
+    const n = 4 + Math.floor(Math.random() * 3), syl = [];
+    let T = 0;
+    for (let i = 0; i < n; i++) {
+      const d = 0.11 + 0.06 * Math.random();
+      syl.push([T, d]);
+      T += d + (i < n - 1 ? 0.06 + 0.03 * Math.random() : 0);
+    }
+    const f0 = 380 + 80 * Math.random();
+    const nodes = [];
+    const keep = (x) => { nodes.push(x); return x; };
+    // vang: lowpass 2500 Hz → 2 delay hồi tiếp 0,13 / 0,19 s (feedback 0,35) → wet 0,35
+    const dry = keep(c.createGain()); dry.gain.value = 1; dry.connect(out);
+    const wet = keep(c.createGain()); wet.gain.value = 0.35; wet.connect(out);
+    const lp = keep(c.createBiquadFilter()); lp.type = 'lowpass'; lp.frequency.value = 2500;
+    for (const dt of [0.13, 0.19]) {
+      const dl = keep(c.createDelay(0.5)), fb = keep(c.createGain());
+      dl.delayTime.value = dt; fb.gain.value = 0.35;
+      lp.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet);
+    }
+    // formant: 3 bandpass song song, cộng lại
+    const fin = keep(c.createGain()); fin.gain.value = 1;
+    const fsum = keep(c.createGain()); fsum.gain.value = 0.9;
+    for (const [fq, q, gv] of [[850, 6, 1], [1250, 7, 0.6], [2900, 9, 0.25]]) {
+      const bp = keep(c.createBiquadFilter()), bg = keep(c.createGain());
+      bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = q; bg.gain.value = gv;
+      fin.connect(bp).connect(bg).connect(fsum);
+    }
+    fsum.connect(dry); fsum.connect(lp);
+    // nguồn: 2 sawtooth lệch ±12 cent, f0 trượt xuống ~25% qua cả chuỗi, vibrato 6 Hz ±3% (~51 cent)
+    const env = keep(c.createGain()); env.gain.setValueAtTime(0.0001, t0); env.connect(fin);
+    const lfo = keep(c.createOscillator()), lg = keep(c.createGain());
+    lfo.type = 'sine'; lfo.frequency.value = 6; lg.gain.value = 51; lfo.connect(lg);
+    const oscs = [12, -12].map((det) => {
+      const o = keep(c.createOscillator());
+      o.type = 'sawtooth'; o.detune.value = det;
+      o.frequency.setValueAtTime(f0, t0); o.frequency.exponentialRampToValueAtTime(f0 * 0.75, t0 + T);
+      lg.connect(o.detune); o.connect(env);
+      return o;
+    });
+    // hơi thở: noise burst 30 ms đầu mỗi âm tiết
+    const ns = keep(c.createBufferSource()), ng = keep(c.createGain());
+    ns.buffer = this._noiseBuf; ns.loop = true; ng.gain.setValueAtTime(0.0001, t0);
+    ns.connect(ng).connect(fin);
+    // bao âm: attack 15 ms, tắt dần hàm mũ trong âm tiết
+    for (const [s, d] of syl) {
+      const ts = t0 + s;
+      env.gain.setValueAtTime(0.0001, ts); env.gain.linearRampToValueAtTime(0.5, ts + 0.015); env.gain.exponentialRampToValueAtTime(0.0005, ts + d);
+      ng.gain.setValueAtTime(0.0001, ts); ng.gain.linearRampToValueAtTime(0.3, ts + 0.004); ng.gain.exponentialRampToValueAtTime(0.0001, ts + 0.03);
+    }
+    const end = t0 + T + 0.05;
+    for (const src of [...oscs, lfo, ns]) { src.start(t0); src.stop(end); }
+    setTimeout(() => { nodes.forEach((x) => { try { x.disconnect(); } catch { /* bỏ qua */ } }); }, (T + 1.6) * 1000);
+    return T;
   }
 }

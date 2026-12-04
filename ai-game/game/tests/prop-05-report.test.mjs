@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fc from 'fast-check';
-import { Game, PARALYSIS, REPORT_MIN_AGE } from '../src/game.js';
+import { Game, PARALYSIS, REPORT_MIN_AGE, GHOST_TAIL } from '../src/game.js';
 import { mulberry32 } from './helpers.mjs';
 
 const camArb = fc.integer({ min: 1, max: 5 });
@@ -60,14 +60,18 @@ test('Property 5: báo cáo và tê liệt', () => {
   fc.assert(
     fc.property(setupArb, (s) => {
       const g = build(s);
-      // Trạng thái đang chơi, không có Painting_Woman, không có cú lao đang diễn ra.
-      fc.pre(g.status === 'playing' && !g.painting && g.roam?.active?.lunging == null);
+      // Trạng thái đang chơi, không có Ghost_Jumpscare, không có cú lao đang diễn ra (các nhánh 'busy').
+      fc.pre(g.status === 'playing' && g.ghost?.phase !== 'scare' && g.roam?.active?.lunging == null);
       // Chỉ báo cáo trên camera đang hoạt động. Req 7.4 (camera không hoạt động) được
       // thực thi ở UI: main.js onReport chặn báo cáo trước khi gọi Game.report().
       const activeCams = [1, 2, 3, 4, 5].filter((c) => g.isActive(c));
       fc.pre(activeCams.length > 0);
       const cam = activeCams[(s.cam - 1) % activeCams.length];
+      // CAM 3 stage 'painting' trả 'busy' (Req 14.10), ngoài phạm vi Property 5.
+      fc.pre(!(cam === 3 && g.anomalies.get(3)?.stage === 'painting'));
       const before = snapshot(g);
+      const hadGhost = g.ghost != null;
+      const hadPending = g.pending != null;
       const a = g.anomalies.get(cam);
       const roamHere = g.roam?.active?.cam === cam;
 
@@ -93,6 +97,13 @@ test('Property 5: báo cáo và tê liệt', () => {
         assert.equal(g.reported, before.reported);
         assert.equal(g.paralysis, PARALYSIS);
         assert.equal(g.status, 'playing');
+        // Req 7.9: False_Report trên CAM 3 còn tạo Ghost_Trigger 'false' (bắt đầu ngay hoặc vào Pending_Ghost).
+        if (cam === 3 && !hadPending && g.timeLeft >= GHOST_TAIL) {
+          assert.ok(
+            g.pending?.source === 'false' || (!hadGhost && g.ghost?.source === 'false'),
+            'False_Report CAM 3 phải tạo Ghost_Trigger false',
+          );
+        }
       }
     }),
     { numRuns: 300 },

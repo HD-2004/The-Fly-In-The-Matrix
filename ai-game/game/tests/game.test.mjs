@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, anomalyVisibility, gameClockSecs, CLOCK_SPAN, PARALYSIS, BRAIN_TOTAL, CAM3_FIGURES, CAM3_SCENES, CAM3_INTRUDER_SRC } from '../src/game.js';
-import { seq, run } from './helpers.mjs';
+import { seq, run, newGame } from './helpers.mjs';
 
 test('đêm 1 cần 2, đêm 2 cần 4, đêm 3 cần 6; CAM 5 chỉ có ở đêm 3', () => {
   const g = new Game();
@@ -15,7 +15,7 @@ test('hết thời lượng đêm (300/270/300 giây) mà chưa đủ số báo 
     // Đêm 1–2: chọn camera cuối nên không bao giờ sinh ở CAM 1 (tối đa 2 Anomaly cùng lúc), tránh luật
     // hạn chót 15 giây của CAM 1 gốc (Req 26.2). Đêm 3: seq([0]) luôn chọn Free_Camera đầu tiên nên không
     // bao giờ sinh ở CAM 5, tránh luật hạn chót 10 giây của CAM 5 (Req 13.4).
-    const g = new Game(seq([i === 2 ? 0 : 0.99]));
+    const g = newGame(seq([i === 2 ? 0 : 0.99]));
     let lost = false; g.emit = (t) => {
       if (t === 'lost') lost = true;
       assert.notEqual(t, 'cam1_smash', 'hết giờ không được đi qua Cam1_Smash');
@@ -31,7 +31,7 @@ test('hết thời lượng đêm (300/270/300 giây) mà chưa đủ số báo 
 
 // Req 13.4, 13.5: Đêm 3, Anomaly CAM 5 không được báo sau 10 giây thì thua (reason null).
 const cam5Night = () => {
-  const g = new Game(seq([0.99])); // chọn camera cuối trong [1..5] → CAM 5
+  const g = newGame(seq([0.99])); // chọn camera cuối trong [1..5] → CAM 5
   const ev = [];
   g.emit = (type, data) => ev.push({ type, data });
   g.startNight(3);
@@ -73,7 +73,7 @@ test('Game_Clock chạy từ 00:00:00 đến 06:00:00 theo thời lượng đêm
 });
 
 test('báo cáo đúng khi hiện tượng lạ đang hiện rõ', () => {
-  const g = new Game(seq([0]));
+  const g = newGame(seq([0]));
   g.startNight(1);
   run(g, 6.5); // spawn lúc 6s
   assert.ok(g.anomalies.has(1));
@@ -84,7 +84,7 @@ test('báo cáo đúng khi hiện tượng lạ đang hiện rõ', () => {
 });
 
 test('báo cáo khi chưa có gì: tê liệt 5 giây, không báo được', () => {
-  const g = new Game(seq([0]));
+  const g = newGame(seq([0]));
   g.startNight(1);
   const r = g.report(2);
   assert.equal(r.ok, false); assert.equal(g.paralysis, PARALYSIS);
@@ -119,7 +119,7 @@ test('não ruồi locked: hết lượt vẫn trả locked (không phải empty)
 });
 
 test('não ruồi locked: camera đang gắn có Brain_Alert, bấm lại thì alerts giữ nguyên', () => {
-  const g = new Game(seq([0]));
+  const g = newGame(seq([0]));
   g.startNight(1);
   g.toggleBrain(1);
   run(g, 8); // Fly_Brain bắt Anomaly CAM 1 → Brain_Alert, rời armed
@@ -144,7 +144,7 @@ test('não ruồi locked: tạm dừng thì bấm lại camera đang gắn trả
 });
 
 test('não ruồi tự báo cáo, chính xác 100%, rồi đèn báo nháy đến khi xem camera', () => {
-  const g = new Game(seq([0]));
+  const g = newGame(seq([0]));
   g.startNight(1);
   g.toggleBrain(1);
   run(g, 8);
@@ -156,7 +156,7 @@ test('não ruồi tự báo cáo, chính xác 100%, rồi đèn báo nháy đế
 });
 
 test('đủ số báo cáo thì thắng đêm', () => {
-  const g = new Game(seq([0]));
+  const g = newGame(seq([0]));
   g.startNight(1);
   g.toggleBrain(1);
   g.toggleBrain(2);
@@ -179,7 +179,7 @@ test('độ hiện rõ: ẩn, tăng dần, giữ, giảm', () => {
 // Req 8.10, 8.13: Fly_Brain đang gắn bị mất khi Night kết thúc, thử lại hoặc bị bỏ.
 const brainSum = (g) => g.brainLeft + g.armed.size + g.brainCaught + g.brainLostCam4 + g.brainLostCam1 + g.brainLostNight;
 const armTwo = () => {
-  const g = new Game(seq([0.99]));
+  const g = newGame(seq([0.99]));
   g.startNight(1);
   assert.equal(g.toggleBrain(1).ok, true);
   assert.equal(g.toggleBrain(2).ok, true);
@@ -232,7 +232,7 @@ test('Fly_Brain đang gắn mất khi abandonNight()', () => {
 // Req 14, 15: luật Painting_Woman (CAM 3) và Wax_Figure phá CAM 4 ở Đêm 3.
 // Anomaly được gắn trực tiếp, spawnTimer rất lớn để không sinh ngẫu nhiên. dt là số nhị phân chính xác.
 const night3 = () => {
-  const g = new Game(seq([0]));
+  const g = newGame(seq([0]));
   const ev = [];
   g.emit = (type, data) => ev.push({ type, data });
   g.startNight(3);
@@ -244,38 +244,48 @@ const inject = (g, cam, age) =>
 const types = (ev) => ev.map((e) => e.type);
 const lostReason = (ev) => ev.find((e) => e.type === 'lost')?.data.reason;
 
-// Bắt đầu Painting_Woman ở frame đầu tiên (age 19,5 + 0,5 = 20).
-const startPainting = (g) => {
+// CAM 3 quá CAM3_DEADLINES[3] = 20 ở frame đầu tiên (age 19,5 + 0,5) → Ghost_Trigger 'late' → Ghost_Warning;
+// quay ra Rear_View → Ghost_Jumpscare ở lần update kế tiếp (Req 29.10).
+const startScare = (g, ev) => {
   inject(g, 3, 19.5);
   g.update(0.5);
   assert.equal(g.anomalies.get(3).stage, 'painting');
-  assert.ok(g.painting);
+  assert.deepEqual(ev.find((e) => e.type === 'ghost_warning').data, { sign: 'knock', source: 'late' }); // ghostRng 0,5 → knock
+  assert.equal(g.ghost.phase, 'warning');
+  g.setFacingRear(true);
+  g.update(0.5);
+  assert.equal(g.ghost.phase, 'scare');
+  assert.equal(g.ghost.t, 0);
+  assert.ok(types(ev).includes('ghost_scare_start'));
 };
 
-test('Đêm 3: Painting kết thúc khi timeLeft đúng 15 lúc trừ → thua, reason painting', () => {
+test('Đêm 3: Ghost_Jumpscare kết thúc khi timeLeft đúng 15 lúc trừ → thua, reason painting', () => {
   const { g, ev } = night3();
-  startPainting(g);
-  g.timeLeft = 18; // sau 3 giây Painting còn đúng 15
+  startScare(g, ev);
+  g.timeLeft = 18; // sau 3 giây Ghost_Jumpscare còn đúng 15
   for (let i = 0; i < 6; i++) g.update(0.5);
   assert.equal(g.status, 'lost');
   assert.equal(g.timeLeft, 0);
-  assert.equal(g.painting, null);
+  assert.equal(g.ghost, null);
   assert.equal(lostReason(ev), 'painting');
-  assert.deepEqual(ev.find((e) => e.type === 'painting_end').data, { lost: true });
+  const t = types(ev);
+  assert.ok(t.indexOf('lost') < t.indexOf('ghost_scare_end'), 'lost phát trước ghost_scare_end');
+  assert.deepEqual(ev.find((e) => e.type === 'ghost_scare_end').data, { lost: true });
 });
 
-test('Đêm 3: Painting kết thúc khi timeLeft 15,01 lúc trừ → tiếp tục chơi', () => {
+test('Đêm 3: Ghost_Jumpscare kết thúc khi timeLeft 15,01 lúc trừ → tiếp tục chơi', () => {
   const { g, ev } = night3();
-  startPainting(g);
+  startScare(g, ev);
   g.timeLeft = 18.01;
   for (let i = 0; i < 6; i++) g.update(0.5);
   assert.equal(g.status, 'playing');
   assert.ok(g.timeLeft > 0 && g.timeLeft < 0.02);
-  assert.equal(g.painting, null);
+  assert.equal(g.ghost, null);
   assert.equal(g.anomalies.has(3), false);
   assert.equal(g.paralysis, PARALYSIS);
+  assert.equal(g.reported, 0);
   assert.equal(types(ev).includes('lost'), false);
-  assert.deepEqual(ev.find((e) => e.type === 'painting_end').data, { lost: false });
+  assert.deepEqual(ev.find((e) => e.type === 'ghost_scare_end').data, { lost: false });
 });
 
 test('Đêm 3: hết giờ thông thường → lost với reason null', () => {
@@ -287,18 +297,20 @@ test('Đêm 3: hết giờ thông thường → lost với reason null', () => {
   assert.equal(lostReason(ev), null);
 });
 
-test('Đêm 3: Painting kết thúc đúng sau 3 giây, Night_Timer vẫn chạy rồi trừ 15 giây', () => {
+test('Đêm 3: Ghost_Jumpscare kết thúc đúng sau 3 giây, Night_Timer vẫn chạy, report trả busy, rồi trừ 15 giây', () => {
   const { g, ev } = night3();
-  startPainting(g); // 300 - 0.5
+  startScare(g, ev); // 300 - 0.5 - 0.5
   g.update(2.5);
-  assert.ok(g.painting);
-  assert.equal(types(ev).includes('painting_end'), false);
-  assert.equal(g.report(1).reason, 'busy');
-  assert.equal(g.timeLeft, 297);
+  assert.equal(g.ghost?.phase, 'scare');
+  assert.equal(types(ev).includes('ghost_scare_end'), false);
+  assert.deepEqual(g.report(1), { ok: false, reason: 'busy' });
+  assert.equal(g.paralysis, 0);
+  assert.equal(g.timeLeft, 296.5);
   g.update(0.5);
-  assert.equal(g.painting, null);
-  assert.ok(types(ev).includes('painting_end'));
-  assert.equal(g.timeLeft, 300 - 0.5 - 3 - 15);
+  assert.equal(g.ghost, null);
+  assert.ok(types(ev).includes('ghost_scare_end'));
+  assert.equal(g.paralysis, PARALYSIS);
+  assert.equal(g.timeLeft, 300 - 0.5 - 0.5 - 3 - 15);
 });
 
 // Đưa Anomaly CAM 4 tới lúc quay đầu (age 14,5 + 0,5 = 15).
@@ -549,7 +561,7 @@ test('Approach_Phase: tạm dừng giữa chừng (không gọi update) giữ ng
 });
 
 test('paused: report và toggleBrain trả reason paused, không đổi trạng thái; update không chạy', () => {
-  const g = new Game(seq([0]));
+  const g = newGame(seq([0]));
   g.startNight(1);
   run(g, 7.5); // Anomaly CAM 1 hiện rõ
   g.paused = true;
@@ -563,7 +575,7 @@ test('paused: report và toggleBrain trả reason paused, không đổi trạng 
 });
 
 test('feedState: v, variant, stage, roam, paintingGone; CAM 1 thêm mode, smashT, destroyed', () => {
-  const g = new Game(seq([0]));
+  const g = newGame(seq([0]));
   g.startNight(1);
   assert.deepEqual(g.feedState(1), {
     mode: 'original', smashT: 0, destroyed: false,
@@ -575,7 +587,7 @@ test('feedState: v, variant, stage, roam, paintingGone; CAM 1 thêm mode, smashT
   const s = g.feedState(1);
   assert.equal(s.v, 1); assert.deepEqual(s.variant, g.anomalies.get(1).variant);
   g.anomalies.set(3, { age: 0, caught: false, seenAt: null, variant: { type: 'eyes', a: 4, b: 5 }, stage: 'painting' });
-  g.painting = { t: 1.2, idx: 4 };
+  g.ghost = { phase: 'scare', t: 1.2, sign: 'laugh', source: 'late', cam3: true };
   const p = g.feedState(3);
   assert.equal(p.v, 1); assert.equal(p.stage, 'painting'); assert.equal(p.stageT, 1.2); assert.equal(p.paintingGone, 4);
   assert.equal(g.feedState(1).paintingGone, null);
@@ -586,7 +598,7 @@ test('feedState: v, variant, stage, roam, paintingGone; CAM 1 thêm mode, smashT
 
 // pickVariant(3): rng thứ nhất chọn loại floor(r·5) trong CAM3_TYPES = [eyes, body, swap, pose, intrude].
 test('pickVariant(3) với rng ép cho từng loại: a thuộc đúng nhóm, b đúng quy tắc', () => {
-  const pv = (vals) => new Game(seq(vals)).pickVariant(3);
+  const pv = (vals) => newGame(seq(vals)).pickVariant(3);
 
   // eyes | body | pose: a = CAM3_FIGURES[floor(r·8)], b = a.
   assert.deepEqual(pv([0.1, 0.5]), { type: 'eyes', a: 6, b: 6 });   // floor(0.5·8)=4 → 6

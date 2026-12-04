@@ -96,6 +96,8 @@ export class AudioDirector {
     this.micro = new MicroDirector(this);
     mk('cine', s.bus.cinematic, 'cinematic');
     this.ready = true;
+    s._director = this; // Sfx đọc buffer đã giải mã (vd. knock_far cho Knock_Sign, design 21.5)
+    this.micro.buffer('knock_far'); // tải trước để Knock_Sign có buffer thật sớm nhất có thể
     if (/audiodbg/.test(location.search + location.hash)) this._debugPanel(); // ?audiodbg=1 (không vào chế độ thử nhanh)
     if (typeof window !== 'undefined') window.__audio = this;
   }
@@ -469,6 +471,18 @@ export class MicroDirector {
       src.start();
     });
   }
+  // Getter đồng bộ: AudioBuffer đã giải mã của `id`, hoặc null khi chưa xong / lỗi / chưa sẵn sàng.
+  // Lần gọi đầu bắt đầu tải (dùng chung Promise của AudioDirector.buffer). Không tăng `live`.
+  buffer(id) {
+    const d = this.dir;
+    if (!d.ready || !TRACKS[id]) return null;
+    this._dec ??= new Map();
+    if (this._dec.has(id)) return this._dec.get(id);
+    this._decPend ??= new Set();
+    if (!this._decPend.has(id)) { this._decPend.add(id); d.buffer(id).then((b) => { this._dec.set(id, b || null); }); }
+    return null;
+  }
+  trim(id) { return oneShotTrim(id); }
 }
 // Mẫu ngắn: đo LUFS không tin cậy (< 0,4 s), nên chuẩn theo đỉnh: đỉnh -1 dBFS -> 0 dB, hạ thêm theo đỉnh thật.
 function oneShotTrim(id) { const t = TRACKS[id]; return t ? dB(clamp(-6 - (t.peak ?? -6), -18, 6)) : 1; }

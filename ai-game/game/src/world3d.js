@@ -2266,171 +2266,104 @@ function paintingWomanCanvas(scream) {
   x.globalCompositeOperation = 'source-over';
   return cctvGray(c);
 }
-// Nền bức tranh (khoảng trống còn lại khi bà ta đã bước ra).
-function paintingVoidCanvas() {
-  const W = 128, H = 168, c = mkCanvas(W, H), x = c.getContext('2d');
-  const g = x.createRadialGradient(W / 2, H * 0.4, 6, W / 2, H / 2, H * 0.7);
-  g.addColorStop(0, '#5c5c58'); g.addColorStop(1, '#0c0c0b');
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  stains(x, W, H, 909, 8, '0,0,0', 0.35);
-  grain(x, W, H, 910, 900, 0.14);
-  x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 6; x.strokeRect(0, 0, W, H);
-  return cctvGray(c);
-}
-// Khung tranh + người phụ nữ. animate(t, camera): pha 1 (0–1 s) hiện trong khung, pha 2 (1–2 s)
-// bước ra khỏi khung, pha 3 (2–3 s) lao thẳng vào mặt người chơi.
-function makePaintingWoman() {
+// Door_Ghost (Req 29.14, 14.3): ma nữ hiện ở ngưỡng cửa sau lưng rồi lao vào camera. Không có khung tranh.
+// Mọi phần của hình giữ z ≤ 2,6 (phía trong mặt cửa Pub_Doors z = 2,7) nên không cần clip plane.
+// Gốc của fig đặt ở điểm sau cùng của hình (z lớn nhất trong thế giới), ngang chân; fig.scale = chiều cao (m).
+const GHOST_CAM = new THREE.Vector3(0, 1.3, 0.7);
+const GHOST_DOOR_Z = 2.55, GHOST_MID_Z = 1.6, GHOST_MAX_Z = 2.6, GHOST_HOVER = 0.05;
+function makeDoorGhost() {
   const group = new THREE.Group();
-  const gild = new THREE.MeshStandardMaterial({ map: ctex(gildCanvas(), 1, 1), color: 0x6e6248, roughness: 0.5, metalness: 0.3 });
-  group.add(new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.24, 0.06), gild));
-  const voidMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.05), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(paintingVoidCanvas()), color: 0xa8a8a4, fog: false }));
-  voidMesh.position.z = 0.032; group.add(voidMesh);
   group.visible = false;
-  // 2026-12-03: bức tranh người phụ nữ mặt cháy (ảnh người dùng, 3:4) nằm trong khung này.
-  // Ma bước ra thì tranh còn lại nền trống (voidTex).
-  const voidMat = voidMesh.material, voidTex = voidMat.map;
-  let artTex = null;
-  new THREE.ImageLoader().load(import.meta.env.BASE_URL + 'assets/textures/guard_painting.jpg', (img) => {
-    artTex = new THREE.Texture(img); artTex.colorSpace = THREE.SRGBColorSpace; artTex.anisotropy = 4; artTex.needsUpdate = true;
-    resetArt();
-  });
-  // tranh treo cố định trên tường sau; sau cú hù bà ta "trở về" trong tranh
-  function resetArt() {
-    if (group.userData.home) group.position.copy(group.userData.home);
-    voidMat.map = artTex ?? voidTex; voidMat.color.set(artTex ? 0xd8d0c8 : 0xa8a8a4); voidMat.needsUpdate = true;
-  }
-  group.visible = true;
+  // Đèn cửa: luôn nằm trong scene (intensity 0 khi tắt) để số đèn không đổi, shader không biên dịch lại.
+  const light = new THREE.PointLight(0xb8c6cc, 0, 4.5, 1.6);
+  light.position.set(0, 2.0, 2.35);
+  const LIGHT_ON = 3.2, LIGHT_DIM = 1.1;
 
+  // Pivot nghiêng đầu ở cổ: tilt.rotation.z xoay quanh điểm cổ, mặt gần như đứng yên.
+  const fig = new THREE.Group(); fig.rotation.order = 'YXZ'; group.add(fig);
+  const tilt = new THREE.Group(); fig.add(tilt);
+  const body = new THREE.Group(); tilt.add(body);
+  let neck = 0.86, face = 0.7, depth = 0;
+  const setNeck = (y) => { neck = y; tilt.position.y = y; body.position.y = -y; };
+
+  // Dự phòng 2D: Painting_Woman vẽ bằng code (bán thân, mặt ở 70% chiều cao), chạy cùng trình tự.
   const calm = new THREE.CanvasTexture(paintingWomanCanvas(false)), scream = new THREE.CanvasTexture(paintingWomanCanvas(true));
-  const figMat = new THREE.MeshBasicMaterial({ map: calm, transparent: true, alphaTest: 0.05, fog: false, side: THREE.DoubleSide });
-  // 2026-12-03: fig là Group. Tấm 2D (figPlane) chỉ còn làm dự phòng khi ghostly_woman.glb chưa tải được.
-  // Model 3D: người phụ nữ váy trắng dính máu, tay đã bẻ sẵn vươn về phía trước (Blender, ghost_arms.py).
-  const fig = new THREE.Group();
-  const figPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), figMat);
-  figPlane.renderOrder = 10; fig.add(figPlane); fig.visible = false;
+  const figMat = new THREE.MeshBasicMaterial({ map: calm, transparent: true, alphaTest: 0.05, fog: false, side: THREE.DoubleSide, depthWrite: true });
+  const planeGeo = new THREE.PlaneGeometry(256 / 384, 1); planeGeo.translate(0, 0.5, 0);
+  const figPlane = new THREE.Mesh(planeGeo, figMat);
+  figPlane.renderOrder = 10; figPlane.frustumCulled = false; body.add(figPlane);
+  setNeck(0.62);
+
+  // Mô hình 3D: người phụ nữ váy trắng dính máu, tay vươn về phía trước.
   const ghostMats = [];
-  let ghost = null, ghostHead = null;
-  // 5 mặt phẳng cắt: mặt tranh + 4 mép khung. Lúc chui ra, chỉ phần đã qua mặt tranh và nằm trong khung
-  // mới hiện (tay không lòi ra ngoài khung). Ra hẳn rồi thì đẩy các mặt phẳng ra xa (giữ số lượng để không biên dịch lại shader).
-  const clipPlanes = [0, 1, 2, 3, 4].map(() => new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e4));
   tryLoadGlb(import.meta.env.BASE_URL + 'assets/props/ghostly_woman.glb').then((src) => {
     if (!src) return;
     const g = src.clone(true);
     const box = new THREE.Box3().setFromObject(g), size = box.getSize(new THREE.Vector3());
-    const k = 1.0 / size.y; // cao 1 m; fig.scale = chiều cao thật (1,0 trong khung -> 1,6 m)
+    const k = 1.0 / size.y; // cao 1 m trước khi nhân fig.scale
     g.scale.setScalar(k);
-    // gốc của fig đặt ở mặt (90% chiều cao): lúc lao sát camera thì mặt nằm giữa khung hình
-    g.position.set(-(box.min.x + size.x / 2) * k, -(box.min.y + size.y * 0.9) * k, -(box.min.z + size.z / 2) * k);
+    // chân ở y = 0, giữa theo x; điểm sau cùng (min z cục bộ) ở z = 0 → sau khi quay π quanh y thành z lớn nhất = fig.z
+    g.position.set(-(box.min.x + size.x / 2) * k, -box.min.y * k, -box.min.z * k);
     g.traverse((o) => {
       if (!o.isMesh) return;
       const m = o.material.clone();
-      m.transparent = true; m.fog = false; m.depthWrite = true; m.clippingPlanes = clipPlanes;
+      m.transparent = true; m.fog = false; m.depthWrite = true;
       if (m.map) { m.emissive = new THREE.Color(0x9a9a9a); m.emissiveMap = m.map; m.emissiveIntensity = 0.55; }
       o.material = m; o.renderOrder = 10; o.frustumCulled = false; ghostMats.push(m);
     });
-    ghostHead = new THREE.Group(); ghostHead.add(g);
-    ghost = ghostHead; fig.add(ghost); figPlane.visible = false;
+    depth = size.z * k; face = 0.9;
+    body.add(g); figPlane.visible = false; setNeck(0.86);
   });
 
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
-  const inFrame = new THREE.Vector3(), out = new THREE.Vector3(), near = new THREE.Vector3(), dir = new THREE.Vector3();
-  const look = new THREE.Object3D(), qFace = new THREE.Quaternion();
-  // Ma 3D, kiểu chuyển động của ma trong phim kinh dị: không bước chân, trôi lơ lửng, khựng giật như
-  // thiếu khung hình (stop-motion), đứng im bất động một nhịp rồi mới lao tới.
-  //   0,0–1,0 s: chỉ có bức tranh, rung nhẹ và chập chờn.
-  //   1,0–1,45 s: bóc ra khỏi mặt tranh (dẹt -> đầy đặn), tranh còn lại nền trống.
-  //   1,45–2,0 s: trôi xuống sàn, cao dần lên 1,6 m, trôi giật cục về phía người chơi.
-  //   2,0–2,35 s: đứng im, đầu nghiêng.  2,35–3,0 s: lao giật cục vào mặt.
   const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
-  const nrm = new THREE.Vector3(), side = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
-  function animateGhost(t, camera) {
-    const inPic = t < 1.0;
-    const want = inPic && artTex ? artTex : voidTex;
-    if (voidMat.map !== want) { voidMat.map = want; voidMat.color.set(want === artTex ? 0xd8d0c8 : 0xa8a8a4); voidMat.needsUpdate = true; }
-    group.position.copy(group.userData.home ??= group.position.clone());
-    if (inPic) { // tranh rung, chập chờn sáng tối
-      const j = clamp01((t - 0.4) / 0.6);
-      group.position.x += (hash(Math.floor(t * 24)) - 0.5) * 0.012 * j;
-      voidMat.color.setScalar(Math.sin(t * 43) > 0.8 - 0.5 * j ? 0.55 : 0.85);
-      fig.visible = false; return;
-    }
-    fig.visible = true;
-    nrm.set(0, 0, 1).applyQuaternion(group.quaternion); // hướng ra phòng
-    side.set(1, 0, 0).applyQuaternion(group.quaternion);
-    const home = group.userData.home;
-    // A: mặt ma trong khung (thân cao 1 m vừa khung); B: lơ lửng trên sàn, cách tranh 1 m; C: sát mặt camera
-    A.copy(home).addScaledVector(nrm, 0.06); A.y = home.y + 0.36;
-    // B: trên đường từ tranh tới camera (40%), lệch vào giữa khung hình; lơ lửng 7 cm trên sàn
-    B.copy(home).lerp(camera.position, 0.4).addScaledVector(side, 0.25); B.y = 0.9 * 1.6 + 0.07;
-    camera.getWorldDirection(C); C.multiplyScalar(0.3).add(camera.position);
-    let h = 1.0, sz = 1.0, pitch = 0, roll = 0.18;
-    const step = (rate) => Math.floor(t * rate) / rate; // thời gian bị lượng tử hóa: chuyển động khựng giật
-    const clip = t < 1.5;
-    if (clip) {
-      const up = C.set(0, 1, 0);
-      const d0 = home.dot(nrm) + 0.03, ds = home.dot(side);
-      clipPlanes[0].normal.copy(nrm); clipPlanes[0].constant = -d0; // trước mặt tranh
-      clipPlanes[1].normal.copy(side); clipPlanes[1].constant = -ds + 0.4;
-      clipPlanes[2].normal.copy(side).negate(); clipPlanes[2].constant = ds + 0.4;
-      clipPlanes[3].normal.copy(up).negate(); clipPlanes[3].constant = home.y + 0.525;
-      clipPlanes[4].normal.copy(up); clipPlanes[4].constant = -home.y + 0.525;
-      camera.getWorldDirection(C); C.multiplyScalar(0.3).add(camera.position);
-    } else for (const p of clipPlanes) { p.normal.set(0, 1, 0); p.constant = 1e4; }
-    if (t < 1.5) {
-      // chui ra xuyên mặt tranh: tay ra trước, rồi mặt, rồi thân; giật cục từng nhịp
-      const e = clamp01((step(12) - 1.0) / 0.5);
-      fig.position.copy(A).addScaledVector(nrm, lerp(-0.6, 0.3, ease(e)));
-      pitch = 0.2 * (1 - e);
-    } else if (t < 2.0) {
-      const e = clamp01((step(9) - 1.5) / 0.5);
-      h = lerp(1.0, 1.6, ease(e));
-      fig.position.copy(A).addScaledVector(nrm, 0.3).lerp(B, ease(e));
-      fig.position.y += Math.sin(t * 3) * 0.02; // lơ lửng
-      if (hash(Math.floor(t * 9)) > 0.75) fig.position.addScaledVector(side, (hash(Math.floor(t * 9) + 7) - 0.5) * 0.08);
-    } else if (t < 2.35) {
-      h = 1.6; fig.position.copy(B);
-      roll = 0.18 + (t > 2.2 ? 0.22 : 0); // đầu bẻ nghiêng đột ngột
+  const start = new THREE.Vector3(), end = new THREE.Vector3();
+
+  // Bốn pha theo tq (stop-motion 12 bước/giây); mọi vị trí tính từ tq nên tư thế giữ nguyên giữa hai bước.
+  function animate(t, flash = 1) {
+    const tq = Math.floor(Math.max(0, t) * 12) / 12;
+    const step = Math.floor(tq * 12 + 1e-6);
+    let h, op = 1, roll = 0, x = 0, y = GHOST_HOVER, z;
+    if (tq < 1.0) {
+      // ngưỡng cửa: hiện dần theo bậc, cao 0,6 → 1,0 m; đèn cửa bật/tắt 6 Hz (Reduced_Flash_Mode: 3 Hz, biên độ ×0,5)
+      const e = clamp01(tq / 0.92);
+      h = lerp(0.6, 1.0, e); op = 0.2 + 0.8 * e; z = GHOST_DOOR_Z;
+      const reduced = flash < 1;
+      const on = Math.floor(tq * (reduced ? 6 : 12) + 1e-6) % 2 === 0;
+      light.intensity = on ? LIGHT_ON : (reduced ? LIGHT_ON * 0.5 : 0);
+    } else if (tq < 2.0) {
+      // trôi lơ lửng vào phòng, cao dần tới 1,6 m, đung đưa
+      const e = ease(clamp01(tq - 1.0));
+      h = lerp(1.0, 1.6, e); z = lerp(GHOST_DOOR_Z, GHOST_MID_Z, e);
+      x = Math.sin(tq * 3.1) * 0.06; y += 0.02 * Math.sin(tq * 4.3); roll = Math.sin(tq * 2.2) * 0.05;
+      light.intensity = LIGHT_DIM;
+    } else if (tq < 2.35) {
+      // đứng im, đầu nghiêng 0,35 rad
+      h = 1.6; z = GHOST_MID_Z; x = Math.sin(2.0 * 3.1) * 0.06; roll = 0.35;
+      light.intensity = LIGHT_DIM;
     } else {
-      const e = clamp01((step(14) - 2.35) / 0.65);
-      h = 1.6; fig.position.lerpVectors(B, C, e * e);
-      pitch = 0.28 * e; roll = 0.4 * (1 - e);
-      fig.position.x += (hash(Math.floor(t * 14)) - 0.5) * 0.05 * e;
+      // lao giật cục tới camera, dừng cách 0,15 m (điểm trước nhất của hình), rung ±0,02 mỗi bước; đèn tắt
+      h = 1.6;
+      const e = clamp01((tq - 2.35) / 0.65);
+      start.set(Math.sin(2.0 * 3.1) * 0.06, GHOST_HOVER, GHOST_MID_Z);
+      end.set(0, GHOST_CAM.y - face * h, GHOST_CAM.z + 0.15 + depth * h);
+      const p = start.lerp(end, e * e);
+      x = p.x + (hash(step) - 0.5) * 0.04; y = p.y + (hash(step + 31) - 0.5) * 0.04; z = p.z;
+      roll = 0.35 * (1 - e);
+      light.intensity = 0;
     }
-    fig.scale.set(h, h, h * sz);
-    // quay mặt (chỉ quanh trục đứng) về phía camera, rồi chúi người tới trước và nghiêng
-    const yaw0 = Math.atan2(nrm.x, nrm.z);
-    const yaw1 = Math.atan2(camera.position.x - fig.position.x, camera.position.z - fig.position.z);
-    let dy = yaw1 - yaw0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    fig.rotation.set(0, 0, 0); fig.rotation.order = 'YXZ';
-    fig.rotation.y = yaw0 + dy * clamp01((t - 1.3) / 0.6);
-    fig.rotation.x = pitch; fig.rotation.z = roll;
-    ghost.rotation.set(0, 0, 0); ghost.position.set(0, 0, 0);
-    const op = t < 1.5 ? (hash(Math.floor(t * 30)) > 0.25 ? 1 : 0.4) : 1;
-    for (const gm of ghostMats) { gm.opacity = op; gm.transparent = op < 1; }
-  }
-  function animate(t, camera) {
-    if (ghost) { animateGhost(t, camera); return; }
-    const p1 = clamp01(t), p2 = clamp01(t - 1), p3 = clamp01(t - 2);
-    // vị trí trong khung: lệch 4 cm về phía phòng (mặt tranh nhìn theo trục z cục bộ của group)
-    inFrame.set(0, -0.04, 0.04).applyQuaternion(group.quaternion).add(group.position);
-    out.copy(inFrame).add(dir.set(-0.3, -0.25, 0.55).applyQuaternion(group.quaternion)); // bước ra phía giữa phòng, hạ thấp
-    camera.getWorldDirection(dir);
-    near.copy(camera.position).addScaledVector(dir, 0.35); // sát mặt camera, giữa khung hình
-    fig.position.lerpVectors(inFrame, out, ease(p2));
-    if (p3 > 0) fig.position.lerp(near, p3 * p3);
-    fig.scale.setScalar(lerp(0.82, 1.2, ease(p2)) + p3 * 0.5);
-    // quay từ mặt phẳng tranh sang nhìn thẳng camera
-    look.position.copy(fig.position); look.lookAt(camera.position); qFace.copy(look.quaternion);
-    fig.quaternion.copy(group.quaternion).slerp(qFace, clamp01(p2 * 1.4));
-    fig.rotateZ(Math.sin(t * 11) * 0.07 * p2 * (1 - p3)); // giật cục khi bước ra
-    // pha 1: hiện dần, chập chờn; từ giữa pha 2: khuôn mặt gào thét
-    const op = p2 > 0 ? 1 : clamp01(p1 * 2.5) * (Math.sin(t * 43) > 0.75 ? 0.55 : 1);
-    figMat.opacity = op;
-    const m = t >= 1.6 ? scream : calm;
+    // giữ mọi phần của hình phía trong mặt cửa (z ≤ 2,6): gốc fig là điểm sau cùng
+    fig.position.set(x, y, Math.min(z, GHOST_MAX_Z));
+    fig.scale.setScalar(h);
+    fig.rotation.set(0, Math.PI, 0); // quay mặt về phía camera (−z)
+    tilt.rotation.set(0, 0, roll);
+    const scare = tq >= 2.35;
+    const m = scare ? scream : calm;
     if (figMat.map !== m) { figMat.map = m; figMat.needsUpdate = true; }
-    figMat.depthTest = p3 === 0; // lúc lao tới không bị đồ vật che
+    figMat.opacity = op; figMat.depthTest = !scare; // lúc lao tới không bị đồ vật che
+    for (const gm of ghostMats) { gm.opacity = op; gm.depthTest = !scare; }
   }
-  return { group, fig, animate, resetArt };
+  return { group, light, animate };
 }
 
 export function createRoom({ feedTex, art, noiseCanvas }) {
@@ -2644,15 +2577,11 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
   swapToGlb(tall, 2.4);
   tall.group.visible = false; scene.add(tall.group);
 
-  // ---- Painting_Woman → Door_Ghost: ma mở cửa phòng bảo vệ và lao vào (Req 14.2, 14.3) ----
-  // Đặt group tại vị trí cửa (z=2.7) thay vì treo trên tường sau.
-  // Khung tranh ẩn đi; ghost lao từ cửa thẳng vào camera.
-  const pw = makePaintingWoman();
-  // Ma đứng sau cửa (z=2.7), không phải trên tường; mặt khung tranh ẩn.
-  pw.group.position.set(0, 1.6, 2.72); pw.group.rotation.y = Math.PI;
-  pw.group.visible = false; // ẩn khung tranh — ghost là mesh riêng
-  scene.add(pw.group);
-  scene.add(pw.fig); // người phụ nữ là mesh riêng để bước ra khỏi khung và lao tới camera
+  // ---- Door_Ghost: ma nữ ở ngưỡng cửa sau lưng rồi lao vào camera (Req 29.14, 14.3) ----
+  // Không có khung tranh trên tường sau (Back_Wall_Painting không tồn tại). Pub_Doors giữ nguyên tư thế.
+  const ghost = makeDoorGhost();
+  scene.add(ghost.group);
+  scene.add(ghost.light);
 
   const raycaster = new THREE.Raycaster();
   let hoverId = null;
@@ -2700,13 +2629,14 @@ export function createRoom({ feedTex, art, noiseCanvas }) {
     tall.group.visible = !!st.tall;
     if (st.tall) tall.group.position.y = Math.sin(t * 7) * 0.004;
   }
-  // on=false: gỡ tranh khỏi Room (Req 14.5). on=true: hoạt cảnh theo t ∈ [0; 3] giây (Req 14.2).
-  function showPainting(on, t = 0) {
-    pw.group.visible = false; // khung tranh bị bỏ (lỗi F0), không bao giờ hiển thị
-    pw.fig.visible = !!on;
-    if (on) pw.animate(t, camera); else pw.resetArt();
+  // on=false: ẩn ma, tắt đèn cửa. on=true: hoạt cảnh Ghost_Jumpscare theo t ∈ [0; 3] giây (Req 29.14).
+  // flash < 1: Reduced_Flash_Mode (đèn cửa 3 Hz, biên độ ×0,5; Req 18.6).
+  function showGhost(on, t = 0, flash = 1) {
+    if (!on) { ghost.group.visible = false; ghost.light.intensity = 0; return; }
+    ghost.group.visible = true;
+    ghost.animate(t, flash);
   }
-  return { scene, camera, hs, screens, look, pick, setHover, update, showPainting, setStaffPhoto, name: (id) => hs[id]?.name };
+  return { scene, camera, hs, screens, look, pick, setHover, update, showGhost, setStaffPhoto, name: (id) => hs[id]?.name };
 }
 
 

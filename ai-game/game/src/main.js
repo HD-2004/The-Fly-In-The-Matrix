@@ -7,7 +7,7 @@ import { createRoom, createCam1, createCam2, createCam3, createCam4, createCam5,
 import { PAN_STEP, clampPan } from './view.js';
 import {
   Game, NIGHTS, NIGHT_TIME, BRAIN_TOTAL, gameClockSecs,
-  CAM2_AGES, CAM2_SEXES, CAM2_FORMS, CAM2_POSITIONS, CAM3_DEADLINE, ROAM_CAMS, LUNGE_HIT, LUNGE_HOLD,
+  CAM2_AGES, CAM2_SEXES, CAM2_FORMS, CAM2_POSITIONS, CAM3_DEADLINES, ROAM_CAMS, LUNGE_HIT, LUNGE_HOLD,
   CAM3_TYPES, CAM3_PORTRAITS, CAM3_FIGURES, CAM3_SCENES, CAM3_INTRUDER_SRC, CAM4_TYPES, CAM4_SPOTS,
   CAM4_FIXED,
 } from './game.js';
@@ -29,7 +29,7 @@ for (const v of [4, 'wax', 'legacy']) {
   staffImgs[v].onerror = () => { staffLoaded[v] = false; };
   staffImgs[v].src = import.meta.env.BASE_URL + STAFF_PHOTOS[v];
 }
-let nightPhoto = null; // 4 | 5 | 'legacy' | null (chân dung vẽ bằng code); chỉ gán trong enterNight (Req 25.3)
+let nightPhoto = null; // 4 | 'wax' | 'legacy' | null (khóa của STAFF_PHOTOS) (chân dung vẽ bằng code); chỉ gán trong enterNight (Req 25.3)
 const W = 1280, H = 720;
 
 // ---------- Co giãn khung theo cửa sổ ----------
@@ -224,6 +224,7 @@ function setMode(m) {
   if (mode === 'ending' && m !== 'ending') sfx.logoFade(1.0); // rời Ending_Screen: cú đánh kết tắt dần (Req 28.12)
   if (m !== 'title' && m !== 'ending') { unmountLogo(logoHandle); logoHandle = null; $('#screen').classList.remove('menu', 'ending'); }
   mode = m;
+  game.setFacingRear(m === 'rear'); // Facing_Rear đúng ngay khi ra lệnh quay, trước khi cú xoay xong (Req 29.10)
   show(hud, ['room', 'rear', 'monitor'].includes(m));
   show(roomUI, m === 'room' || m === 'rear');
   show(monitorUI, m === 'monitor');
@@ -413,7 +414,11 @@ function onBrain(cam) {
 function onReport() {
   if (game.status !== 'playing') return;
   if (!game.isActive(activeCam)) { toast('This camera has no signal'); return; }
-  game.report(activeCam);
+  // CAM 3 có ma nữ rời khung (stage 'painting') và không đang Ghost_Jumpscare: game.report trả 'busy' (Req 14.10)
+  const cam3Gone = activeCam === 3 && game.ghost?.phase !== 'scare' && game.anomalies.get(3)?.stage === 'painting';
+  const r = game.report(activeCam);
+  // 'busy': không âm lỗi, không ánh đỏ, không Toast False_Report; Ghost_Jumpscare thì im lặng (Req 7.8, 29.12)
+  if (!r?.ok && r?.reason === 'busy' && cam3Gone) toast('CAM 3 is not responding');
 }
 
 function enterMonitor() {
@@ -428,7 +433,7 @@ function enterMonitor() {
 
 $('#btnBack').onclick = () => { sfx.click(); setMode('room'); };
 $('#btnTurn').onclick = () => {
-  if (game.painting && game.status === 'playing') return; // đang bị ép nhìn Painting_Woman
+  if (game.ghost?.phase === 'scare' && game.status === 'playing') return; // Ghost_Jumpscare: bỏ qua lệnh quay (Req 29.12)
   sfx.creak(); fx.noise = 0.5; setMode(mode === 'rear' ? 'room' : 'rear'); };
 $('#btnReport').onclick = onReport;
 
@@ -593,8 +598,9 @@ function showCredits() {
 }
 
 // ---------- Pause_Menu (Req 20.1–20.7) ----------
-// Jumpscare đang phát (Painting_Woman, Wax_Figure đang lao, hoạt cảnh kết thúc) thì không cho dừng.
-const jumpscareActive = () => !!(game.painting || game.roam?.active?.lunging != null || endAnim);
+// Jumpscare đang phát (Ghost_Jumpscare, Wax_Figure đang lao, hoạt cảnh kết thúc) thì không cho dừng.
+// Ghost_Warning không nằm trong đó nên vẫn tạm dừng được (Req 29.16).
+const jumpscareActive = () => !!(game.ghost?.phase === 'scare' || game.roam?.active?.lunging != null || endAnim);
 function pause() {
   if (paused || game.status !== 'playing' || !['room', 'rear', 'monitor'].includes(mode) || jumpscareActive()) return;
   paused = true; game.paused = true;
@@ -623,6 +629,7 @@ function showPauseMenu() {
           paused = false;
           closeModal();
           game.abandonNight();
+          stopGhost(); // abandonNight không phát ghost_*: tự dừng Warning_Sign và ẩn ma nữ
           resetView(); // Req 4.15
           game.paused = false;
           sfx.resume?.(); music.resume();
@@ -675,40 +682,32 @@ function finishEnding() {
   sfx.logoEndHit();
 }
 
-// Painting_Woman ở Rear_View (Req 14.2, 14.5). Thời gian hoạt cảnh lấy từ game.painting.t,
-// nên tự đứng yên khi game.update không chạy.
-let paintingPrevMode = null;
+// Ghost_Visit (design 21.4). Hoạt cảnh ma nữ lấy thời gian từ game.ghost.t nên tự đứng yên khi game.update
+// không chạy. whisper_rev phát ở mốc 0,7 giây trong vòng lặp khung hình (không setTimeout).
+let whisperDone = false;
 let brainLost1At = -1; // thời điểm (elapsed) Toast "Fly brain lost on CAM 1" gần nhất, xem cam1_destroyed
-function stopPainting() {
-  paintingPrevMode = null;
-  room3d?.showPainting(false);
+// Night kết thúc giữa Ghost_Visit (won/lost/rời Night) không phát ghost_*: dừng Warning_Sign và ẩn ma nữ.
+function stopGhost() {
+  sfx.ghostSignStop?.(0.2);
+  room3d?.showGhost(false);
 }
 
 game.emit = (type, d) => {
-  if (type === 'painting_start') {
+  if (type === 'ghost_warning') sfx.ghostSignStart?.(d.sign); // không Toast hay chỉ báo hình (Req 29.6)
+  else if (type === 'ghost_warning_end') sfx.ghostSignStop?.(0.2);
+  else if (type === 'ghost_scare_start') {
     closeModal();
-    paintingPrevMode = ['room', 'rear', 'monitor'].includes(mode) ? mode : 'room';
-    if (mode !== 'rear') { sfx.creak(); setMode('rear'); }
-    room3d?.showPainting(true, 0);
+    if (mode !== 'rear') setMode('rear');
     sfx.duckAmbience?.(1.0, 2400);
-    // Tiếng gõ cửa 3 nhịp từ phía sau, trước cú hù
-    const DOOR_POS = [0, 1.0, 2.5];
-    music.micro?.play('knock_far', { route: 'spatial', pos: DOOR_POS, gain: 0.85, rate: 0.9 });
-    setTimeout(() => music.micro?.play('knock_far', { route: 'spatial', pos: DOOR_POS, gain: 0.9, rate: 0.88 }), 420);
-    setTimeout(() => music.micro?.play('knock_far', { route: 'spatial', pos: DOOR_POS, gain: 0.95, rate: 0.86 }), 760);
-    sfx.jumpscare(); sfx.canvasStretch(); fx.noise = 1;
-    // Painting_Woman: vải căng + hơi thở và tiếng thì thầm ngược phát ra từ chính bức tranh sau lưng (không gian)
+    sfx.jumpscare();
     music.micro?.play('breath_a', { route: 'spatial', pos: [0.2, 1.0, 2.2], gain: 0.35, rate: 0.85 });
-    setTimeout(() => music.micro?.play('whisper_rev', { route: 'spatial', pos: [0.2, 1.1, 2.2], gain: 0.3, rate: 0.8 }), 700);
     music.event('impact');
-  } else if (type === 'painting_end') {
-    const prev = paintingPrevMode;
-    stopPainting();
-    if (!d.lost && game.status === 'playing') {
-      toast('-15 seconds', 2600);
-      fx.noise = 1; fx.red = 0.5 * flashScale();
-      if (prev === 'monitor') enterMonitor(); else if (prev) setMode(prev);
-    }
+    fx.noise = 1;
+    whisperDone = false;
+  } else if (type === 'ghost_scare_end') {
+    room3d?.showGhost(false);
+    // Player ở lại Rear_View (Req 29.13)
+    if (!d.lost && game.status === 'playing') { toast('-15 seconds', 2600); fx.red = 0.5 * flashScale(); }
   } else if (type === 'reported') { sfx.report(); toast(`Report logged (${game.reported}/${game.cfg.need})`); }
   else if (type === 'false_report') { sfx.error(); fx.noise = 1; fx.red = 0.6 * flashScale(); toast('Nothing there! System frozen for 5 seconds'); } // cả khi d.roam
   else if (type === 'brain_lost') { sfx.error(); toast(`Fly brain lost on CAM ${d.cam}`, 3000); if (d.cam === 1) brainLost1At = elapsed; } // Req 8.12, 8.15
@@ -742,7 +741,7 @@ game.emit = (type, d) => {
     sfx.brainAlert();
     toast(`FLY BRAIN detected an anomaly on CAM ${d.cam}! (${game.reported}/${game.cfg.need})`, 3500);
   } else if (type === 'won') {
-    stopPainting(); // Fly_Brain có thể đủ Quota trong lúc Painting_Woman đang phát
+    stopGhost(); // Fly_Brain có thể đủ Quota trong lúc Ghost_Visit đang chạy
     sfx.win();
     setTimeout(() => {
       if (d.night >= 3) startEnding('good');
@@ -767,9 +766,9 @@ game.emit = (type, d) => {
       }
     }, 900);
   } else if (type === 'lost') {
-    stopPainting(); // Night kết thúc trong lúc Painting_Woman đang phát (be3 hoặc lý do khác)
+    stopGhost(); // Night kết thúc trong lúc Ghost_Visit đang chạy (be3 hoặc lý do khác)
     sfx.jumpscare();
-    // be3: bị bức tranh kéo vào (Req 14.6); be2: hết giờ đêm 3; be1: hết giờ đêm 1–2.
+    // be3: hình phạt Ghost_Jumpscare làm hết giờ, ở mọi Night (Req 29.13); be2: hết giờ đêm 3; be1: hết giờ đêm 1–2.
     const kind = d.reason === 'painting' ? 'be3' : d.night >= 3 ? 'be2' : 'be1';
     startEnding(kind, d.night);
   }
@@ -801,6 +800,13 @@ function frame(now) {
   const dt = paused ? 0 : Math.min(0.1, (now - last) / 1000); last = now; elapsed += dt;
   const playing = !paused && game.status === 'playing' && ['room', 'rear', 'monitor'].includes(mode);
   if (playing) game.update(dt);
+  // Warning_Sign: nhịp gõ/cười chỉ chạy khi không tạm dừng (Req 29.9)
+  if (!paused) sfx.ghostSignTick?.(dt);
+  // whisper_rev ở mốc 0,7 giây của Ghost_Jumpscare
+  if (game.ghost?.phase === 'scare' && game.ghost.t >= 0.7 && !whisperDone) {
+    music.micro?.play('whisper_rev', { route: 'spatial', pos: [0.2, 1.1, 2.2], gain: 0.3, rate: 0.8 });
+    whisperDone = true;
+  }
 
   // sét + sấm
   if (playing) {
@@ -834,7 +840,7 @@ function frame(now) {
     music.tick(paused ? 0 : Math.min(0.1, (now - lastMusicNow) / 1000), {
       playing, night: game.night, progress: 1 - game.timeLeft / cfgD, lowTime: game.timeLeft < 45,
       preScare: !!(seen && ra.approach != null),
-      mode, cam: activeCam, suppress: !!(game.painting || ra?.lunging != null), // MicroDirector: hoãn khi cú hù lớn đang chạy
+      mode, cam: activeCam, suppress: !!(game.ghost || ra?.lunging != null), // MicroDirector: hoãn khi cú hù lớn đang chạy
     });
     sfx.setListenerYaw?.(look3d.yaw + look3d.turn);
   }
@@ -986,7 +992,7 @@ function frame(now) {
     room3d.look(look3d.yaw, look3d.pitch, look3d.turn, paused ? 0 : fearShake);
     const tall = game.night === 3 && game.status === 'playing' && game.visibility(5) > 0.3;
     room3d.update(elapsed, { alerts: game.alerts, tall });
-    if (game.painting && game.status === 'playing') room3d.showPainting(true, game.painting.t);
+    room3d.showGhost(game.status === 'playing' && game.ghost?.phase === 'scare', game.ghost?.t ?? 0, flashScale());
     updateHover();
   } else if (mode === 'room' || mode === 'rear') {
     if (!modalOpen) camXTarget = Math.max(-250, Math.min(250, camXTarget));
@@ -1126,6 +1132,7 @@ stage.addEventListener('mousemove', (e) => {
 });
 $('#gl').addEventListener('click', () => {
   if (paused) return; // Req 20.2
+  if (game.ghost?.phase === 'scare') return; // Ghost_Jumpscare: bỏ qua click Interactable (Req 29.12)
 
   const id = use3d ? hoveredId : hovered?.userData.hotspot.id;
   if (mode === 'room' && id && !modalOpen) activate(id);
@@ -1170,7 +1177,9 @@ window.addEventListener('keydown', (e) => {
 // v4=axe|swap|move[,a,b,spot] (CAM 4), cam4=destroyed, roam=N (1|2|3|5),
 // cam1=smash (Anomaly CAM 1 gốc vào thẳng Cam1_Smash, smashT = 0) | cam1=destroyed (CAM1_Destroyed ngay đầu Night);
 // cả hai chỉ chạy ở night=1|2 với CAM 1 gốc. cam1mode=hidden: Night dùng Hidden_Camera (CAM 1.1).
-// painting=1 (cần night=3), end=be1|be2|be3|good[&t=giây].
+// painting=1 (mọi Night: CAM 3 chạm CAM3_DEADLINES → Ghost_Trigger 'late'),
+// ghost=laugh|knock|scare (mọi Night: Ghost_Visit nguồn 'debug' ngay; scare vào Rear_View rồi Ghost_Jumpscare),
+// end=be1|be2|be3|good[&t=giây].
 function debugBoot() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (![...p.keys()].length) return false;
@@ -1292,14 +1301,17 @@ function debugBoot() {
   // Phát sau khi vào cảnh để game.watching đúng: đang xem CAM 1 thì nghe tiếng va ống kính (Req 26.8).
   if (cam1Smash) game.emit('cam1_smash', { cam: 1 });
   if (p.get('modal')) activate(p.get('modal'));
-  // painting=1: CAM 3 chạm hạn chót Đêm 3 → applyNight3Deadlines phát 'painting_start'.
+  // painting=1 (mọi Night): Anomaly CAM 3 chạm CAM3_DEADLINES[night] → lần update kế tiếp đi qua
+  // applyCam3Rule và trigger('late') như bình thường.
   if (p.get('painting') === '1') {
-    if (game.night !== 3) console.warn('[debug] painting=1 chỉ chạy ở đêm 3 (thêm night=3)');
-    else {
-      const a = game.anomalies.get(3) ?? debugAnom(3);
-      Object.assign(a, { caught: false, stage: null, age: CAM3_DEADLINE });
-      game.applyNight3Deadlines();
-    }
+    const a = game.anomalies.get(3) ?? debugAnom(3);
+    Object.assign(a, { caught: false, stage: null, age: CAM3_DEADLINES[game.night] });
+  }
+  // ghost=laugh|knock|scare (mọi Night): Ghost_Visit nguồn 'debug' ngay (Req 29.19); scare quay ra sau trước.
+  const ghostKind = p.get('ghost');
+  if (['laugh', 'knock', 'scare'].includes(ghostKind)) {
+    if (ghostKind === 'scare') setMode('rear');
+    game.debugGhost(ghostKind);
   }
   return true;
 }
