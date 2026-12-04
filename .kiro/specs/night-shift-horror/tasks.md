@@ -867,6 +867,88 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
   - Không commit hay push
   - Ensure all tests pass, ask the user if questions arise.
 
+- [ ] 47. (mới – đợt 11) Logo OVERTIME có hoạt ảnh
+  - [x] 47.1 Chuẩn bị hai ảnh logo trong `public/assets/textures/` (không sửa code)
+    - Theo mục 20 của design (mới – đợt 11), với dữ kiện mới thay cho giả định 1024×576 của design: người dùng đã cung cấp `Logo_Game_OverTime.png` (có tay, 1344×756, RGBA 8 bit, không interlace) và `logo_overtime_nohands.png` (không tay, 1672×941, RGB 8 bit); hai ảnh cùng tỉ lệ 16:9
+    - Chép (không di chuyển) `Logo_Game_OverTime.png` thành `logo_overtime.png`; file gốc giữ nguyên
+    - Đổi tên `logo_overtime_nohands.png` gốc thành `logo_overtime_nohands_src.png` (bản sao lưu), rồi resize bản đó về đúng 1344×756 ghi ra `logo_overtime_nohands.png`, bằng PowerShell `System.Drawing` (`InterpolationMode = HighQualityBicubic`, `PixelOffsetMode = HighQuality`, lưu PNG); không thêm npm dependency
+    - Kiểm lại kích thước hai file kết quả đều 1344×756 và ghi vào kết quả task
+    - _Requirements: 28.3, 28.15_
+
+  - [x] 47.2 Tạo module thuần `src/logo_anim.js` và test ví dụ `tests/logo.test.mjs`
+    - Không đánh dấu `*` vì 47.7, 47.8 và 47.9 cần module này
+    - Theo mục 20.1 và 20.8 của design, với tọa độ ảnh 1344×756: `LOGO_W = 1344`, `LOGO_H = 756`; `LOGO_GEOM` có thêm cờ `calibrated: false`, giá trị ước lượng của design nhân `1344/1024` (≈ 1,3125) cho mọi tọa độ, `iris`, `face`, `range`, `r` (eye `range` ≈ 13); `FINGER_AMP ≈ 6.6` (5 px trên ảnh 1024 nhân 1344/1024); `LOGO_T`, `LOGO_INTRO_DURATION = 5.0`, `FINGER_PERIOD = 1.2` giữ nguyên
+    - Export `logoState(t, { reduced, intro })` → `{ alpha, eyeX, led, hands: [{ rise, finger }], phase }` theo bảng công thức 20.1 (`t < 0` coi như 0), `ledLevel(s, lim)` (bình thường chu kỳ 1,0 s ramp 0,04 s mức 0 ↔ 1; giới hạn chu kỳ 2,4 s ramp 0,3 s mức 0,25 ↔ 0,75; `lim = intro || reduced`) và `logoSoundSchedule(skipAt)` → `[{ id, t }]` (tick mỗi 0,7 s từ 0 tới < min(skipAt, 4,5), 7 tiếng, `logoImpact` ở 0,6, `logoBuzz` ở 1,9, bỏ mục có `t ≥ skipAt`)
+    - Không import DOM, WebAudio, Three.js; không dùng `Math.random`
+    - `tests/logo.test.mjs` (chỉ import `logo_anim.js`): `phase` tại t = 0; 0,7; 1,85; 2,4; 2,9; 3,1; 4,6; 5,0 (với `intro`); `logoState(-1)` bằng `logoState(0)`; `logoSoundSchedule(Infinity)` có đúng 7 tick, 1 impact, 1 buzz; `logoSoundSchedule(0.3)` không có impact và buzz
+    - Các tolerance px của Requirement tính trên ảnh rộng 1024, nên mọi kiểm tra px trong test quy đổi `px · 1024 / LOGO_W`
+    - Chạy `npm test`
+    - _Requirements: 28.3, 28.4, 28.5, 28.6, 28.11, 28.14, 22.6_
+
+  - [ ]* 47.3 Viết property test cho thứ tự pha và mốc Logo_Entrance
+    - File `tests/prop-27-logo-entrance.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 27: Thứ tự pha và mốc Logo_Entrance`, `numRuns ≥ 100`
+    - **Property 27: Thứ tự pha và mốc Logo_Entrance**
+    - **Validates: Requirements 28.3, 28.6, 28.14, 22.6**
+
+  - [ ]* 47.4 Viết property test cho con mắt, bàn tay bị chữ che và ngón tay lệch pha
+    - File `tests/prop-28-logo-geometry.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 28: Con mắt trong mặt đồng hồ, bàn tay bị chữ che và ngón tay lệch pha`, `numRuns ≥ 100`
+    - Đọc `LOGO_GEOM` hiện hành (đúng với cả bản ước lượng và bản đã hiệu chỉnh); biên độ ngón quy đổi về ảnh 1024: `FINGER_AMP · 1024 / LOGO_W ∈ [2; 8]`
+    - **Property 28: Con mắt trong mặt đồng hồ, bàn tay bị chữ che và ngón tay lệch pha**
+    - **Validates: Requirements 28.3, 28.4, 28.14, 22.6**
+
+  - [ ]* 47.5 Viết property test cho giới hạn nhấp nháy của đèn LED
+    - File `tests/prop-29-logo-led.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 29: Giới hạn nhấp nháy của đèn LED`, `numRuns ≥ 100`
+    - **Property 29: Giới hạn nhấp nháy của đèn LED**
+    - **Validates: Requirements 28.5, 28.3, 28.14, 22.6, 24.1, 24.4**
+
+  - [ ]* 47.6 Viết property test cho lịch âm Logo_Intro
+    - File `tests/prop-30-logo-sound-schedule.test.mjs`, dòng đầu `// Feature: night-shift-horror, Property 30: Lịch âm Logo_Intro`, `numRuns ≥ 100`
+    - **Property 30: Lịch âm Logo_Intro**
+    - **Validates: Requirements 28.11, 28.7, 28.14, 22.6**
+
+  - [ ] 47.7 Hiệu chỉnh `LOGO_GEOM` bằng script Node tạm `tools/tmp_logo_calib.mjs` (bắt buộc)
+    - Theo mục 20.7 của design; cần ảnh từ 47.1 và `src/logo_anim.js` từ 47.2; không thêm npm dependency
+    - Decoder PNG tối thiểu (IHDR/IDAT, `zlib.inflateSync`, filter 0–4, RGB và RGBA 8 bit, không interlace); kiểm `logo_overtime.png` và `logo_overtime_nohands.png` đều 1344×756, sai thì dừng và báo
+    - Diff `max |Δ| > 24` → ba vùng liên thông lớn nhất là ba bàn tay (hộp bao cộng lề 2 px, sắp theo x); `clipY`, LED, con mắt (`cx`, `cy`, `iris`, `face`) theo bước 4–6 của 20.7, mọi giá trị trong tọa độ ảnh 1344×756
+    - Kiểm độ khớp: tính trung bình `|Δ|` (thang 0–255) ngoài ba hộp bàn tay; nếu vượt ngưỡng, thử dịch ±8 px và scale 0,98–1,02 trên ảnh không tay để tìm vị trí khớp nhất và in kết quả
+    - Dừng và báo người dùng, không bật chế độ `layered` (giữ `LOGO_GEOM.calibrated = false`, renderer dùng chế độ `full`) khi: trung bình `|Δ|` ngoài vùng tay ở vị trí khớp nhất vẫn > 12, hoặc mặt nạ tay không phải đúng 3 khối rời rõ ràng. Nếu chỉ khớp ở offset/scale khác 0/1 thì in tham số và hỏi người dùng trước khi tạo lại `logo_overtime_nohands.png` từ `logo_overtime_nohands_src.png`
+    - Khớp: chép `LOGO_GEOM` mới vào `src/logo_anim.js` (`LOGO_W = 1344`, `LOGO_H = 756`, `calibrated: true`), kiểm `iris + range ≤ face − 2`, chạy lại `npm test` (gồm Property 27–30 nếu đã viết), rồi xóa script
+    - _Requirements: 28.3, 28.4_
+
+  - [x] 47.8 Renderer `src/logo.js`, `index.html` và `style.css`
+    - Theo mục 20.2 và 20.6 của design; import từ `./logo_anim.js`
+    - `loadLogoImages(mode)` (cache Promise, `onerror` → `null`, `'full'` ép `nohands = null`, `'none'` ép cả hai `null`), `mountLogo(host, { kind, reduced, intro, onDone })` trả handle có `t0` và `setReduced(v)`, `unmountLogo(handle)` an toàn khi gọi nhiều lần
+    - Chế độ `layered` chỉ khi có đủ hai ảnh, cùng kích thước `LOGO_W × LOGO_H` và `LOGO_GEOM.calibrated === true`; thiếu Nohands, khác kích thước (`console.warn` một lần), chưa hiệu chỉnh hoặc `getImageData` lỗi → `full`; không ảnh → `text` (`.logoText` "OVERTIME")
+    - Mọi phép vẽ trong hệ tọa độ ảnh `LOGO_W × LOGO_H` (canvas ngoài màn hình 1344×756 khi cắt tay, không ghi cứng 1024); cắt tay, clip theo `clipY`, `dy`, dải ngón lệch `−finger · FINGER_AMP` chồng 3 px, con mắt trong `face − 2`, LED `'lighter'` không phủ toàn khung; DPR tối đa 2; `onDone` gọi một lần
+    - `index.html`: `<title>OVERTIME</title>`, `#screenLogo` ngay trước `#screenTitle`, `#clickStart` "CLICK TO START", lớp phủ `#logoIntro`
+    - `style.css`: `#screenLogo` rộng 640u, `aspect-ratio: 1344 / 756`, `:empty` ẩn; `#screen.ending #screenLogo` 512u; `#screen.menu #screenTitle { display: none }`; `#screen.overlay.ending { justify-content: space-between }`; `#clickStart` 28u với `@keyframes clickPulse` 2,4 s opacity 0,35 ↔ 1; `#logoIntro` nền đen, z-index trên `#screen` dưới `#fade`, canvas 640u căn giữa; `.logoText` cùng kiểu `#screenTitle`
+    - _Requirements: 28.1, 28.3, 28.4, 28.5, 28.9, 28.10, 28.15, 1.6, 17.9, 21.4, 24.1, 24.6_
+
+  - [x] 47.9 Âm logo trong `src/audio.js`
+    - Theo mục 20.4 của design; lịch âm lấy từ `logoSoundSchedule` của 47.2
+    - `logoBus` (GainNode nối vào bus `ui`), ROUTE `logoTick`, `logoImpact`, `logoBuzz`, `logoEndHit` → `'logo'`; tạo `logoBus` mới mỗi lần bắt đầu Logo_Intro hoặc Ending_Screen, ngắt cái cũ sau khi tắt dần
+    - `logoTick`, `logoImpact`, `logoBuzz`, `logoEndHit` theo bảng công thức 20.4 bằng `tone`, `noise` có sẵn
+    - `logoIntroStart(handle)` lên lịch bằng `setTimeout` theo từng mốc, mỗi lần kiểm handle còn hiện hành; `logoFade(sec)` tắt dần `logoBus` và hủy timeout còn lại
+    - `sfx.ctx` null → mọi hàm logo là no-op; không dùng `micro.play`, không thêm file âm thanh
+    - _Requirements: 28.7, 28.11, 28.12, 28.14, 1.4, 1.8, 19.4_
+
+  - [x] 47.10 Luồng khởi động, menu, ending và debug trong `src/main.js`
+    - Theo mục 20.3 và 20.5 của design; cần `src/logo.js` từ 47.8 và hàm âm từ 47.9
+    - Mode `'click'`, `'intro'`; `let mode = 'click'`; `showClickToStart`, `startLogoIntro`, `endIntro` (chỉ một lần, `sfx.logoFade(skipped ? 0.3 : 1.0)`, rồi `showWarning` trong cùng tick); phím bắt đầu đang giữ hoặc `e.repeat` không tính là bỏ qua; `introPlayed`
+    - `showWarning` ghi `warnArmedAt`; "I UNDERSTAND" và "Reduced flashing" bỏ qua sự kiện < 250 ms hoặc `keydown` lặp; điều kiện `unlockAudio` đổi thành `!['click', 'intro', 'warning'].includes(mode)`
+    - `boot`: `loadLogoImages(debugLogoImg)` rồi `if (!debugBoot()) showClickToStart()`
+    - `showMainMenu`: mount logo vào `#screenLogo` với `reduced: settings.reducedFlash`, class `menu`, bỏ tiêu đề chữ cũ; không âm logo; đổi Reduced_Flash_Mode trong Settings gọi `logoHandle.setReduced(v)`
+    - `finishEnding`: class `ending`, mount logo, `sfx.logoEndHit()` cùng lúc; `showScreen`/`setMode` rời màn thì `unmountLogo` và xóa class `menu`/`ending`; rời Ending_Screen gọi `sfx.logoFade(1.0)`
+    - `debugBoot`: `logo=intro` (trả `false` để đi đủ trình tự), `logo=menu`, `logo=end&kind=be1|be2|be3|good` (mặc định `be1`), `logoimg=full|none`; không tham số thì không có tác dụng
+    - _Requirements: 1.1, 1.4, 1.7, 1.10, 1.11, 28.1, 28.2, 28.6, 28.7, 28.8, 28.9, 28.10, 28.12, 28.13, 28.16, 17.9, 18.6, 19.13_
+
+- [ ] 48. Checkpoint - Chạy `npm test`, build thử và kiểm logo đợt 11
+  - Chạy `npm test`, rồi `npx vite build --outDir .tmpbuild48` (cwd `ai-game/game`) để không ghi đè `dist`; build xong xóa thư mục bằng PowerShell `Remove-Item -Recurse -Force .tmpbuild48`
+  - Báo người dùng kết quả hiệu chỉnh của 47.7 (`calibrated` true hay false, độ lệch trung bình ngoài vùng tay)
+  - Nhờ người dùng kiểm bằng mắt theo danh sách kiểm thủ công ở mục 20.9 của design (chạy `npm run dev` trong terminal riêng): đường không tham số (Click_To_Start → Logo_Intro → Content_Warning → Start), giữ Space khi bắt đầu, bỏ qua lúc t ≈ 0,3 s, `#logo=intro`, `#logo=menu` (cả Reduced flashing bật), `#logo=end&kind=be1|be2|be3|good`, `#end=be1`, `#logo=menu&logoimg=full`, `#logo=intro&logoimg=none`, và vị trí bàn tay, chỗ nối dải ngón, con ngươi tại t ≥ 3 s
+  - Không commit hay push
+  - Ensure all tests pass, ask the user if questions arise.
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for faster MVP
@@ -884,6 +966,7 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
 - Hai file `guards_photo_v2.jpg`, `guards_photo_v3.jpg` do người dùng cung cấp; code phải chạy đúng khi thiếu file (fallback ảnh 5 → ảnh 4 → chân dung vẽ bằng code; (cập nhật – đợt 7b) task 43 chèn ảnh gốc `guards_photo.jpg` (Staff_Photo_Legacy) trước bước chân dung vẽ bằng code)
 - Giữ nguyên phần Quân đã làm trên `ai-game2`, tượng sáp và cách quay đầu chỉ-đầu ở CAM 4; Garden_Figure và mọi tượng là sáp, không khỏa thân; mọi chớp sáng tôn trọng Reduced_Flash_Mode; chuỗi hiển thị bằng tiếng Anh đúng từng ký tự (Req 24.3); không commit hay push
 - Task 45–46 thực hiện mục 19 của design (đợt 10). Task 45.2 không đánh dấu `*` vì ví dụ Watch_Time trong `game.test.mjs`, mô hình tham chiếu của prop-16, prop-17 và snapshot prop-14 sẽ fail ngay sau 45.1. Task 45.2 và 45.5 cùng sửa `tests/game.test.mjs`; 45.6 và 45.7 cùng sửa `world3d.js`; mỗi cặp nằm ở hai wave khác nhau. 45.7 cần `feedState(2).passer` từ 45.1; 45.8 cần `game.passer` từ 45.1 cho debug `passer=1`
+- Task 47–48 thực hiện mục 20 của design (đợt 11) với ảnh thật 1344×756 thay cho 1024×576 (biên độ px của design nhân 1344/1024, tolerance của Requirement vẫn tính trên 1024). Property 27–30 tách thành bốn sub-task 47.3–47.6. 47.7 chỉ bật chế độ `layered` (`calibrated = true`) khi hai ảnh khớp; không khớp thì dừng, báo người dùng và logo chạy chế độ `full`
 
 ## Task Dependency Graph
 
@@ -943,7 +1026,11 @@ Mỗi property test nằm trong một file riêng `tests/prop-NN-*.test.mjs` đ�
     { "id": 50, "tasks": ["45.1", "45.6"] },
     { "id": 51, "tasks": ["45.2", "45.8"] },
     { "id": 52, "tasks": ["45.3", "45.4", "45.7"] },
-    { "id": 53, "tasks": ["45.5"] }
+    { "id": 53, "tasks": ["45.5"] },
+    { "id": 54, "tasks": ["47.1", "47.2"] },
+    { "id": 55, "tasks": ["47.3", "47.4", "47.5", "47.6", "47.7", "47.9"] },
+    { "id": 56, "tasks": ["47.8"] },
+    { "id": 57, "tasks": ["47.10"] }
   ]
 }
 ```

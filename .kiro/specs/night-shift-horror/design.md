@@ -2184,3 +2184,268 @@ Rủi ro:
 - Bóng `0x0b0b0b` có thể chìm vào nền hành lang tối. Nếu không đọc được hình, tăng nhẹ đèn hành lang gần đường đi hoặc đổi màu sang `0x1a1a1a`; ưu tiên đổi màu vì không ảnh hưởng các Anomaly khác trên CAM 2.
 - Emissive của cánh tay có thể trông như phát sáng. Nếu vậy giảm `emissive` xuống `0x26261f` hoặc giới hạn `emissiveIntensity = 0.7·e`. Kích thước không đổi nên không cần chạy lại script đo 19.1, chỉ kiểm bằng mắt.
 - Dấu góc bản lề cửa phải dễ sai. Kiểm bằng `#…&passer=1` và đối chiếu với cửa trái; sai dấu thì cánh xuyên tường phải.
+
+### 20. (mới – đợt 11) Logo OVERTIME có hoạt ảnh
+
+Thực hiện Req 28 và các tiêu chí liên quan 1.1, 1.4, 1.6, 1.7, 1.10, 1.11, 17.9, 18.6 (phần logo), 19.2 (phần logo), 19.13, 22.6, 24.1, 24.4, 24.6. Mục này không đụng tới các thay đổi "đồng bộ Quân đợt 11" (Notebook, Staff_Photo, Painting_Woman ở cửa, video `be1_face.webm`). Khi mâu thuẫn với các mục trước về trình tự khởi động và Start_Screen, mục này là bản hiện hành.
+
+Quyết định chính:
+
+- Dựng bằng canvas 2D (không WebGL, không CSS animation) vì cần cắt bàn tay theo mặt nạ, clip theo mép chữ và vẽ lại con mắt mỗi frame. Canvas 2D chạy được cả khi WebGL lỗi, nhưng đường lỗi WebGL hiện ném lỗi trước `boot`, nên Req 24.6 đã thỏa sẵn và không cần nhánh riêng.
+- Logic thời gian tách thành module thuần `src/logo_anim.js` (không DOM, WebAudio, `Math.random`) để kiểm bằng fast-check theo Req 22.6 và 28.14.
+- Bàn tay cắt lúc chạy từ Logo_Full_Image bằng hộp chữ nhật cộng mặt nạ khác biệt so với Logo_Nohands_Image. Không cắt sẵn thành file, để chỉ có hai PNG người dùng cung cấp.
+- Âm logo tổng hợp trong `audio.js`, đi qua một GainNode riêng `logoBus` nối vào bus `ui` (thanh Effects), để tắt dần được.
+
+#### 20.1 Module thuần `src/logo_anim.js`
+
+```js
+export const LOGO_W = 1024, LOGO_H = 576;
+export const LOGO_GEOM = {            // ước lượng, hiệu chỉnh ở 20.7
+  eye:  { cx: 183, cy: 268, iris: 22, face: 92, range: 10 },
+  led:  { cx: 900, cy: 233, r: 4 },
+  hands: [                            // x0,y0,x1,y1, clipY = mép trên chữ
+    { box: [372, 140, 472, 232], clipY: 198, phase: 0.00 },   // trên "V"
+    { box: [562, 132, 662, 218], clipY: 196, phase: 0.37 },   // trên "R/T"
+    { box: [752, 160, 872, 236], clipY: 205, phase: 0.71 },   // trên "M"
+  ],
+  fingerFrac: 0.45,                   // phần trên 45% hộp là dải ngón tay
+};
+export const LOGO_T = {
+  fadeEnd: 0.6,                       // (a) 0 → 0,6
+  eyeStart: 0.6, eyeEnd: 1.8,         // (b) trái → phải → giữa
+  ledOn: 1.9,                         // (c)
+  riseStart: 2.0, riseEnd: 2.8,       // (d) 0,8 s
+  idle: 3.0,                          // (e) ngón tay bắt đầu từ riseEnd, Logo_Idle từ 3,0
+  introFadeOut: 4.5,
+};
+export const LOGO_INTRO_DURATION = 5.0;
+export const FINGER_AMP = 5;          // px trên ảnh 1024, trong [2, 8]
+export const FINGER_PERIOD = 1.2;     // s, trong [0,6; 2]
+export function logoState(t, { reduced = false, intro = false } = {}) { … }
+// → { alpha, eyeX, led, hands: [{ rise, finger }], phase }
+```
+
+Định nghĩa `logoState` (chỉ phụ thuộc `t`, `reduced`, `intro`; `t < 0` coi như 0):
+
+| Trường | Công thức |
+|---|---|
+| `phase` | `'fade'` (t < 0,6), `'eye'` (< 1,8), `'led'` (< 2,0), `'rise'` (< 2,8), `'settle'` (< 3,0), `'idle'`; với `intro` và t ≥ 4,5: `'out'`; t ≥ 5,0: `'done'` |
+| `alpha` | smoothstep(0, 0,6, t); với `intro`: nhân `1 − smoothstep(4,5, 5,0, t)` |
+| `eyeX` ∈ [−1, 1] | 0 ngoài [0,6; 1,8]; trong đó u = (t − 0,6)/1,2, nội suy ease giữa các mốc 0 → −1 (u 0,25) → +1 (u 0,7) → 0 (u 1) |
+| `hands[i].rise` ∈ [0, 1] | easeOutCubic((t − 2,0)/0,8) kẹp [0, 1]; 0 trước 2,0, 1 từ 2,8 |
+| `hands[i].finger` ∈ [0, 1] | 0 trước 2,8; sau đó `w · (0,5 − 0,5·cos(2π((t − 2,8)/1,2 + phase_i)))` với w = smoothstep(2,8, 3,0, t). Độ lệch px = `finger · FINGER_AMP`. Pha 0; 0,37; 0,71 khác nhau nên không hai tay nào đạt đỉnh cùng lúc |
+| `led` ∈ [0, 1] | 0 trước 1,9; sau đó theo `ledLevel(t − 1,9, lim)` |
+
+`lim = intro || reduced` (Req 28.5: Logo_Intro luôn dùng giới hạn Reduced_Flash_Mode bật).
+
+`ledLevel(s, lim)`:
+
+- Bình thường: chu kỳ 1,0 s, sáng 0,5 s rồi tắt 0,5 s, mỗi cạnh có ramp tuyến tính 0,04 s (tránh bật cứng nhưng vẫn là nháy). Mức 0 ↔ 1. Như vậy có 2 lần chuyển mỗi giây, tối đa 3 trong mọi cửa sổ 1 s.
+- Giới hạn: chu kỳ 2,4 s gồm ramp lên 0,3 s, giữ 0,9 s, ramp xuống 0,3 s, giữ 0,9 s. Mức 0,25 ↔ 0,75 (biên độ 0,5 so với 1). Khoảng giữa hai lần chuyển là 1,2 s, nên tối đa 1 lần chuyển trong mọi cửa sổ 1 s; mỗi ramp 0,3 s ≥ 0,25 s.
+- Ở s = 0 đèn bắt đầu ramp lên, nên "đèn bật lần đầu" là t = 1,9 (thỏa 28.3c: sau khi pha (b) kết thúc 1,8 và trong [1,6; 2,2]).
+
+"Một lần chuyển" trong test được định nghĩa là một đoạn liên tục mà `led` đi từ mức thấp sang mức cao hoặc ngược lại; ramp tính là một lần chuyển.
+
+Đối chiếu khoảng của Req 28.3: (a) kết thúc 0,6 ∈ [0,4; 0,8]; (b) kết thúc 1,8 ∈ [1,4; 2,0]; (c) 1,9 ∈ [1,6; 2,2] và ≥ 1,8; (d) 0,8 s ∈ [0,5; 1,0], kết thúc 2,8 ≤ 3,2; (e) Logo_Idle 3,0 ≤ 3,5. Req 28.6: 5,0 s ∈ [4; 6], mờ dần 0,5 s ∈ [0,3; 0,8], gồm một đoạn Logo_Idle 3,0–4,5.
+
+#### 20.2 Renderer `src/logo.js`
+
+```js
+export function loadLogoImages(mode)   // mode 'auto' | 'full' | 'none' (debug logoimg)
+  // → Promise<{ full: HTMLImageElement|null, nohands: HTMLImageElement|null }>
+export function mountLogo(host, { kind, reduced, intro, onDone }) // → handle
+export function unmountLogo(handle)
+```
+
+- Tải ảnh: `public/assets/textures/logo_overtime.png` và `logo_overtime_nohands.png` bằng `new Image()`, mỗi ảnh `onerror` → `null`. Gọi một lần ở `boot` (song song với Click_To_Start_Screen), cache Promise. `logoimg=full` ép `nohands = null`; `logoimg=none` ép cả hai `null`. Lỗi tải không ném, không chặn màn nào (Req 28.15, 21.4).
+- Chế độ vẽ theo ảnh có được:
+  - `layered` (đủ hai ảnh): nền là Logo_Nohands_Image, chồng ba Logo_Hand_Layer, con mắt và LED.
+  - `full` (chỉ có Logo_Full_Image): vẽ ảnh đầy đủ, chạy (a), (b), (c) và LED; `rise` coi như 1, `finger` = 0 (bỏ pha (d) và ngón tay).
+  - `text` (không có ảnh nào): Text_Title_Fallback `<div class="logoText">OVERTIME</div>` cùng kiểu với `#screenTitle`, độ mờ theo `alpha`. Không có mắt, tay, LED.
+- Cắt bàn tay (một lần khi ảnh tải xong, trên canvas ngoài màn hình 1024×576): với mỗi hộp, lấy pixel của Full và Nohands, mặt nạ = `max(|ΔR|, |ΔG|, |ΔB|) > LOGO_DIFF_T` (mặc định 24), giãn 1 px; lớp tay = pixel Full với alpha mặt nạ. Mỗi lớp lưu thành hai canvas con: dải ngón tay (từ `y0` tới `y0 + fingerFrac·h`) và phần cổ tay còn lại.
+- Vẽ bàn tay mỗi frame, trong hệ tọa độ ảnh 1024 (scale toàn bộ context theo kích thước hiển thị):
+  - `ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 1024, clipY); ctx.clip()` khi `rise < 1`, nên không phần nào dưới mép trên hàng chữ hiện ra (Req 28.4). Khi `rise = 1` vẫn giữ clip nhưng ảnh đã ở đúng chỗ nên phần dưới `clipY` lấy từ ảnh nền Nohands (giống hệt Full ở đó trừ chính bàn tay). Để không mất phần tay nằm dưới `clipY`, khi `rise = 1` vẽ thêm phần cổ tay không clip.
+  - Dịch dọc `dy = (1 − rise) · (y1 − clipY + 4)`: lúc `rise = 0` toàn bộ hộp nằm dưới `clipY` nên bị clip hết.
+  - Ngón tay: dải ngón vẽ lệch thêm `−finger · FINGER_AMP` (đi lên), phần cổ tay không lệch, nên cổ tay bám mép chữ. Chỗ nối giữa dải ngón và cổ tay chồng 3 px để không hở khi dải nhấc lên.
+  - Khi `rise = 1` và `finger = 0`, mọi pixel tay trùng vị trí gốc (sai lệch 0 px ≤ 4 px của Req 28.3).
+- Con mắt: clip hình tròn bán kính `face − 2` quanh tâm mắt; lấp vùng tròng mắt gốc bằng màu tròng trắng `scleraRGB` (lấy trung bình vòng bán kính `iris + 4…iris + 8` khi cắt ảnh), rồi vẽ mảnh tròng mắt cắt từ ảnh (hình vuông `2·(iris+2)`, mặt nạ tròn) tại `cx + eyeX · range`. Ràng buộc hình học `iris + range ≤ face − 2` giữ con ngươi trong mặt đồng hồ.
+- LED: `globalCompositeOperation = 'lighter'`, radial gradient đỏ `rgba(255,30,20,·)` bán kính `r · 6`, độ mạnh `led · 0,9`. Chỉ vùng LED đổi sáng, không có lớp phủ toàn khung, nên không có chớp toàn màn hình hay đổi độ sáng cả logo ngoài `alpha` (Req 28.5).
+- Kim đồng hồ, bánh răng, chữ, biển phụ đề, dây thép gai nằm trong ảnh nền và không bị vẽ lại riêng, nên đứng yên.
+- Vòng lặp: `mountLogo` tạo `<canvas>` trong `host`, chạy `requestAnimationFrame` riêng, `t` lấy từ `performance.now()` lúc mount. Canvas có kích thước pixel `cssW · devicePixelRatio` (tối đa DPR 2). `onDone` gọi một lần khi `phase === 'done'` (chỉ với `intro`). `unmountLogo` hủy rAF, xóa canvas, an toàn khi gọi nhiều lần.
+- Tab ẩn: rAF tự dừng; `t` vẫn tính theo đồng hồ thật. Khi quay lại, Logo_Intro có thể đã quá 5 s và kết thúc ngay, chấp nhận được.
+
+Bố cục:
+
+- `index.html`: đổi `<title>` thành `OVERTIME`; thêm `<div id="screenLogo"></div>` ngay trước `#screenTitle` trong `#screen`; thêm `<div id="clickStart">CLICK TO START</div>` và `<div id="logoIntro"></div>` là lớp phủ toàn khung (nền đen, z-index trên `#screen`, dưới `#fade`).
+- `style.css`:
+  - `#screenLogo { width: calc(640 * var(--u)); aspect-ratio: 1024 / 576; }` cho menu (50% của 1280, trong [40%; 60%]); `#screen.ending #screenLogo { width: calc(512 * var(--u)); }` (40%, trong [30%; 50%]). `#screenLogo:empty { display: none; }`.
+  - Menu: `#screen.menu #screenTitle { display: none; }` khi có logo (thay tiêu đề chữ, Req 1.6). Chiều cao logo menu 360u; `#screen` padding 60u cộng đoạn giới thiệu và ba nút ước 260u, tổng ≤ 720u. Nếu kiểm thủ công thấy tràn, giảm logo về 576u (45%) chứ không cuộn.
+  - Ending: `.overlay` đẩy nội dung xuống đáy (padding-bottom 50u). Thêm `#screen.overlay.ending { justify-content: space-between; }` để logo ở đỉnh, tiêu đề 46u, dòng chữ và nút ở đáy; logo 288u cao cộng nội dung đáy ước 300u, dưới 720u − 2·50u, nên không chồng. Logo không che tiêu đề (Req 28.10, 17.9).
+  - `#clickStart`: chữ trắng xám 28u giữa màn, `animation: clickPulse 2.4s ease-in-out infinite` đổi opacity 0,35 ↔ 1 (mờ dần, chu kỳ ≥ 2 s, Req 28.1). `body.reduced-flash` không cần khác vì không có bật/tắt đột ngột.
+  - `#logoIntro canvas` rộng 640u, căn giữa.
+
+#### 20.3 Luồng trong `main.js`
+
+Thêm mode `'click'` và `'intro'` vào danh sách mode (~l.199). `let mode = 'click'` khởi đầu thay cho `'warning'`.
+
+```js
+let introPlayed = false, logoHandle = null, warnArmedAt = 0;
+
+function showClickToStart() {           // Req 28.1
+  setMode('click'); show #clickStart;
+  const start = (e) => {
+    if (e.type === 'keydown' && e.repeat) return;
+    remove listeners (pointerdown, keydown);
+    sfx.init(); music.attach();          // chính thao tác này, Req 1.7, 28.2
+    startLogoIntro(e);
+  };
+  addEventListener('pointerdown', start); addEventListener('keydown', start);
+}
+
+function startLogoIntro(startEvent) {   // Req 28.2, 28.6, 28.7, 28.11
+  introPlayed = true; setMode('intro'); hide #clickStart; show #logoIntro;
+  const heldKey = startEvent.type === 'keydown' ? startEvent.code : null;
+  logoHandle = mountLogo($('logoIntro'), { intro: true, onDone: () => endIntro(false) });
+  sfx.logoIntroStart(logoHandle.t0);     // lên lịch âm, 20.4
+  const skip = (e) => {
+    if (e.type === 'keydown' && (e.repeat || e.code === heldKey)) return;
+    endIntro(true);
+  };
+  const keyup = (e) => { if (e.code === heldKey) heldKey = null; };
+  addEventListener('pointerdown', skip); addEventListener('keydown', skip); addEventListener('keyup', keyup);
+  // endIntro gỡ cả ba listener
+}
+
+function endIntro(skipped) {
+  if (mode !== 'intro') return;          // chỉ một lần
+  unmountLogo(logoHandle); logoHandle = null; hide #logoIntro;
+  sfx.logoFade(skipped ? 0.3 : 1.0);     // Req 28.7, 1.4
+  showWarning();                         // trong cùng tick, < 300/500 ms
+}
+```
+
+- `pointerdown` của thao tác bỏ qua sinh `click` sau đó trên phần tử dưới con trỏ. `showWarning` ghi `warnArmedAt = performance.now()`; handler của "I UNDERSTAND" và công tắc "Reduced flashing" bỏ qua sự kiện khi `performance.now() − warnArmedAt < 250` hoặc khi sự kiện là `keydown` lặp (Req 28.7). Tương tự, phím Enter/Space đang giữ từ lúc bỏ qua không kích hoạt nút vì `e.repeat`.
+- `showWarning` giữ nguyên: I UNDERSTAND → `setReducedFlash`, `sfx.init()` (no-op nếu đã có ctx), `music.attach()`, `showMainMenu()`. Content_Warning_Screen không phát âm mới (Req 1.4); nhạc menu chỉ bắt đầu ở `showMainMenu` → `music.menu()` (Req 19.13). Không gọi `music.menu()` ở mode `'click'`, `'intro'`, `'warning'`.
+- Global listeners (~l.77): điều kiện `if (sfx.ctx || mode !== 'warning') unlockAudio()` đổi thành `if (sfx.ctx || !['click', 'intro', 'warning'].includes(mode)) unlockAudio()`. Ở `'click'` audio đã init bởi chính handler; ở `'intro'` và `'warning'` không được tự `music.menu()` qua `unlockAudio`.
+- `boot` (~l.1227): `loadLogoImages(debugLogoImg)` rồi `if (!debugBoot()) showClickToStart();`. Logo_Intro chỉ chạy một lần mỗi lần tải trang (`introPlayed`, Req 28.8); không có đường nào quay lại `showClickToStart`/`showWarning` sau đó.
+- `showMainMenu` (~l.507): sau `showScreen(...)`, `unmountLogo(logoHandle); logoHandle = mountLogo($('screenLogo'), { reduced: settings.reducedFlash })`, thêm class `menu` vào `#screen`, bỏ tiêu đề `'NIGHT SHIFT OF TERROR'` (title rỗng khi logo ở chế độ ảnh; khi `text` thì `#screenLogo` chứa Text_Title_Fallback). Mỗi lần gọi `showMainMenu` (từ Pause_Menu, Ending_Screen, BACK của AUDIO CREDITS) mount lại nên Logo_Entrance chạy lại (Req 28.9). Settings_Menu là `#settings` nằm trên `#screen` và không gọi `showMainMenu`, nên mở/đóng không remount. Không phát âm logo trên Start_Screen (Req 28.13).
+- Đổi Reduced_Flash_Mode trong Settings khi logo đang hiện: `logoHandle.setReduced(v)` cập nhật giới hạn LED ngay, không chạy lại Entrance.
+- `finishEnding` (~l.602): sau `showScreen({ overlay: true, ... })`, thêm class `ending`, mount logo vào `#screenLogo` với `reduced: settings.reducedFlash`, gọi `sfx.logoEndHit()` cùng lúc (< 200 ms, Req 28.12). `finishEnding` chỉ chạy sau hoạt cảnh (frame loop ~l.992 gọi một lần), nên logo không chồng hoạt cảnh (Req 28.10, 18.6).
+- `showScreen` và mọi lối rời màn (START, RETRY, MAIN MENU, chuyển mode khác 'title'/'ending'): gọi `unmountLogo(logoHandle)` và xóa class `menu`/`ending` ở đầu `showScreen` và trong `setMode` khi mode mới không phải `'title'`/`'ending'`. Khi rời Ending_Screen gọi `sfx.logoFade(1.0)` (Req 28.12).
+
+#### 20.4 Âm thanh logo (`audio.js`)
+
+`logoBus`: GainNode tạo trong `init()`, nối `logoBus → bus.ui`; ROUTE thêm `logoTick`, `logoImpact`, `logoBuzz`, `logoEndHit` → `'logo'`, và `_route('logo')` đặt `this._dest = this.logoBus`. Vì nối vào `ui`, các âm chịu thanh Volume và Effects (Req 28.14, 19.4). Mỗi lần bắt đầu Logo_Intro hoặc Ending_Screen, tạo một `logoBus` mới (nối vào `ui`) và ngắt cái cũ sau khi tắt dần, để đuôi cũ không bị bật lại.
+
+Công thức (dùng `tone`, `noise` có sẵn; thời điểm tính theo `ctx.currentTime` lúc mount logo, gọi là `T0`):
+
+| Âm | Mốc | Công thức |
+|---|---|---|
+| `logoTick` | T0 + k·0,7 với k = 0, 1, …, 6, đều < T0 + 4,5 (7 tiếng; 0,75 chỉ cho 6 tiếng) | `noise(0.03, 4500, 0.18, 'bandpass')` + `tone(2200, 0.04, 'square', 0.05)`; tiếng chẵn/lẻ lệch tông 2200/1900 Hz |
+| `logoImpact` | T0 + 0,6 (kết thúc pha (a)) | `tone(55, 1.4, 'sine', 0.7, 30)` + `noise(0.5, 180, 0.4, 'lowpass')` |
+| `logoBuzz` | T0 + 1,9 (LED bật lần đầu) | `tone(100, 0.6, 'sawtooth', 0.15)` qua amplitude 50 Hz (LFO gain) + `noise(0.6, 2500, 0.12, 'bandpass')`; tổng ≤ 0,7 s |
+| `logoEndHit` | ngay khi mount ở Ending_Screen | `tone(45, 3.5, 'sine', 0.8, 28)` + `noise(2.5, 120, 0.35, 'lowpass')` (đuôi ≥ 2 s) + chuông lệch tông: `tone(523, 3.0, 'triangle', 0.18)`, `tone(529, 3.0, 'triangle', 0.14)` (lệch +20 cent), `tone(1307, 2.0, 'sine', 0.06)` qua WaveShaper méo nhẹ |
+
+- Lên lịch bằng `setTimeout` theo từng mốc (không xếp trước vào WebAudio), mỗi lần kiểm `mode === 'intro'` và `handle` còn là handle hiện tại. Nhờ vậy bỏ qua trước mốc thì âm đó không phát (Req 28.11), mỗi âm phát đúng một lần.
+- `logoFade(sec)`: `logoBus.gain.setTargetAtTime(0, now, sec/4)` và `linearRampToValueAtTime(0, now + sec)`, hủy các timeout còn lại. Bỏ qua: 0,3 s; hết intro tự nhiên và rời Ending_Screen: 1,0 s (Req 28.7, 1.4, 28.12).
+- `sfx.ctx` null (init lỗi): mọi hàm logo là no-op, hoạt ảnh vẫn chạy đủ (Req 28.2, 1.8).
+- Không dùng `relay_click` hay `flicker_buzz` qua `micro.play`: `micro.play` không trả handle dừng nên không tắt dần được theo 28.7, 28.12. Không thêm file âm thanh, AUDIO CREDITS giữ nguyên (Req 28.14).
+
+#### 20.5 Debug (`debugBoot`)
+
+| Hash | Hành vi |
+|---|---|
+| `#logo=intro` | `debugBoot` trả `false` cho tham số này để `boot` gọi `showClickToStart()` (đi đủ trình tự Click → Intro → Warning → Start) |
+| `#logo=menu` | `showMainMenu()` ngay; audio khởi tạo theo `unlockAudio` ở thao tác đầu (Req 1.10) |
+| `#logo=end&kind=be1\|be2\|be3\|good` | gọi `finishEnding(kind)` trực tiếp (mặc định `be1`), bỏ hoạt cảnh |
+| `&logoimg=full` / `&logoimg=none` | truyền vào `loadLogoImages` để giả lập lỗi ảnh (Req 28.15) |
+
+`end=…` hiện có vẫn chạy `startEnding` rồi `finishEnding` có logo. Không có tham số thì không có tác dụng gì (Req 28.16, 1.11).
+
+#### 20.6 Text_Title_Fallback và lỗi
+
+- Không ảnh: `#screenLogo` chứa `.logoText` "OVERTIME" ở Start_Screen, Ending_Screen và lớp `#logoIntro`; Logo_Intro vẫn dài 5 s, bỏ qua được, có âm (Req 28.15).
+- Lỗi `getImageData` (canvas bị taint khi mở bằng `file://`): bắt lỗi, rơi về chế độ `full` (vẽ ảnh đầy đủ, không tách tay).
+- Ảnh hai file khác kích thước: coi như không có Logo_Nohands_Image (chế độ `full`), `console.warn` một lần.
+
+#### 20.7 Hiệu chỉnh `LOGO_GEOM` (script Node tạm, bắt buộc)
+
+Bị chặn cho tới khi người dùng thêm `logo_overtime.png` và `logo_overtime_nohands.png` vào `public/assets/textures/`. `node_modules` chỉ có fast-check, three, vite, nên không thêm thư viện:
+
+1. Script `tools/tmp_logo_calib.mjs`: decoder PNG tối thiểu (đọc chunk IHDR/IDAT, `zlib.inflateSync`, bỏ filter 0–4, hỗ trợ RGB/RGBA 8 bit, không interlace).
+2. Kiểm hai ảnh cùng kích thước 1024×576 (hoặc ghi tỉ lệ).
+3. Diff `max |Δ| > 24` → các vùng liên thông lớn nhất là ba bàn tay; in hộp bao (cộng lề 2 px) theo thứ tự x.
+4. `clipY` mỗi tay: dòng đầu tiên từ trên xuống trong cột của hộp mà Nohands có pixel chữ (sáng > ngưỡng) chiếm ≥ 30% bề ngang hộp.
+5. LED: tâm khối pixel có R > 180, G < 80, B < 80 lớn nhất ở nửa phải.
+6. Con mắt: tâm vùng tối nhất trong mặt đồng hồ bên trái (con ngươi), bán kính tròng mắt theo biên màu; bán kính mặt đồng hồ theo vòng tròn viền sáng.
+7. In `LOGO_GEOM` mới, chép vào `logo_anim.js`, chạy lại test Property 27–30, rồi xóa script.
+
+#### 20.8 Correctness Properties bổ sung
+
+Các property dưới đây kiểm `logo_anim.js` (thuần). Luồng DOM, layout và âm kiểm bằng ví dụ và kiểm thủ công.
+
+#### Property 27: Thứ tự pha và mốc Logo_Entrance (file `tests/prop-27-logo-entrance.test.mjs`)
+
+*For any* `t` ∈ [0, 10] và mọi `reduced`, `intro`: `alpha` không giảm trên [0; 4,5], bằng 1 trên [0,6; 4,5]; `eyeX = 0` ngoài [0,6; 1,8]; `led = 0` khi `t < 1,9` và `led > 0` tại một `t` nào đó trong [1,9; 2,0]; `rise = 0` khi `t ≤ 2,0`, không giảm, bằng 1 khi `t ≥ 2,8`; `finger = 0` khi `t ≤ 2,8`; `phase` đi đúng thứ tự `fade, eye, led, rise, settle, idle` (với `intro` thêm `out`, `done`). Với `intro`, `alpha(5,0) = 0`, `alpha` giảm trên [4,5; 5,0] và `LOGO_INTRO_DURATION` ∈ [4; 6]. Không có `intro` thì `alpha = 1` với mọi `t ≥ 0,6`. Gọi hai lần cùng đối số cho cùng kết quả.
+
+**Validates: Requirements 28.3, 28.6, 28.14, 22.6**
+
+#### Property 28: Con mắt trong mặt đồng hồ, bàn tay bị chữ che và ngón tay lệch pha (file `tests/prop-28-logo-geometry.test.mjs`)
+
+*For any* `t` ∈ [0, 10]: `|eyeX| ≤ 1` và `iris + |eyeX|·range ≤ face − 2`
+với `LOGO_GEOM` hiện hành; mọi `rise`, `finger` ∈ [0, 1]; với mỗi tay, `dy = (1 − rise)·(y1 − clipY + 4)` không tăng theo `t`, và khi `rise = 0` toàn bộ hộp sau dịch nằm dưới `clipY` (`y0 + dy ≥ clipY`), tức không pixel nào hiện; độ lệch ngón `finger·FINGER_AMP` ∈ [0; 8] px với `FINGER_AMP` ∈ [2; 8] và chu kỳ `FINGER_PERIOD` ∈ [0,6; 2]; khi `rise = 1` cổ tay có `dy = 0` (bám mép chữ, sai lệch so với Logo_Full_Image 0 ≤ 4 px). *For any* `t ≥ 3,0`, không có hai tay cùng có `finger ≥ 0,98` (lệch pha); trong mỗi chu kỳ 1,2 s mỗi tay đạt `finger ≥ 0,98` và `≤ 0,02` (biên độ đầy đủ).
+
+**Validates: Requirements 28.3, 28.4, 28.14, 22.6**
+
+#### Property 29: Giới hạn nhấp nháy của đèn LED (file `tests/prop-29-logo-led.test.mjs`)
+
+*For any* `t0` ∈ [1,9; 60] và cờ `lim` (`reduced` hoặc `intro`), lấy mẫu `led` mỗi 0,005 s trong cửa sổ [t0; t0 + 1]: số lần chuyển (đoạn đơn điệu nối mức thấp với mức cao) ≤ 3 khi `lim` sai và ≤ 1 khi `lim` đúng. Khi `lim` đúng: mỗi lần chuyển kéo dài ≥ 0,25 s, `max(led) − min(led)` trên toàn chu kỳ ≤ 0,5, và độ thay đổi giữa hai mẫu liên tiếp ≤ 0,5 · 0,005 / 0,25. Với `intro = true`, kết quả của `reduced = false` và `reduced = true` trùng nhau với mọi `t`. Khi `lim` sai, `led` lặp lại có chu kỳ (có bật và tắt trong mỗi cửa sổ 1 s sau `t` 1,9). Không phụ thuộc `reduced`, `alpha` là hàm của `t` duy nhất (không đổi độ sáng toàn logo theo LED).
+
+**Validates: Requirements 28.5, 28.3, 28.14, 22.6, 24.1, 24.4**
+
+#### Property 30: Lịch âm Logo_Intro (file `tests/prop-30-logo-sound-schedule.test.mjs`)
+
+Lịch âm là hàm thuần `logoSoundSchedule(skipAt)` trong `logo_anim.js` trả danh sách `{ id, t }` (mà `audio.js` thực thi bằng `setTimeout`). *For any* `skipAt` ∈ [0; 6] ∪ {∞}: mọi `logoTick` có `t < min(skipAt, 4,5)` và khoảng cách giữa hai tiếng liên tiếp bằng một hằng số trong [0,5; 1]; tiếng tick đầu ở `t = 0`; `logoImpact` xuất hiện đúng một lần ở `t` cách 0,6 không quá 0,1 khi `skipAt > 0,6`, và không xuất hiện khi `skipAt ≤ 0,6`; `logoBuzz` xuất hiện đúng một lần ở `t` cách thời điểm LED bật lần đầu (theo Property 27) không quá 0,1 khi `skipAt` lớn hơn mốc đó, và không xuất hiện trong trường hợp ngược lại; không có mục nào có `t ≥ skipAt`.
+
+**Validates: Requirements 28.11, 28.7, 28.14, 22.6**
+
+#### 20.9 Kế hoạch kiểm thử, file và rủi ro
+
+Property 27–30 dùng fast-check `numRuns: 100`, dòng đầu `// Feature: night-shift-horror, Property N: <tiêu đề>`, mỗi property một test.
+
+Test ví dụ mới (`tests/logo.test.mjs`, chỉ import `logo_anim.js`): mốc `phase` tại t = 0; 0,7; 1,85; 2,4; 2,9; 3,1; 4,6; 5,0; `logoState` với `t < 0` như `t = 0`; `logoSoundSchedule(Infinity)` có đúng 7 tick, 1 impact, 1 buzz. Phần DOM (`main.js`, `logo.js`) không có harness trong repo nên kiểm thủ công.
+
+Kiểm thủ công (chạy `npm run dev` trong terminal riêng):
+
+- `http://localhost:5173/` : Click_To_Start_Screen đen, chữ mờ dần lên xuống, không âm; click → logo hiện trong < 300 ms, tick đều, impact lúc chữ hiện rõ, rè điện khi LED bật; 5 s sau hiện Content_Warning_Screen, âm tắt dần; nhạc menu chỉ bắt đầu sau I UNDERSTAND.
+- Như trên nhưng nhấn phím Space để bắt đầu và giữ phím: intro không bị bỏ qua; nhả rồi nhấn lại: bỏ qua, âm tắt trong 0,3 s; nút I UNDERSTAND không bị kích hoạt bởi cú click bỏ qua.
+- Bỏ qua lúc t ≈ 0,3 s: không có impact, không có rè điện.
+- `http://localhost:5173/#logo=intro` : giống đường không tham số.
+- `http://localhost:5173/#logo=menu` : logo 50% bề ngang, tiêu đề chữ ẩn, đoạn giới thiệu và ba nút không chồng, không cuộn ở 1280×720 và cửa sổ nhỏ; mở/đóng SETTINGS không chạy lại Entrance; CREDITS → BACK chạy lại Entrance; không âm logo, chỉ `menu_sleep`.
+- `#logo=menu` với Reduced flashing bật trong SETTINGS: LED mờ lên xuống chậm, biên độ nhỏ.
+- `#logo=end&kind=be1`, `be2`, `be3`, `good` : logo 40% ở trên, tiêu đề và nút ở dưới không bị che; cú đập trầm và chuông méo đúng một lần; bấm MAIN MENU → đuôi âm tắt trong 1 s.
+- `#end=be1` : logo chỉ hiện sau hoạt cảnh.
+- `#logo=menu&logoimg=full` : ảnh đủ ba tay, mắt và LED chạy, tay không nhô lên; `#logo=intro&logoimg=none` : chữ "OVERTIME" ở intro, menu và ending, intro vẫn 5 s có âm.
+- Kiểm bằng mắt tại t ≥ 3 s: bàn tay trùng vị trí ảnh gốc, không viền hở ở chỗ nối dải ngón, con ngươi không ra ngoài mặt đồng hồ.
+
+File sửa:
+
+| File | Mục |
+|---|---|
+| `src/logo_anim.js` | mới: `LOGO_GEOM`, `LOGO_T`, `LOGO_INTRO_DURATION`, `logoState`, `ledLevel`, `logoSoundSchedule` (20.1, 20.8) |
+| `src/logo.js` | mới: `loadLogoImages`, `mountLogo`, `unmountLogo`, cắt tay, vẽ mắt và LED, Text_Title_Fallback (20.2, 20.6) |
+| `src/main.js` | 20.3 mode `click`/`intro`, `showClickToStart`, `startLogoIntro`, `endIntro`, chặn 250 ms trên Content_Warning_Screen, điều kiện `unlockAudio`, mount/unmount logo ở `showMainMenu`, `finishEnding`, `showScreen`; 20.5 debug `logo`, `kind`, `logoimg` |
+| `src/audio.js` | 20.4 `logoBus`, `logoTick`, `logoImpact`, `logoBuzz`, `logoEndHit`, `logoIntroStart`, `logoFade`, ROUTE `'logo'` |
+| `index.html` | `<title>OVERTIME</title>`, `#screenLogo`, `#clickStart`, `#logoIntro` |
+| `style.css` | 20.2 kích thước logo, `.menu`, `.ending`, `#clickStart` + `@keyframes clickPulse`, `.logoText` |
+| `public/assets/textures/logo_overtime.png`, `logo_overtime_nohands.png` | người dùng cung cấp |
+| `tests/prop-27-logo-entrance.test.mjs` … `tests/prop-30-logo-sound-schedule.test.mjs`, `tests/logo.test.mjs` | mới |
+| `src/music.js` | không đổi |
+
+Rủi ro:
+
+- `LOGO_GEOM` hiện chỉ là ước lượng. Trước khi chạy script 20.7, bàn tay có thể bị cắt lệch hoặc lộ dưới mép chữ. Không bật chế độ `layered` khi chưa hiệu chỉnh: nếu script chưa chạy, để cờ `LOGO_GEOM.calibrated = false` và `logo.js` dùng chế độ `full`.
+- Ngưỡng diff 24 có thể bắt cả nhiễu nén nếu Logo_Nohands_Image được xuất lại bằng trình sửa ảnh. Script in số pixel mỗi vùng; vùng lạ ngoài ba hộp thì tăng ngưỡng hoặc chỉ diff trong ba hộp.
+- Tô tròng trắng bằng một màu trung bình có thể lộ vết khi con ngươi dịch. Nếu thấy vết, giảm `range` xuống 7 px hoặc tô bằng gradient lấy mẫu hai bên.
+- Bố cục menu có logo 360u có thể tràn khi đoạn giới thiệu dài. Phương án dự phòng là logo 576u (45%), vẫn trong khoảng 40–60%.
+- Trình duyệt có thể đưa `click` của cú bỏ qua tới nút I UNDERSTAND nếu dựng màn quá nhanh; khoảng chặn 250 ms xử lý việc này, cần kiểm trên thiết bị cảm ứng (`touchend` → `click` trễ ~300 ms ở một số trình duyệt). Nếu vẫn lọt, tăng lên 400 ms.

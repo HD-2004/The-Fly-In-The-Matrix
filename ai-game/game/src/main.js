@@ -17,6 +17,7 @@ import { TRACKS } from './audio_tracks.js';
 import { ENDINGS, drawEnding } from './endings.js';
 import { NOTEBOOK_PAGES } from './notebook.js';
 import { STAFF_PHOTOS, resolveStaffPhoto, nightReveal } from './story.js';
+import { loadLogoImages, mountLogo, unmountLogo } from './logo.js';
 
 const $ = (s) => document.querySelector(s);
 const stage = $('#stage');
@@ -73,8 +74,8 @@ function unlockAudio() {
 }
 // Lớp âm camera theo trạng thái phá: 'dead4' khi CAM4_Destroyed, 'dead1' khi CAM1_Destroyed (Req 26.9).
 function camMusic(cam) { music.setCamera(cam, !!game.cam4?.destroyed, !!game.cam1?.destroyed); }
-// Màn cảnh báo nội dung hứa chưa có âm thanh: chỉ mở khóa khi đã qua màn đó.
-['pointerdown', 'keydown', 'touchend'].forEach((ev) => window.addEventListener(ev, () => { if (sfx.ctx || mode !== 'warning') unlockAudio(); }, { passive: true }));
+// Click_To_Start tự init audio trong handler riêng; Logo_Intro và Content_Warning không được tự bật nhạc menu (design 20.3).
+['pointerdown', 'keydown', 'touchend'].forEach((ev) => window.addEventListener(ev, () => { if (sfx.ctx || !['click', 'intro', 'warning'].includes(mode)) unlockAudio(); }, { passive: true }));
 const game = new Game();
 // Cài đặt người chơi (âm lượng 0–100, giảm chớp sáng). Task 8.3/8.4 sẽ dùng và lưu lại.
 const settings = { volume: 70, reducedFlash: false };
@@ -84,6 +85,7 @@ function setReducedFlash(on) {
   settings.reducedFlash = !!on;
   document.body.classList.toggle('reduced-flash', settings.reducedFlash);
   setRoamReducedFlash(settings.reducedFlash); // Req 15.27: đèn Approach_Step chỉ tối một nửa
+  logoHandle?.setReduced(settings.reducedFlash); // logo đang hiện: đổi giới hạn LED ngay, không chạy lại Entrance (design 20.3)
 }
 
 // ---------- Nạp ảnh (vẽ bằng code, có thể bị PNG trong public/assets thay thế) ----------
@@ -196,7 +198,8 @@ const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const fx = { noise: 0, flash: 0, red: 0, shake: 0 };
 
 // ---------- Trạng thái giao diện ----------
-let mode = 'warning'; // warning | title | room | rear | monitor | ending | screen
+let mode = 'click'; // click | intro | warning | title | room | rear | monitor | ending | screen
+let introPlayed = false, logoHandle = null, warnArmedAt = 0; // Logo_Intro chỉ một lần mỗi lần tải trang (Req 28.8)
 let activeCam = 1;
 let camX = 0, camXTarget = 0;
 const mouse = { nx: 0, ny: 0, px: 0, py: 0 };
@@ -218,6 +221,8 @@ function show(el, on) { el.classList.toggle('hidden', !on); }
 
 function setMode(m) {
   if (mode === 'monitor' && m !== 'monitor') { resetView(); sfx.setCameraAmbience?.(null); music.setCamera(null); } // Req 4.15; Phase 7.2: rời CCTV -> về nền phòng bảo vệ thật
+  if (mode === 'ending' && m !== 'ending') sfx.logoFade(1.0); // rời Ending_Screen: cú đánh kết tắt dần (Req 28.12)
+  if (m !== 'title' && m !== 'ending') { unmountLogo(logoHandle); logoHandle = null; $('#screen').classList.remove('menu', 'ending'); }
   mode = m;
   show(hud, ['room', 'rear', 'monitor'].includes(m));
   show(roomUI, m === 'room' || m === 'rear');
@@ -238,6 +243,7 @@ function toast(msg, ms = 2400) {
 
 function showScreen({ title, text = '', buttons = [], glitch = false, overlay = false }) {
   const s = $('#screen');
+  unmountLogo(logoHandle); logoHandle = null; s.classList.remove('menu', 'ending'); // logo do người gọi mount lại (design 20.3)
   $('#screenTitle').textContent = title;
   $('#screenTitle').classList.toggle('glitch', glitch);
   $('#screenText').textContent = text;
@@ -245,7 +251,8 @@ function showScreen({ title, text = '', buttons = [], glitch = false, overlay = 
   for (const b of buttons) {
     const el = document.createElement('button');
     el.className = 'btn'; el.textContent = b.label;
-    el.onclick = () => { sfx.click(); b.onClick(); };
+    el.onclick = (ev) => { if (b.guard && !b.guard(ev)) return; sfx.click(); b.onClick(); };
+    if (b.guard) el.addEventListener('keydown', (ev) => { if (!b.guard(ev)) ev.preventDefault(); });
     box.appendChild(el);
   }
   s.classList.toggle('overlay', overlay);
@@ -480,8 +487,57 @@ function enterNight(n, retry = false) {
 
 // Content_Warning_Screen (Req 1.1–1.5): hiện trước Start_Screen. Chưa gọi sfx.init() nên không có âm thanh;
 // mode 'warning' không thuộc room/rear/monitor nên không có sét, và vòng lặp không render cảnh 3D.
+// Click_To_Start_Screen (Req 28.1, 28.2): thao tác đầu tiên khởi tạo audio rồi chạy Logo_Intro.
+function showClickToStart() {
+  setMode('click');
+  show($('#clickStart'), true);
+  const start = (e) => {
+    if (e.type === 'keydown' && e.repeat) return;
+    window.removeEventListener('pointerdown', start); window.removeEventListener('keydown', start);
+    sfx.init(); music.attach(); // chính thao tác này mở khóa audio (Req 1.7, 28.2)
+    startLogoIntro(e);
+  };
+  window.addEventListener('pointerdown', start); window.addEventListener('keydown', start);
+}
+
+let introListeners = null;
+function startLogoIntro(startEvent) { // Req 28.2, 28.6, 28.7, 28.11
+  if (introPlayed) return;
+  introPlayed = true;
+  setMode('intro');
+  show($('#clickStart'), false); show($('#logoIntro'), true);
+  // phím bắt đầu đang giữ không tính là bỏ qua cho tới khi nhả (keyup)
+  let heldKey = startEvent?.type === 'keydown' ? startEvent.code : null;
+  logoHandle = mountLogo($('#logoIntro'), { kind: 'intro', intro: true, reduced: settings.reducedFlash, onDone: () => endIntro(false) });
+  sfx.logoIntroStart(logoHandle);
+  const skip = (e) => {
+    if (e.type === 'keydown' && (e.repeat || (heldKey && e.code === heldKey))) return;
+    endIntro(true);
+  };
+  const keyup = (e) => { if (e.code === heldKey) heldKey = null; };
+  // listener thêm trong lúc sự kiện bắt đầu đang dispatch trên window không nhận chính sự kiện đó (DOM spec)
+  introListeners = { skip, keyup };
+  window.addEventListener('pointerdown', skip); window.addEventListener('keydown', skip); window.addEventListener('keyup', keyup);
+}
+
+function endIntro(skipped) {
+  if (mode !== 'intro') return; // chỉ một lần
+  if (introListeners) {
+    const { skip, keyup } = introListeners; introListeners = null;
+    window.removeEventListener('pointerdown', skip); window.removeEventListener('keydown', skip); window.removeEventListener('keyup', keyup);
+  }
+  unmountLogo(logoHandle); logoHandle = null;
+  show($('#logoIntro'), false);
+  sfx.logoFade(skipped ? 0.3 : 1.0); // Req 28.7, 1.4
+  showWarning(); // cùng tick
+}
+
+// "I UNDERSTAND" / "Reduced flashing": bỏ qua click sinh ra từ thao tác bỏ qua Logo_Intro (< 250 ms) và keydown lặp (Req 28.7).
+const warnReady = (ev) => !(ev?.type === 'keydown' && ev.repeat) && performance.now() - warnArmedAt >= 250;
+
 function showWarning() {
   setMode('warning');
+  warnArmedAt = performance.now();
   showScreen({
     title: 'CONTENT WARNING',
     text: 'This horror game contains:\n' +
@@ -494,12 +550,16 @@ function showWarning() {
       label: 'I UNDERSTAND',
       // cú click này mở khóa AudioContext (autoplay), để menu có nhạc
       onClick: () => { setReducedFlash($('#chkFlash')?.checked); sfx.init(); music.attach(); showMainMenu(); },
+      guard: warnReady,
     }],
   });
   const label = document.createElement('label');
   label.className = 'chk';
   const chk = document.createElement('input');
   chk.type = 'checkbox'; chk.id = 'chkFlash'; chk.checked = false;
+  // click bị chặn thì preventDefault để ô không đổi trạng thái; keydown lặp/sớm cũng bị chặn
+  chk.addEventListener('click', (ev) => { if (!warnReady(ev)) ev.preventDefault(); });
+  chk.addEventListener('keydown', (ev) => { if (!warnReady(ev)) ev.preventDefault(); });
   label.append(chk, ' Reduced flashing');
   $('#screenText').appendChild(label);
 }
@@ -508,10 +568,13 @@ function showMainMenu() {
   setMode('title');
   music.menu();
   showScreen({
-    title: 'NIGHT SHIFT OF TERROR',
+    title: '', // logo OVERTIME thay tiêu đề chữ (Req 28.9); không ảnh thì #screenLogo có Text_Title_Fallback
     text: 'You are Minh, the night guard of a museum where someone just went missing.\nWatch 5 cameras and report every anomaly.\nDo not report false alarms. Do not run out of time.',
     buttons: [{ label: 'START', onClick: startGame }, { label: 'SETTINGS', onClick: () => openSettings() }, { label: 'CREDITS', onClick: showCredits }],
   });
+  // mỗi lần vào Start_Screen mount lại nên Logo_Entrance chạy lại; không có âm logo (Req 28.9, 28.13)
+  $('#screen').classList.add('menu');
+  logoHandle = mountLogo($('#screenLogo'), { kind: 'menu', reduced: settings.reducedFlash });
 }
 
 // Ghi công âm nhạc bên thứ ba (asset-src/audio/licenses/THIRD_PARTY_AUDIO.md).
@@ -606,6 +669,10 @@ function finishEnding() {
     ? [{ label: 'PLAY AGAIN FROM NIGHT 1', onClick: startGame }, { label: 'MAIN MENU', onClick: () => { endAnim = null; showMainMenu(); } }]
     : [{ label: `RETRY NIGHT ${retry}`, onClick: () => { endAnim = null; beginNight(retry, true); } }, { label: 'MAIN MENU', onClick: () => { endAnim = null; showMainMenu(); } }];
   showScreen({ title: e.title, text: e.text, buttons, glitch: e.glitch, overlay: true });
+  // logo chỉ sau hoạt cảnh (frame loop gọi finishEnding một lần), cú đánh kết cùng lúc (Req 28.10, 28.12)
+  $('#screen').classList.add('ending');
+  logoHandle = mountLogo($('#screenLogo'), { kind, reduced: settings.reducedFlash });
+  sfx.logoEndHit();
 }
 
 // Painting_Woman ở Rear_View (Req 14.2, 14.5). Thời gian hoạt cảnh lấy từ game.painting.t,
@@ -1008,7 +1075,7 @@ function frame(now) {
     post.scale.setScalar(1.04);
   } else { post.position.set(0, 0, 0); post.rotation.z = 0; post.scale.setScalar(1); }
   if (mode !== 'ending' && cam5Dirty) { cams3d[5]?.catchReset?.(); cam5Dirty = false; end3d = false; }
-  if ((mode !== 'ending' || end3d) && mode !== 'warning') {
+  if ((mode !== 'ending' || end3d) && !['click', 'intro', 'warning'].includes(mode)) {
     const scene = mode === 'monitor' || mode === 'ending' ? monScene : mode === 'rear' ? rearScene : roomScene;
     perf.gpuBegin();
     renderer.setRenderTarget(rt);
@@ -1107,6 +1174,21 @@ window.addEventListener('keydown', (e) => {
 function debugBoot() {
   const p = new URLSearchParams(location.hash.slice(1));
   if (![...p.keys()].length) return false;
+  // Logo OVERTIME (design 20.5): logo=intro đi đủ trình tự Click → Intro → Warning → Start;
+  // logo=menu vào Start_Screen ngay; logo=end&kind=be1|be2|be3|good hiện Ending_Screen ngay (bỏ hoạt cảnh).
+  // logoimg=full|none chỉ đổi loadLogoImages ở boot, không tự vào chế độ thử nhanh.
+  const logo = p.get('logo');
+  if (logo === 'intro') return false;
+  if (logo === 'menu') { showMainMenu(); return true; }
+  if (logo === 'end') {
+    const kind = ['be1', 'be2', 'be3', 'good'].includes(p.get('kind')) ? p.get('kind') : 'be1';
+    setMode('ending'); show($('#endCanvas'), false); // không có hoạt cảnh phía sau
+    endAnim = { kind, t: ENDINGS[kind].duration, shown: true, retry: Number(p.get('night') || 1), sfxDone: true, flashed: true, hold: true };
+    finishEnding();
+    endAnim = null; // frame loop không vẽ/phát hoạt cảnh (video be1/good) phía sau Ending_Screen
+    return true;
+  }
+  if ([...p.keys()].every((k) => k === 'logoimg')) return false;
   const night = Number(p.get('night') || 1);
   if (p.get('end')) { startEnding(p.get('end'), night); endAnim.t = Number(p.get('t') || 0); endAnim.hold = p.get('hold') === '1'; return true; }
   game.newGame();
@@ -1224,6 +1306,10 @@ function debugBoot() {
 
 window.__game = { game, sfx, fx, settings, setReducedFlash, openSettings, closeSettings, pause, resume, get mode() { return mode; }, get paused() { return paused; } };
 
-if (!debugBoot()) showWarning();
+// logoimg=full|none giả lập thiếu ảnh (Req 28.15); không có tham số thì 'auto'
+const debugLogoImg = ['full', 'none'].includes(new URLSearchParams(location.hash.slice(1)).get('logoimg'))
+  ? new URLSearchParams(location.hash.slice(1)).get('logoimg') : 'auto';
+loadLogoImages(debugLogoImg);
+if (!debugBoot()) showClickToStart();
 requestAnimationFrame(frame);
 

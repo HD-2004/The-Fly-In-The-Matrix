@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Night Shift of Terror</title>
+  <title>OVERTIME</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&display=swap" rel="stylesheet">
@@ -55,6 +55,7 @@
 
     <!-- Màn hình tiêu đề / đêm / kết thúc -->
     <div id="screen" class="hidden">
+      <div id="screenLogo"></div>
       <div id="screenTitle"></div>
       <div id="screenText"></div>
       <div id="screenButtons"></div>
@@ -85,6 +86,9 @@
         <div class="nav"><button id="setClose" type="button" class="btn small close">Close</button></div>
       </div>
     </div>
+    <!-- Click_To_Start_Screen và Logo_Intro (Req 28.1, 28.2): lớp phủ trên #screen, dưới #fade -->
+    <div id="clickStart" class="hidden"><span>CLICK TO START</span></div>
+    <div id="logoIntro" class="hidden"></div>
     <div id="fade" class="hidden"></div>
   </div>
   <script type="module" src="/src/main.js"></script>

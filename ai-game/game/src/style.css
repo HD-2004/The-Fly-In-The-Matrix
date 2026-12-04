@@ -110,7 +110,30 @@ body { display: flex; align-items: center; justify-content: center; }
 #screen.pause { background: rgba(0,0,0,.72); }
 #screen.pause #screenButtons { flex-direction: column; align-items: stretch; min-width: calc(320 * var(--u)); }
 
-#fade { position: absolute; inset: 0; background: #000; pointer-events: none; opacity: 0; transition: opacity .5s; }
+/* Logo OVERTIME (design 20.2, Req 1.6, 17.9, 28.9, 28.10, 28.15) */
+#screenLogo { width: calc(640 * var(--u)); aspect-ratio: 1344 / 756; flex-shrink: 0; position: relative; margin-bottom: calc(12 * var(--u)); }
+#screenLogo:empty { display: none; }
+#screen.ending #screenLogo { width: calc(512 * var(--u)); }
+#screen.menu #screenTitle { display: none; }
+#screen.overlay.ending { justify-content: space-between; }
+#screen.overlay.ending #screenLogo { margin-bottom: auto; } /* logo ở đỉnh, tiêu đề + chữ + nút dồn xuống đáy */
+#stage #screenLogo canvas { position: static; display: block; width: 100%; height: 100%; }
+#screenLogo .logoText { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.logoText { font-size: calc(54 * var(--u)); color: var(--red-hot); letter-spacing: 4px; text-shadow: 0 0 calc(18 * var(--u)) var(--red); }
+
+/* Click_To_Start_Screen (Req 28.1): mờ dần chu kỳ 2,4 s, không bật/tắt đột ngột */
+#clickStart {
+  position: absolute; inset: 0; z-index: 20; background: #000; display: flex; align-items: center; justify-content: center;
+  font-size: calc(28 * var(--u)); letter-spacing: 4px; color: #c8c8c4; cursor: pointer;
+}
+#clickStart span { animation: clickPulse 2.4s ease-in-out infinite; } /* chỉ chữ mờ dần, nền đen giữ nguyên */
+@keyframes clickPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+
+/* Logo_Intro: lớp phủ đen toàn khung, trên #screen, dưới #fade */
+#logoIntro { position: absolute; inset: 0; z-index: 20; background: #000; display: flex; align-items: center; justify-content: center; }
+#stage #logoIntro canvas { position: static; display: block; width: calc(640 * var(--u)); height: calc(640 * 756 / 1344 * var(--u)); }
+
+#fade { position: absolute; inset: 0; z-index: 30; background: #000; pointer-events: none; opacity: 0; transition: opacity .5s; }
 #fade.on { opacity: 1; }
 
 /* Settings_Menu */

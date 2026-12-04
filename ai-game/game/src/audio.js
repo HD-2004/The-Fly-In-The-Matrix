@@ -1,4 +1,5 @@
 // Âm thanh tổng hợp bằng WebAudio, không cần file âm thanh.
+import { logoSoundSchedule } from './logo_anim.js';
 // Mức gain gốc cho lớp ambience theo camera. Hạ từ 0,16 xuống 0,1 theo nguyên tắc thiết kế horror
 // chung (dynamic budget: phần lớn thời gian phải đủ yên tĩnh để 1 tiếng động nhỏ cũng đáng chú ý,
 // và biên độ giữa "yên tĩnh nhất" và "jumpscare" phải lớn để tạo contrast).
@@ -10,6 +11,7 @@ const ROUTE = {
   stinger: 'jumpscare', jumpscare: 'jumpscare', scream: 'jumpscare',
   smash: 'entity', lensHit: 'entity', creak: 'entity', scrape: 'entity', chairFall: 'entity', waxCrack: 'entity', canvasStretch: 'entity',
   waxStep: 'cctv', statueGlitch: 'cctv', jointClick: 'entity', thunder: 'environment',
+  logoTick: 'logo', logoImpact: 'logo', logoBuzz: 'logo', logoEndHit: 'logo', // 'logo' = this.logoBus → bus ui (design 20.4)
 };
 
 export class Sfx {
@@ -28,6 +30,7 @@ export class Sfx {
       this.bus.jumpscare.gain.value = this.jumpscareScale ?? 1;
       this.master = this.bus.entity; // nơi mặc định của tone()/noise() (các lệnh hẹn giờ setTimeout bên trong hàm)
       this.envGain = this.ctx.createGain(); this.envGain.connect(this.bus.environment); // tiếng phòng tổng hợp, để im lặng động dìm được
+      this.logoBus = this.ctx.createGain(); this.logoBus.connect(this.bus.ui); // âm logo (20.4), thay mới mỗi intro/ending
       this._noiseBuf = this._makeNoise(2);
       this._ambient();
       this._route();
@@ -63,7 +66,7 @@ export class Sfx {
     for (const [name, bus] of Object.entries(ROUTE)) {
       const fn = Sfx.prototype[name];
       if (!fn || Object.prototype.hasOwnProperty.call(this, name)) continue;
-      this[name] = (...a) => { const prev = this._dest; this._dest = this.bus[bus]; try { return fn.apply(this, a); } finally { this._dest = prev; } };
+      this[name] = (...a) => { const prev = this._dest; this._dest = bus === 'logo' ? this.logoBus : this.bus[bus]; try { return fn.apply(this, a); } finally { this._dest = prev; } };
     }
   }
 
@@ -228,6 +231,113 @@ export class Sfx {
   }
   // Bàn tay ma-nơ-canh đập vào ống kính CAM 1 (Cam1_Smash): thịch trầm + nhiễu ngắn.
   lensHit() { this.tone(70, 0.25, 'sine', 0.35, 45); this.noise(0.12, 500, 0.4, 'lowpass'); }
+
+  // ---------- Âm logo OVERTIME (design 20.4, Req 28.7, 28.11, 28.12, 28.14) ----------
+  // API cho main.js (mọi hàm là no-op khi this.ctx null):
+  //   sfx.logoIntroStart(handle)  gọi ngay sau mountLogo(..., { intro: true }). Tạo logoBus mới, lên lịch
+  //       logoTick/logoImpact/logoBuzz bằng setTimeout theo logoSoundSchedule() (logo_anim.js).
+  //       `handle`: object bất kỳ (vd. kết quả mountLogo). Mỗi timeout chỉ phát khi handle vẫn là handle
+  //       hiện hành của sfx (chưa có logoIntroStart/logoEndHit/logoFade khác) và `handle.alive !== false`
+  //       (nên cho alive = false hoặc getter trả false khi unmount / mode rời 'intro').
+  //       Tùy chọn `handle.t0`: mốc mount theo performance.now() (ms); nếu có, lịch tính từ mốc đó.
+  //   sfx.logoEndHit()            gọi cùng lúc mount logo ở Ending_Screen; tạo logoBus mới, phát cú đánh kết.
+  //   sfx.logoFade(sec)           tắt dần logoBus về 0 trong `sec` giây (bỏ qua 0,3; hết intro / rời ending 1,0),
+  //       hủy các timeout còn lại, ngắt logoBus đó sau khi tắt.
+  // logoTick(k), logoImpact(), logoBuzz() chỉ dùng nội bộ (route 'logo' → this.logoBus → bus ui).
+  _logoTimers = [];
+  _logoHandle = null;
+
+  _clearLogoTimers() { this._logoTimers.forEach((id) => clearTimeout(id)); this._logoTimers = []; }
+
+  // Tắt dần bus logo hiện tại rồi ngắt; tạo bus mới nếu fresh. Không bật lại đuôi của lần trước.
+  _retireLogoBus(sec) {
+    const b = this.logoBus, c = this.ctx;
+    if (!b || !c) return;
+    const t = c.currentTime, s = Math.max(0.01, sec);
+    try { b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.setTargetAtTime(0, t, s / 4); b.gain.linearRampToValueAtTime(0, t + s); } catch { /* bỏ qua */ }
+    setTimeout(() => { try { b.disconnect(); } catch { /* bỏ qua */ } }, (s + 0.1) * 1000);
+  }
+
+  _freshLogoBus() {
+    this._clearLogoTimers();
+    this._retireLogoBus(0.05);
+    this.logoBus = this.ctx.createGain(); this.logoBus.connect(this.bus.ui);
+  }
+
+  logoIntroStart(handle) {
+    if (!this.ctx || !this.bus) return;
+    try {
+      this._freshLogoBus();
+      this._logoHandle = handle;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const elapsed = handle && typeof handle.t0 === 'number' ? Math.max(0, (now - handle.t0) / 1000) : 0;
+      let tick = 0;
+      for (const { id, t } of logoSoundSchedule()) {
+        const k = id === 'logoTick' ? tick++ : 0;
+        const tid = setTimeout(() => {
+          if (!this.ctx || this._logoHandle !== handle || (handle && handle.alive === false)) return;
+          try { if (id === 'logoTick') this.logoTick(k); else this[id](); } catch { /* bỏ qua */ }
+        }, Math.max(0, t - elapsed) * 1000);
+        this._logoTimers.push(tid);
+      }
+    } catch (e) { console.warn('logoIntroStart failed', e); }
+  }
+
+  logoFade(sec = 1.0) {
+    this._clearLogoTimers();
+    this._logoHandle = null;
+    if (!this.ctx) return;
+    this._retireLogoBus(sec);
+  }
+
+  // Tiếng tích tắc đồng hồ chấm công; chẵn/lẻ lệch tông.
+  logoTick(k = 0) {
+    if (!this.ctx) return;
+    this.noise(0.03, 4500, 0.18, 'bandpass');
+    this.tone(k % 2 ? 1900 : 2200, 0.04, 'square', 0.05);
+  }
+
+  logoImpact() {
+    if (!this.ctx) return;
+    this.tone(55, 1.4, 'sine', 0.7, 30);
+    this.noise(0.5, 180, 0.4, 'lowpass');
+  }
+
+  // Tiếng rè đèn LED: sawtooth 100 Hz điều biên 50 Hz + noise; tổng ≤ 0,7 s.
+  logoBuzz() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, base = this._dest || this.logoBus;
+    const am = c.createGain(); am.gain.value = 0.5; am.connect(base);
+    const lfo = c.createOscillator(), lg = c.createGain();
+    lfo.type = 'square'; lfo.frequency.value = 50; lg.gain.value = 0.5;
+    lfo.connect(lg).connect(am.gain); lfo.start(t); lfo.stop(t + 0.65);
+    const prev = this._dest;
+    this._dest = am;
+    try { this.tone(100, 0.6, 'sawtooth', 0.15); } finally { this._dest = prev; }
+    this.noise(0.6, 2500, 0.12, 'bandpass');
+    setTimeout(() => { try { am.disconnect(); lg.disconnect(); } catch { /* bỏ qua */ } }, 900);
+  }
+
+  // Cú đánh kết ở Ending_Screen: trầm + đuôi noise ≥ 2 s + chuông lệch tông, bồi âm qua WaveShaper méo nhẹ.
+  logoEndHit() {
+    if (!this.ctx || !this.bus) return;
+    this._freshLogoBus();
+    this._logoHandle = null;
+    const c = this.ctx, prev = this._dest;
+    this._dest = this.logoBus;
+    try {
+      this.tone(45, 3.5, 'sine', 0.8, 28);
+      this.noise(2.5, 120, 0.35, 'lowpass');
+      this.tone(523, 3.0, 'triangle', 0.18);
+      this.tone(529, 3.0, 'triangle', 0.14); // +20 cent
+      const ws = c.createWaveShaper(), n = 256, curve = new Float32Array(n);
+      for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(2 * x) / Math.tanh(2); }
+      ws.curve = curve; ws.connect(this.logoBus);
+      this._dest = ws;
+      this.tone(1307, 2.0, 'sine', 0.06);
+      setTimeout(() => { try { ws.disconnect(); } catch { /* bỏ qua */ } }, 2300);
+    } finally { this._dest = prev; }
+  }
   win() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.3, 'triangle', 0.18), i * 150)); }
 
   // ---------- Lớp âm nền theo camera (New GAME Fix.md Phase 7.2) ----------
