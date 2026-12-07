@@ -1,10 +1,10 @@
-# KỊCH BẢN GAME KINH DỊ: CA TRỰC ĐÊM KINH HOÀNG
+# KỊCH BẢN GAME OVERTIME
 
 ## I. TỔNG QUAN VÀ THÔNG SỐ
 
 ### 1. Thông tin game
 
-- **Tên game:** Ca Trực Đêm Kinh Hoàng (Night Shift of Horror)
+- **Tên game:** OVERTIME
 - **Thể loại:** Point & Click, Security Camera Survival Horror, FNaF-style + Anomaly Detection
 - **Góc nhìn:** Góc nhìn thứ nhất (First-person) trong phòng bảo vệ.
 - **Phong cách hình ảnh:** Đỏ u tối (`#8B0000`), Đen tuyền (`#0A0A0A`), Xanh rêu y khoa (`#2E4033`), hiệu ứng CRT scanline, nhiễu sóng (static noise), rung lắc camera.
