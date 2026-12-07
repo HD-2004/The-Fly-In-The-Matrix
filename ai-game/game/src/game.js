@@ -11,18 +11,24 @@ export const NIGHTS = [
 export const NIGHT_TIME = 300; // giữ để code cũ không vỡ; code mới dùng cfg.duration
 export const CLOCK_SPAN = 21600; // 6 giờ trong game
 export const CAM5_DEADLINE = 10; // Req 13.4
-export const CAM3_DEADLINE = 20; // Req 14.1
+export const CAM3_DEADLINE = 20; // giữ export để tương thích; code mới dùng CAM3_DEADLINES[night]
+export const CAM3_DEADLINES = { 1: 25, 2: 22, 3: 20 }; // CAM3_DEADLINE theo Night, mọi Night (Req 14.1)
 export const CAM4_DEADLINE = 15; // Req 15.1
 export const CAM1_DEADLINE = 15; // Req 26.1: Watch_Time CAM 1 gốc (Đêm 1–2) trước Cam1_Smash
 export const CAM1_SMASH = 1.5; // Req 26.1: thời lượng hoạt cảnh đập CAM 1, Night_Timer vẫn chạy
 export const WATCH_DEADLINE = 5; // Req 26.25: Watch_Time tối đa trên một Anomaly
 // CAM 1 hidden (Cam1_Mode 'hidden'): 8 Garden_Spot [x, z] tương ứng bush 0..7 (Req 26.18).
 export const GARDEN_SPOTS = [[-1.0, 0.2], [0.8, -1.8], [2.6, 0.6], [4.2, -2.4], [5.6, 0.0], [3.0, -4.8], [7.6, -3.6], [-0.4, -4.0]];
-// Luật hạn chót Đêm 3: camera → giây.
-const NIGHT3_DEADLINES = { 5: CAM5_DEADLINE, 3: CAM3_DEADLINE, 4: CAM4_DEADLINE };
-const NIGHT3_ORDER = [5, 3, 4];
-export const PAINTING_PENALTY = 15;
-export const PAINTING_EVENT = 3.0; // thời lượng jumpscare Painting_Woman, Night_Timer vẫn chạy
+// Luật hạn chót riêng Đêm 3: camera → giây. CAM 3 dùng CAM3_DEADLINES ở mọi Night (applyCam3Rule).
+const NIGHT3_DEADLINES = { 5: CAM5_DEADLINE, 4: CAM4_DEADLINE };
+const NIGHT3_ORDER = [5, 4];
+export const PAINTING_PENALTY = 15; // khoản trừ Night_Timer sau Ghost_Jumpscare (Req 29.13)
+export const PAINTING_EVENT = 4; // thời lượng Ghost_Jumpscare (4 giây), Night_Timer vẫn chạy
+// Ghost_Visit (Req 29): ma nữ ghé cửa phòng bảo vệ khi Player mắc lỗi ở CAM 3.
+export const GHOST_WARNING = 6; // thời lượng tối đa Ghost_Warning (Req 29.5, 29.11)
+export const GHOST_MIN_GAP = 20; // Ghost_Cooldown tối thiểu giữa hai Ghost_Visit (Req 29.2)
+// Không bắt đầu Ghost_Visit khi Night_Timer còn dưới GHOST_TAIL = 6 + 4 = 10 giây (Req 29.4).
+export const GHOST_TAIL = GHOST_WARNING + PAINTING_EVENT;
 export const CAM4_TURN = 1.5; // cảnh quay đầu + phá CAM 4, Night_Timer vẫn chạy
 export const CAM4_OUTAGE = 60;
 export const ROAM_MIN = 10, ROAM_MAX = 20, ROAM_DURATION = 5, ROAM_RETRY = 3;
@@ -87,8 +93,10 @@ export const VISIBLE_MIN = 0.5;
 export const REPORT_MIN_AGE = 0.5; // = tuổi lúc Visibility lần đầu đạt VISIBLE_MIN
 
 export class Game {
-  constructor(rng = Math.random) {
+  // opts.ghostRng: nguồn ngẫu nhiên chọn Warning_Sign, gọi đúng 1 lần mỗi Ghost_Warning (mặc định this.rng).
+  constructor(rng = Math.random, opts = {}) {
     this.rng = rng;
+    this.ghostRng = opts?.ghostRng ?? rng;
     this.emit = () => {};
     this.newGame();
   }
@@ -107,7 +115,23 @@ export class Game {
     this.night = 0;
     this.status = 'idle';
     this.paused = false;
+    this.ghost = null;
+    this.pending = null;
+    this.cooldown = Infinity;
+    this.facingRear = false;
   }
+
+  // Dọn Ghost_Visit khi Night kết thúc/thử lại/rời Night (Req 29.17, 14.12): không hình phạt, không phát ghost_*.
+  clearGhost() {
+    this.removeCam3Painting();
+    this.ghost = null;
+    this.pending = null;
+    this.cooldown = Infinity;
+    this.facingRear = false;
+  }
+
+  // main.js báo Facing_Rear (Rear_View hoặc đang quay ra sau). Gọi được ở mọi trạng thái, không phát sự kiện.
+  setFacingRear(v) { this.facingRear = !!v; }
 
   get cfg() { return NIGHTS[this.night - 1]; }
 
@@ -127,6 +151,7 @@ export class Game {
       this.cam1Mode = 'hidden';
       this.hiddenSinceNight = this.night + 1;
     }
+    this.clearGhost();
     this.loseArmedBrains();
     this.emit('won', { night: this.night });
   }
@@ -134,7 +159,7 @@ export class Game {
   lose() {
     this.timeLeft = Math.max(0, this.timeLeft);
     this.status = 'lost';
-    this.painting = null; // hủy Painting_Woman đang phát (Night kết thúc vì lý do khác)
+    this.clearGhost(); // hủy Ghost_Visit/Pending_Ghost đang có (Req 29.17)
     this.loseArmedBrains();
     this.emit('lost', { night: this.night, reason: this.endReason ?? null });
   }
@@ -176,7 +201,10 @@ export class Game {
     this.turnT = 0; // thời gian của cảnh Wax_Figure quay đầu ở CAM 4
     this.roam = null;
     this.passer = null; // Passing_Shadow (Req 27)
-    this.painting = null;
+    this.ghost = null; // Ghost_Visit đang chạy (Req 29)
+    this.pending = null; // Pending_Ghost (Req 29.2, 29.3)
+    this.cooldown = Infinity; // Ghost_Cooldown: lượt đầu của Night không phải chờ
+    this.facingRear = false;
     this.endReason = null;
     this.watching = null;
     this.paused = false; // main.js đặt khi Pause_Menu mở (Req 20.1–20.3)
@@ -231,13 +259,11 @@ export class Game {
     this.timeLeft -= dt;
     if (this.paralysis > 0) this.paralysis = Math.max(0, this.paralysis - dt);
 
-    // Painting_Woman: Night_Timer vẫn chạy (Req 14.2). Chạy sau khi trừ dt để `before` trong
-    // finishPainting là giá trị đúng lúc trừ 15 giây; nếu dt đã đưa timeLeft về 0 thì đây là
-    // hết giờ thông thường (Bad_Ending_2), để checkEnd xử lý.
-    if (this.painting && this.timeLeft > 0) {
-      this.painting.t += dt;
-      if (this.painting.t >= PAINTING_EVENT && this.finishPainting()) return;
-    }
+    // Ghost_Cooldown: giây chơi kể từ Ghost_Visit trước kết thúc; không tăng khi tạm dừng (Req 29.2, 29.16).
+    if (!this.ghost && this.cooldown !== Infinity) this.cooldown += dt;
+
+    // Ghost_Visit chạy TRƯỚC các deadline; Night_Timer vẫn chạy (Req 29.5, 29.10–29.13, 29.20).
+    if (this.tickGhost(dt)) return;
 
     // Wax_Figure quay đầu ở CAM 4 (Req 15.1, 15.2); Night_Timer vẫn chạy.
     if (this.anomalies.get(4)?.stage === 'cam4turn') {
@@ -315,15 +341,156 @@ export class Game {
 
     // Chạy sau Fly_Brain để Anomaly vừa bị bắt trong khung này không bị áp luật (Req 13.5).
     this.applyCam1Rule();
+    this.applyCam3Rule();
     if (this.applyNight3Deadlines()) return;
+
+    // Pending_Ghost bắt đầu ở lần update đầu tiên được phép (Req 29.2, 29.3, 29.4).
+    this.maybeStartPending();
 
     this.checkEnd();
   }
 
-  // Hạn chót (giây) nếu Anomaly đang chịu luật Đêm 3, ngược lại null.
+  // Hạn chót (giây) của Anomaly chưa bắt, chưa có stage: CAM 3 theo CAM3_DEADLINES ở mọi Night (Req 14.1, 6.7),
+  // CAM 5 và CAM 4 theo luật Đêm 3. Ngược lại null.
   night3Deadline(cam, a) {
-    if (this.night !== 3 || a.caught || a.stage != null) return null;
+    if (a.caught || a.stage != null) return null;
+    if (cam === 3) return CAM3_DEADLINES[this.night] ?? null;
+    if (this.night !== 3) return null;
     return NIGHT3_DEADLINES[cam] ?? null;
+  }
+
+  // Luật CAM 3 (mọi Night, Req 14.1): quá CAM3_DEADLINES[night] → stage 'painting' đúng 1 lần và Ghost_Trigger 'late'.
+  applyCam3Rule() {
+    if (this.status !== 'playing') return;
+    const a = this.anomalies.get(3);
+    if (!a || a.caught || a.stage != null) return;
+    const deadline = CAM3_DEADLINES[this.night];
+    if (deadline == null || a.age < deadline) return;
+    a.stage = 'painting';
+    this.trigger('late');
+  }
+
+  // Scare_Blocker (Req 29.3): hoạt cảnh khác đang chạy hoặc Night không còn chơi. `ghost` không nằm trong đây.
+  blocker() {
+    for (const a of this.anomalies.values()) {
+      if (a.stage === 'cam4turn' || a.stage === 'cam1smash') return true;
+    }
+    const ra = this.roam?.active;
+    if (ra && (ra.approach != null || ra.lunging != null)) return true;
+    return this.status !== 'playing';
+  }
+
+  // Ghost_Trigger (Req 29.1–29.4, 14.2, 14.14), src ∈ {'late','false'}; xét theo thứ tự (a)–(e) của design 21.3.
+  trigger(src) {
+    const late = src === 'late';
+    // (a) 'late' khi đang có Ghost_Visit: gắn vào, không reset t, không đổi sign (hình phạt tối đa 1 lần).
+    if (this.ghost && late) { this.ghost.cam3 = true; return; }
+    // (b) Đã có Pending_Ghost: gộp.
+    if (this.pending) {
+      if (late) { this.pending.source = 'late'; this.pending.cam3 = true; }
+      return;
+    }
+    if (!this.ghost && !this.blocker() && this.cooldown >= GHOST_MIN_GAP) {
+      // (c) Được phép.
+      if (this.timeLeft >= GHOST_TAIL) {
+        this.startGhost(src, late);
+        if (this.facingRear) this.toScare();
+        return;
+      }
+      // (d) Được phép nhưng còn dưới GHOST_TAIL (10 giây): bỏ lượt, không emit.
+      if (late) this.removeCam3Painting();
+      return;
+    }
+    // (e) Chưa được phép: vào hàng chờ.
+    this.pending = { source: src, cam3: late };
+  }
+
+  maybeStartPending() {
+    if (!this.pending || this.ghost || this.blocker() || this.cooldown < GHOST_MIN_GAP) return;
+    const p = this.pending;
+    this.pending = null;
+    if (this.timeLeft < GHOST_TAIL) {
+      if (p.cam3) this.removeCam3Painting();
+      return;
+    }
+    this.startGhost(p.source, p.cam3);
+    if (this.facingRear) this.toScare();
+  }
+
+  // Bắt đầu Ghost_Warning; ghostRng gọi đúng 1 lần (Req 29.5).
+  startGhost(src, cam3, forcedSign) {
+    const r = this.ghostRng();
+    const sign = forcedSign ?? (r < 0.5 ? 'laugh' : 'knock');
+    this.ghost = { phase: 'warning', t: 0, sign, source: src, cam3: !!cam3 };
+    this.emit('ghost_warning', { sign, source: src });
+  }
+
+  // Ghost_Warning → Ghost_Jumpscare (Req 29.10).
+  toScare() {
+    const g = this.ghost;
+    if (!g || g.phase !== 'warning') return;
+    this.emit('ghost_warning_end', { result: 'jumpscare' });
+    g.phase = 'scare';
+    g.t = 0;
+    this.emit('ghost_scare_start', {});
+  }
+
+  // Ma nữ bỏ đi sau Ghost_Warning, không hậu quả (Req 29.11, 14.5).
+  endVisit(result = 'leave') {
+    const g = this.ghost;
+    if (!g) return;
+    this.emit('ghost_warning_end', { result });
+    if (g.cam3) this.removeCam3Painting();
+    this.ghost = null;
+    this.cooldown = 0;
+  }
+
+  // Kết thúc Ghost_Jumpscare (Req 29.13, 14.4, 14.7, 17.7). Trả true nếu Night kết thúc.
+  finishScare() {
+    const g = this.ghost;
+    this.paralysis = PARALYSIS; // gán, không cộng dồn
+    const before = this.timeLeft;
+    this.timeLeft -= PAINTING_PENALTY; // không cộng vào cooldown
+    if (g?.cam3) this.removeCam3Painting();
+    let lost = false;
+    if (before > 0 && this.timeLeft <= 0 && this.reported < this.cfg.need) {
+      this.timeLeft = 0;
+      this.endReason = 'painting'; // Bad_Ending_3 ở mọi Night
+      this.lose(); // phát 'lost' trước 'ghost_scare_end'; lose() dọn ghost/pending/cooldown
+      lost = true;
+    } else {
+      this.ghost = null;
+      this.cooldown = 0;
+    }
+    this.emit('ghost_scare_end', { lost });
+    return lost;
+  }
+
+  // Xóa Anomaly CAM 3 stage 'painting'; không đổi Reported_Count, không False_Report (Req 14.5).
+  removeCam3Painting() {
+    if (this.anomalies?.get(3)?.stage === 'painting') this.anomalies.delete(3);
+  }
+
+  // Bước Ghost_Visit trong update (design 21.3). Trả true nếu Night kết thúc.
+  tickGhost(dt) {
+    const g = this.ghost;
+    if (!g) return false;
+    g.t += dt;
+    if (g.phase === 'warning') {
+      if (this.facingRear) this.toScare();
+      else if (g.t >= GHOST_WARNING) this.endVisit('leave');
+      return false;
+    }
+    // Hết giờ trước khoản trừ → checkEnd thua với endReason null (Req 29.20).
+    if (g.t >= PAINTING_EVENT && this.timeLeft > 0) return this.finishScare();
+    return false;
+  }
+
+  // Thử nhanh Ghost_Visit (Req 29.19), nguồn 'debug': bỏ qua hàng chờ, Scare_Blocker, cooldown và ngưỡng GHOST_TAIL (10 giây).
+  debugGhost(kind) {
+    if (this.status !== 'playing' || this.ghost) return;
+    this.startGhost('debug', false, kind === 'laugh' || kind === 'knock' ? kind : undefined);
+    if (kind === 'scare' || this.facingRear) this.toScare();
   }
 
   // Hạn chót (giây) của Anomaly: luật Đêm 3, hoặc luật CAM 1 gốc Đêm 1–2 (Req 26.2, 6.7). Không có hạn → null.
@@ -405,11 +572,6 @@ export class Game {
       if (cam === 5) {
         this.lose(); // endReason null → Bad_Ending_2 (Req 13.4)
         return true;
-      }
-      if (cam === 3) {
-        a.stage = 'painting';
-        this.painting = { t: 0, idx: a.variant?.a ?? 0 };
-        this.emit('painting_start', { idx: this.painting.idx });
       }
       if (cam === 4) {
         a.stage = 'cam4turn';
@@ -534,24 +696,6 @@ export class Game {
     }
   }
 
-  // Kết thúc Jumpscare Painting_Woman (Req 14.4, 14.6, 14.7). Trả true nếu Night kết thúc.
-  finishPainting() {
-    this.paralysis = PARALYSIS;
-    this.anomalies.delete(3);
-    const before = this.timeLeft;
-    this.timeLeft -= PAINTING_PENALTY;
-    let lost = false;
-    if (before > 0 && this.timeLeft <= 0 && this.reported < this.cfg.need) {
-      this.timeLeft = 0;
-      this.endReason = 'painting';
-      this.lose();
-      lost = true;
-    }
-    this.painting = null;
-    this.emit('painting_end', { lost });
-    return lost;
-  }
-
   checkEnd() {
     if (this.status !== 'playing') return true;
     if (this.reported >= this.cfg.need) {
@@ -570,7 +714,9 @@ export class Game {
   report(cam) {
     if (this.status !== 'playing') return { ok: false, reason: 'idle' };
     if (this.paused) return { ok: false, reason: 'paused' }; // Req 20.2
-    if (this.painting) return { ok: false, reason: 'busy' }; // Jumpscare đang phát, không phạt
+    if (this.ghost?.phase === 'scare') return { ok: false, reason: 'busy' }; // Ghost_Jumpscare, không phạt (Req 7.8, 29.12)
+    // CAM 3 stage 'painting' (kể cả khi trigger còn trong Pending_Ghost): không phạt (Req 14.10).
+    if (cam === 3 && this.anomalies.get(3)?.stage === 'painting') return { ok: false, reason: 'busy' };
     if (this.roam?.active?.lunging != null) return { ok: false, reason: 'busy' }; // Wax_Figure đang lao, không phạt
     if (cam === 1 && this.anomalies.get(1)?.stage === 'cam1smash') return { ok: false, reason: 'busy' }; // Req 26.7
     // Camera không hoạt động (CAM 5 Đêm 1–2, CAM4_Destroyed, CAM1_Destroyed): no-signal, không Paralysis (Req 7.4).
@@ -586,6 +732,7 @@ export class Game {
         this.roam.pending = { excluded: cam, retry: 0 };
         this.tryPlaceExtra();
       }
+      if (cam === 3) this.trigger('false'); // Req 7.9
       return { ok: false, reason: 'none' };
     }
     const a = this.anomalies.get(cam);
@@ -598,6 +745,7 @@ export class Game {
     }
     this.paralysis = PARALYSIS;
     this.emit('false_report', { cam });
+    if (cam === 3) this.trigger('false'); // Ghost_Trigger 'false' (Req 7.9)
     return { ok: false, reason: 'none' };
   }
 
@@ -660,9 +808,10 @@ export class Game {
       v: a ? (a.stage ? 1 : this.visOf(cam, a)) : 0,
       variant: a?.variant ?? null,
       stage: a?.stage ?? null,
-      stageT: cam === 4 ? this.turnT : (this.painting?.t ?? 0),
+      stageT: cam === 4 ? this.turnT : (this.ghost?.t ?? 0),
       roam: r && r.cam === cam ? { kind: r.kind, t: r.t, approach: r.approach, lunging: r.lunging } : null,
-      paintingGone: cam === 3 && this.painting ? this.painting.idx : null,
+      // Bức bị ảnh hưởng chính (Req 14.1) biến mất khi CAM 3 ở stage 'painting', kể cả khi trigger đang chờ.
+      paintingGone: cam === 3 && a?.stage === 'painting' ? (a.variant?.a ?? 0) : null,
     };
   }
 }

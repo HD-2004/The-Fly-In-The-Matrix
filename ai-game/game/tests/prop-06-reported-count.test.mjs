@@ -72,7 +72,8 @@ test('Property 6: reported = số report ok:true + số sự kiện brain; Roami
         }
         if (fresh.some((e) => e.type.startsWith('roam_'))) roamSeen++;
 
-        // Night chỉ thua do hết giờ (gồm Painting) hoặc luật CAM 5, không bao giờ do Roaming_Scare.
+        // Night chỉ thua do hết giờ, luật CAM 5 hoặc Bad_Ending_3 của Ghost_Jumpscare (khoản trừ 15 giây đưa
+        // timeLeft về 0), không bao giờ do Roaming_Scare.
         if (fresh.some((e) => e.type === 'lost')) {
           const a5 = g.anomalies.get(5);
           const cam5Rule = g.night === 3 && a5 && !a5.caught && a5.age >= CAM5_DEADLINE;

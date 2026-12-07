@@ -1,5 +1,9 @@
 // Helper dùng chung cho unit test và property test của Game_Logic.
 import fc from 'fast-check';
+import { Game } from '../src/game.js';
+
+// Game với ghostRng cố định (design 21.2, 21.8): Ghost_Warning không tiêu thụ giá trị của chuỗi `seq()` cố định.
+export const newGame = (rng, opts = {}) => new Game(rng, { ghostRng: () => 0.5, ...opts });
 
 // PRNG có seed, trả về số trong [0, 1).
 export function mulberry32(seed) {
@@ -39,6 +43,7 @@ export const opArb = fc.oneof(
   fc.record({ op: fc.constant('brain'), cam: camArb }),
   fc.record({ op: fc.constant('view'), cam: camArb }),
   fc.record({ op: fc.constant('watch'), cam: fc.option(camArb, { nil: null }) }),
+  fc.record({ op: fc.constant('rear'), v: fc.boolean() }),
 );
 
 // Chuỗi thao tác.
@@ -53,6 +58,7 @@ export function applyOp(g, op) {
     case 'brain': return call('toggleBrain', op.cam);
     case 'view': return call('viewCam', op.cam);
     case 'watch': return call('setWatching', op.cam);
+    case 'rear': return call('setFacingRear', op.v);
     default: throw new Error(`unknown op: ${op.op}`);
   }
 }
